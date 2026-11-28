@@ -7,7 +7,8 @@ export const MODE_KEY='bblMode';
 const MODES=[
   ['team','users','Team app','Checklists, par sheets, prep, chat and events.'],
   ['kds','monitor','Kitchen display','Live order tickets for one location. Good for the kitchen iPad.'],
-  ['kiosk','tablet','Customer kiosk','Self-order screen for customers. To get back here, hold the logo on its start screen for 3 seconds.']
+  ['kiosk','tablet','Customer kiosk','Self-order screen for customers. To get back here, hold the logo on its start screen for 3 seconds.'],
+  ['board','monitor','Menu board (TV)','Shows the live Square menu, prices and weekly special. Sold-out (86) items update by themselves. Open on a smart TV or a tablet hooked to a TV.']
 ];
 
 export function currentMode(){try{return localStorage.getItem(MODE_KEY)||'team';}catch(e){return 'team';}}
@@ -28,6 +29,7 @@ document.addEventListener('click',e=>{
   try{localStorage.setItem(MODE_KEY,m);}catch(x){}
   if(m==='kds')location.href='kds.html';
   else if(m==='kiosk')location.href='kiosk.html';
+  else if(m==='board')location.href='board.html';
   else showMode();
 });
 // END

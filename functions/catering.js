@@ -201,6 +201,7 @@ async function syncEvent(db, order) {
     people: Number(meta.people) || 0,
     active: order.state !== "CANCELED",
   };
+  if (meta.quoteId && data.active) await db.collection("quotes").doc(String(meta.quoteId).slice(0, 40)).update({ status: "paid", paidAt: Date.now() }).catch(() => {});
   if (cur.exists) await ref.update(data);
   else {
     await ref.set({ ...data, popup: false, by: "Website", at: new Date() });
@@ -208,4 +209,81 @@ async function syncEvent(db, order) {
   }
 }
 
-module.exports = { menu, quote, checkout, status, syncEvent, isCatering, slotsFor, LEAD_HOURS };
+// ---------- Team quote builder ----------
+// A manager builds a custom catering quote in the team app; the customer gets a Square
+// payment link. Once paid, it flows in like any catering order (calendar, KDS, credit).
+async function teamMenu() {
+  const { menu: m } = await cateringMenu();
+  // Simple picks only: items whose choices are all optional.
+  return { items: m.items.filter((i) => i.modifierLists.every((l) => !l.min)).map((i) => ({ id: i.id, name: i.name, variations: i.variations.filter((v) => !v.soldOut).map((v) => ({ id: v.id, name: v.name, price: v.price })) })).filter((i) => i.variations.length), deliveryFee: DELIVERY_FEE };
+}
+async function teamQuote(b, who) {
+  const name = kiosk.cleanName(b.name);
+  const digits = String(b.phone || "").replace(/\D/g, "");
+  const email = cleanText(b.email, 80).toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new kiosk.UserError("Add the customer's email.");
+  if (digits && (digits.length < 10 || digits.length > 11)) throw new kiosk.UserError("Check the phone number (10 digits).");
+  const people = Math.max(1, Math.min(5000, Math.floor(Number(b.people)) || 0));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || "")) || !/^\d{2}:\d{2}$/.test(String(b.time || ""))) throw new kiosk.UserError("Pick the event date and time.");
+  const [y, mo, d] = b.date.split("-").map(Number), [h, mi] = b.time.split(":").map(Number);
+  const ts = online.zoned(y, mo, d, h, mi, TZ);
+  if (ts < Date.now()) throw new kiosk.UserError("The event time has already passed.");
+  const delivery = b.method === "delivery";
+  const address = cleanText(b.address, 160);
+  if (delivery && address.length < 8) throw new kiosk.UserError("Add the delivery address.");
+  const { loc, menu: m } = await cateringMenu();
+  const lines = [];
+  for (const l of Array.isArray(b.items) ? b.items.slice(0, 40) : []) {
+    const qty = Math.floor(Number(l.qty));
+    if (!(qty >= 1 && qty <= MAX_QTY)) continue;
+    if (l.variationId) {
+      const item = m.items.find((i) => i.variations.some((v) => v.id === l.variationId));
+      if (!item) throw new kiosk.UserError("A menu item is no longer available. Refresh and try again.");
+      lines.push({ quantity: String(qty), catalog_object_id: l.variationId });
+    } else {
+      const price = Math.round(Number(l.price) * 100);
+      const nm = cleanText(l.name, 80);
+      if (!nm || !(price >= 0 && price <= 1000000)) throw new kiosk.UserError("Each custom item needs a name and price.");
+      lines.push({ name: nm, quantity: String(qty), base_price_money: { amount: price, currency: "USD" } });
+    }
+  }
+  if (!lines.length) throw new kiosk.UserError("Add at least one item.");
+  const fee = delivery ? Math.max(0, Math.round(Number(b.deliveryFee ?? DELIVERY_FEE / 100) * 100)) : 0;
+  const det = { name, phone: digits ? `+1${digits.slice(-10)}` : "", email, people, delivery, address, slot: { at: new Date(ts).toISOString() }, company: cleanText(b.company, 60), notes: cleanText(b.notes, 400) };
+  const order = buildOrder(loc.id, det, lines);
+  order.line_items = order.line_items.filter((li) => li.name !== "Delivery fee");
+  if (fee) order.line_items.push({ name: "Delivery fee", quantity: "1", base_price_money: { amount: fee, currency: "USD" } });
+  const off = Math.round(Number(b.discount || 0) * 100);
+  if (off > 0) order.discounts = [{ name: cleanText(b.discountName, 40) || "Discount", amount_money: { amount: off, currency: "USD" }, scope: "ORDER" }];
+  if (!det.phone) delete order.fulfillments[0].pickup_details.recipient.phone_number;
+  const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+  const qref = getFirestore().collection("quotes").doc();
+  order.metadata = { ...order.metadata, quoteId: qref.id };
+  const calc = (await square("POST", "/orders/calculate", { order: { location_id: loc.id, line_items: order.line_items, discounts: order.discounts, pricing_options: { auto_apply_taxes: true } } })).order;
+  const data = await square("POST", "/online-checkout/payment-links", {
+    idempotency_key: `q-${qref.id}`,
+    order,
+    checkout_options: { allow_tipping: true, redirect_url: `${SITE}?paid=1`, accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true } },
+    pre_populated_data: { buyer_email: email, ...(det.phone ? { buyer_phone_number: det.phone } : {}) },
+    payment_note: `BBL Catering quote - ${name}`,
+  });
+  const total = (calc.total_money || {}).amount || 0;
+  const q = { name, email, phone: det.phone, company: det.company, people, date: b.date, time: b.time, method: delivery ? "delivery" : "pickup", address, total, url: data.payment_link.url, orderId: data.payment_link.order_id, status: "sent", by: who.name || "", at: FieldValue.serverTimestamp(), atMs: Date.now(),
+    lines: order.line_items.map((li) => ({ name: li.name || (m.items.find((i) => i.variations.some((v) => v.id === li.catalog_object_id)) || {}).name || "Item", qty: Number(li.quantity) })) };
+  await qref.set(q);
+  let emailed = false;
+  if (b.sendEmail !== false) {
+    const mail = require("./mail");
+    const when = `${online.dayLabel(ts, TZ)} at ${online.label(ts, TZ)}`;
+    await mail.send({ email, name }, `Your Buttermilk Biscuit Lab catering quote · $${(total / 100).toFixed(2)}`,
+      mail.layout("your catering quote", `<p>Hi ${mail.esc(name.split(" ")[0])}, here's your catering quote for <b>${mail.esc(when)}</b>${people ? ` (${people} people)` : ""}, ${delivery ? "delivered to " + mail.esc(address) : "for pickup"}.</p>
+      <p>${q.lines.map((l) => `${l.qty}× ${mail.esc(l.name)}`).join("<br>")}</p>
+      <p style="font-size:20px;margin:12px 0 0"><b>Total: $${(total / 100).toFixed(2)}</b> <span style="font-size:13px;color:#7A7064">(incl. tax)</span></p>
+      ${mail.button(q.url, "Review & pay")}
+      <p style="font-size:13px;color:#7A7064">Paying locks in your date. Orders of $150+ earn 15% back in BBL credit. Questions? Reply to this email or call 813.906.5681.</p>`), "internal").then(() => { emailed = true; }).catch((e) => { q.emailError = e.message; });
+    await qref.update({ emailed, ...(q.emailError ? { emailError: q.emailError } : {}) });
+  }
+  return { id: qref.id, url: q.url, total, emailed, emailError: q.emailError || "" };
+}
+
+module.exports = { menu, quote, checkout, status, syncEvent, isCatering, slotsFor, LEAD_HOURS, teamMenu, teamQuote };

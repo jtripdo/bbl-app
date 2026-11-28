@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Group Order | Buttermilk Biscuit Lab</title>
+  <meta name="description" content="Start a Buttermilk Biscuit Lab group order: share one link, everyone picks their own biscuit sandwich, and you pay once. Pickup in Tampa.">
+  <link rel="canonical" href="https://buttermilkbiscuitlab.com/group.html">
+  <meta property="og:title" content="Join our Buttermilk Biscuit Lab group order">
+  <meta property="og:description" content="Pick your biscuit sandwich and add your name. One person pays for everyone.">
+  <meta property="og:image" content="https://buttermilkbiscuitlab.com/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;600;700&family=Inter:wght@400;500;600;700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="order.css">
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    .g-wrap{max-width:640px;margin:0 auto;padding:22px 18px 60px}
+    .g-card{background:#fff;border:1px solid var(--line,#E4DCCB);border-radius:20px;padding:18px;margin:14px 0}
+    .g-card h2{margin:0 0 8px}
+    .g-in{width:100%;box-sizing:border-box;font-size:16px;padding:12px 14px;border:1px solid var(--line,#E4DCCB);border-radius:14px;margin:6px 0;background:#fff}
+    .g-cat{font:700 13px "DM Mono",monospace;letter-spacing:.12em;text-transform:uppercase;margin:16px 0 4px;color:#7A7064}
+    .g-item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line,#E4DCCB);cursor:pointer}
+    .g-item b{display:block}.g-item small{color:#7A7064}.g-price{font-weight:700;white-space:nowrap}
+    .g-item.out{opacity:.45;pointer-events:none}
+    .g-pill{display:inline-block;background:var(--butter,#F4B931);border-radius:999px;padding:3px 10px;font-weight:700;font-size:13px}
+    .g-ent{padding:10px 0;border-top:1px solid var(--line,#E4DCCB)}.g-ent .h{display:flex;justify-content:space-between;gap:8px}
+    .g-x{border:0;background:none;color:#b3261e;font-weight:700;cursor:pointer;font-size:14px}
+    .g-sheet{position:fixed;inset:0;background:rgba(31,26,20,.55);display:flex;align-items:flex-end;justify-content:center;z-index:40}
+    .g-sheet>div{background:#FBF8F2;width:min(560px,100vw);max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
+    .g-opt{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line,#E4DCCB)}.g-opt input{width:20px;height:20px}
+    .g-qty{display:flex;align-items:center;gap:14px;margin:12px 0}.g-qty button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line,#E4DCCB);background:#fff;font-size:22px}
+    .g-err{color:#b3261e;min-height:1.3em}.g-link{word-break:break-all;background:#F5EDDC;border-radius:12px;padding:10px 12px;font-size:14px}
+    .hide{display:none!important}
+  </style>
+  <meta name="bbl-version" content="dev">
+</head>
+<body>
+  <header class="site-head"><div class="wrap head-row"><a class="brand" href="./"><img class="brand-logo" src="logo-ink.png" alt="Buttermilk Biscuit Lab home"></a>
+    <nav aria-label="Main" class="nav"><a class="nl" href="order.html">Order Online</a><a class="nl" href="catering.html">Catering</a><a class="nl" href="rewards.html">Rewards</a></nav></div></header>
+  <main class="g-wrap" id="app"><p>Loading…</p></main>
+  <footer class="site-foot"><div class="wrap foot-row"><div><a class="foot-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><p class="foot-sub">Scratch-made biscuits. Tampa, FL.</p></div></div></footer>
+<script type="module">
+{
+const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>'$'+(c/100).toFixed(2);
+const q=new URLSearchParams(location.search);
+const G=q.get('g'),A=q.get('a');
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v));}catch(e){return null;}};
+async function call(action,body){
+  const get=action==='groupView'||action==='groupPaid';
+  const r=get?await fetch(`${FN}/growth?`+new URLSearchParams({action,...body})):await fetch(`${FN}/growth`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body})});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');return d;
+}
+const app=$('app');
+
+// ---------- start a group ----------
+async function startScreen(){
+  app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>Group order.<br><span class="hl">One link.</span></h1>
+  <p class="lede">Feeding the office or the crew? Start a group, share the link, and everyone picks their own biscuit sandwich. You pay once, and every item comes labeled with their name.</p>
+  <div class="g-card"><h2>Start a group</h2>
+    <input class="g-in" id="t" maxlength="60" placeholder="Group name (e.g. Acme Friday lunch)">
+    <input class="g-in" id="n" maxlength="30" placeholder="Your name" autocomplete="given-name">
+    <input class="g-in" id="p" type="tel" maxlength="16" placeholder="Your phone" autocomplete="tel">
+    <select class="g-in" id="l"><option value="">Loading pickup spots…</option></select>
+    <input class="g-in" id="d" maxlength="40" placeholder="Order by (e.g. 10:30am Friday), optional">
+    <p class="g-err" id="e" role="alert"></p><button class="btn butter big-cta" id="go" style="width:100%">Create my group link</button></div>
+  <p class="muted small">Ordering for 20+ or need delivery? <a href="cater.html">Order catering</a> instead.</p>`;
+  try{const s=await(await fetch(FN+'/onlineStores')).json();$('l').innerHTML='<option value="">Pick up at…</option>'+(s.stores||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}${x.address?' · '+esc(x.address):''}</option>`).join('');}catch(e){$('l').innerHTML='<option value="">Couldn\'t load pickup spots</option>';}
+  $('go').onclick=async()=>{$('e').textContent='';$('go').disabled=true;
+    try{const r=await call('groupCreate',{title:$('t').value,name:$('n').value,phone:$('p').value,locationId:$('l').value,deadline:$('d').value});
+      store('bbl-group-admin-'+r.id,r.admin);location.href=r.manage;}
+    catch(x){$('e').textContent=x.message;$('go').disabled=false;}};
+}
+
+// ---------- the group page ----------
+let V=null,mine=[];
+async function load(){V=await call('groupView',{g:G,...(A?{a:A}:{}),...(store('bbl-group-edit-'+G)?{e:store('bbl-group-edit-'+G)}:{})});draw();}
+function draw(){
+  const shareUrl=`${location.origin}${location.pathname}?g=${G}`;
+  const total=V.entries.reduce((a,e)=>a+e.subtotal,0);
+  const cats=V.menu.categories.map(c=>({c,items:V.menu.items.filter(i=>i.categoryId===c.id)})).filter(x=>x.items.length);
+  const myEdits=store('bbl-group-mine-'+G)||[];
+  app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>${esc(V.title)}</h1>
+  <p class="lede">Organized by ${esc(V.organizer)} · pickup at ${esc(V.locationName)}${V.deadline?` · <b>order by ${esc(V.deadline)}</b>`:''}</p>
+  ${V.admin?`<div class="g-card"><h2>Share this link</h2><div class="g-link">${esc(shareUrl)}</div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn butter" id="sh">Share link</button><button class="btn paper" id="cp">Copy</button></div>
+    <p class="muted small" style="margin-top:10px">Keep <b>this page</b> bookmarked: it's your organizer view, where you check out.</p></div>`:''}
+  ${V.status!=='open'?`<div class="g-card"><b>${V.status==='paid'?'This group order is paid and on its way to the kitchen. 🎉':'The organizer is checking out now, so new items can\'t be added.'}</b>${V.admin&&V.status==='checkout'?`<p><button class="btn paper" id="reopen">Didn't finish paying? Reopen the group</button></p>`:''}</div>`:''}
+  ${V.status==='open'?`<div class="g-card"><h2>Add your food</h2><p class="muted small">Tap an item to add it. Then add your name below.</p>
+    ${cats.map(x=>`<div class="g-cat">${esc(x.c.name)}</div>${x.items.map(i=>{const pr=Math.min(...i.variations.map(v=>v.price));const out=i.variations.every(v=>v.soldOut);return `<div class="g-item ${out?'out':''}" data-i="${esc(i.id)}"><div><b>${esc(i.name)}</b>${out?'<small>Sold out</small>':i.description?`<small>${esc(i.description.slice(0,90))}</small>`:''}</div><span class="g-price">${money(pr)}</span></div>`;}).join('')}`).join('')}
+    <div id="myBox" class="${mine.length?'':'hide'}" style="margin-top:16px;border-top:2px solid var(--ink,#1F1A14);padding-top:10px"><b>Your picks</b><div id="myList"></div>
+      <input class="g-in" id="myName" maxlength="30" placeholder="Your name (goes on your food)" value="${esc(store('bbl-group-name')||'')}"><p class="g-err" id="ae"></p><button class="btn butter" id="addMine" style="width:100%">Add my food to the group</button></div></div>`:''}
+  <div class="g-card"><h2>Who's in (${V.entries.length})</h2>${V.entries.length?V.entries.map(e=>`<div class="g-ent"><div class="h"><b>${esc(e.name)}</b><span>${money(e.subtotal)} ${V.status==='open'&&(V.admin||myEdits.some(m=>m.id===e.id))?`<button class="g-x" data-rm="${esc(e.id)}">Remove</button>`:''}</span></div><div class="muted small">${e.items.map(i=>`${i.qty}× ${esc(i.name)}${i.variation?' ('+esc(i.variation)+')':''}${i.mods.length?' – '+esc(i.mods.join(', ')):''}`).join('<br>')}</div></div>`).join('')
+    +`<div class="g-ent"><div class="h"><b>Food total</b><b>${money(total)}</b></div><div class="muted small">Plus tax. ${V.admin?'Tip is optional at checkout.':''}</div></div>`:'<p class="muted">No one yet. Be the first!</p>'}</div>
+  ${V.admin&&V.status==='open'&&V.entries.length?`<div class="g-card"><h2>Check out for everyone</h2>
+    <select class="g-in" id="pt">${V.pickup.asap?'<option value="ASAP">As soon as possible</option>':''}${V.pickup.slots.map(s=>`<option value="${esc(s.at)}">${esc(s.label)}</option>`).join('')}</select>
+    ${!V.pickup.asap&&!V.pickup.slots.length?'<p class="g-err">No pickup times are open right now. Check back during opening hours.</p>':''}
+    <p class="g-err" id="pe"></p><button class="btn butter big-cta" id="pay" style="width:100%" ${!V.pickup.asap&&!V.pickup.slots.length?'disabled':''}>Pay ${money(total)} + tax</button>
+    <p class="muted small">You'll pay on Square's secure checkout (Apple Pay, Google Pay, Cash App or card).</p></div>`:''}`;
+  bind(shareUrl);
+}
+function drawMine(){
+  if(!$('myList'))return;$('myBox').classList.toggle('hide',!mine.length);
+  $('myList').innerHTML=mine.map((m,i)=>`<div class="g-ent"><div class="h"><span>${m.qty}× ${esc(m.label)}</span><span>${money(m.each*m.qty)} <button class="g-x" data-un="${i}">✕</button></span></div></div>`).join('');
+}
+function bind(shareUrl){
+  const sh=$('sh');if(sh)sh.onclick=async()=>{try{if(navigator.share)await navigator.share({title:V.title,text:`Add your Buttermilk Biscuit Lab order to "${V.title}"${V.deadline?' by '+V.deadline:''}:`,url:shareUrl});else{await navigator.clipboard.writeText(shareUrl);sh.textContent='Copied!';}}catch(e){}};
+  const cp=$('cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl);cp.textContent='Copied!';}catch(e){prompt('Copy this link:',shareUrl);}};
+  const ro=$('reopen');if(ro)ro.onclick=async()=>{await call('groupPaid',{g:G,a:A,reopen:1}).catch(()=>{});load();};
+  app.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>pick(V.menu.items.find(i=>i.id===el.dataset.i)));
+  app.querySelectorAll('[data-rm]').forEach(el=>el.onclick=async()=>{if(!confirm('Remove this person\'s food?'))return;const mineE=(store('bbl-group-mine-'+G)||[]).find(m=>m.id===el.dataset.rm);try{await call('groupRemove',{g:G,a:A||'',e:mineE?mineE.edit:'',entryId:el.dataset.rm});load();}catch(x){alert(x.message);}});
+  const am=$('addMine');if(am)am.onclick=async()=>{$('ae').textContent='';const name=$('myName').value.trim();if(!name){$('ae').textContent='Add your name so the kitchen can label your food.';return;}
+    am.disabled=true;try{const r=await call('groupAdd',{g:G,name,cart:mine.map(m=>({variationId:m.variationId,modifierIds:m.modifierIds,qty:m.qty}))});
+      store('bbl-group-name',name);store('bbl-group-mine-'+G,[...(store('bbl-group-mine-'+G)||[]),{id:r.entryId,edit:r.edit}]);mine=[];await load();
+      app.insertAdjacentHTML('afterbegin','<div class="g-card"><b>You\'re in! 🎉</b> Your food is on the group order. The organizer pays for everyone.</div>');}
+    catch(x){$('ae').textContent=x.message;am.disabled=false;}};
+  const pay=$('pay');if(pay)pay.onclick=async()=>{$('pe').textContent='';pay.disabled=true;pay.textContent='Opening checkout…';
+    try{const r=await call('groupCheckout',{g:G,a:A,pickupAt:$('pt').value});location.href=r.url;}catch(x){$('pe').textContent=x.message;pay.disabled=false;pay.textContent='Try again';}};
+  const ml=$('myList');if(ml)ml.onclick=e=>{const u=e.target.closest('[data-un]');if(u){mine.splice(Number(u.dataset.un),1);drawMine();}};
+  drawMine();
+}
+function pick(item){
+  let v=item.variations.find(x=>!x.soldOut)||item.variations[0];let sel=new Set();let qty=1;
+  const w=document.createElement('div');w.className='g-sheet';
+  const render=()=>{
+    const each=v.price+item.modifierLists.flatMap(l=>l.modifiers).filter(m=>sel.has(m.id)).reduce((a,m)=>a+(m.price||0),0);
+    w.innerHTML=`<div><h2 style="margin:0">${esc(item.name)}</h2>${item.description?`<p class="muted small">${esc(item.description)}</p>`:''}
+      ${item.variations.length>1?`<div class="g-cat">Choose one</div>${item.variations.map(x=>`<label class="g-opt"><input type="radio" name="v" value="${esc(x.id)}" ${x.id===v.id?'checked':''} ${x.soldOut?'disabled':''}> ${esc(x.name)} · ${money(x.price)}${x.soldOut?' (sold out)':''}</label>`).join('')}`:''}
+      ${item.modifierLists.map(l=>`<div class="g-cat">${esc(l.name)}${l.min?` · pick ${l.min===l.max?l.min:l.min+'–'+l.max}`:l.max<l.modifiers.length?` · up to ${l.max}`:''}</div>${l.modifiers.map(m=>`<label class="g-opt"><input type="${l.max===1?'radio':'checkbox'}" name="l${esc(l.id)}" data-l="${esc(l.id)}" value="${esc(m.id)}" ${sel.has(m.id)?'checked':''}> ${esc(m.name)}${m.price?' +'+money(m.price):''}</label>`).join('')}`).join('')}
+      <div class="g-qty"><button data-q="-1">−</button><b>${qty}</b><button data-q="1">+</button></div>
+      <p class="g-err" id="se"></p><button class="btn butter" id="ok" style="width:100%">Add · ${money(each*qty)}</button><button class="btn paper" id="cx" style="width:100%;margin-top:8px">Cancel</button></div>`;
+  };
+  render();document.body.appendChild(w);
+  w.onchange=e=>{const t=e.target;if(t.name==='v'){v=item.variations.find(x=>x.id===t.value);}else if(t.dataset.l){const l=item.modifierLists.find(x=>x.id===t.dataset.l);if(t.type==='radio')l.modifiers.forEach(m=>sel.delete(m.id));if(t.checked)sel.add(t.value);else sel.delete(t.value);}render();};
+  w.onclick=e=>{const b=e.target.closest('[data-q]');if(b){qty=Math.max(1,Math.min(10,qty+Number(b.dataset.q)));render();return;}
+    if(e.target.id==='cx'||e.target===w){w.remove();return;}
+    if(e.target.id==='ok'){
+      for(const l of item.modifierLists){const n=l.modifiers.filter(m=>sel.has(m.id)).length;if(n<l.min||n>l.max){w.querySelector('#se').textContent=`Please choose ${l.min===l.max?l.min:l.min+'–'+l.max} for ${l.name}.`;return;}}
+      const mods=item.modifierLists.flatMap(l=>l.modifiers).filter(m=>sel.has(m.id));
+      mine.push({variationId:v.id,modifierIds:[...sel],qty,each:v.price+mods.reduce((a,m)=>a+(m.price||0),0),label:`${item.name}${v.name!=='Regular'?' ('+v.name+')':''}${mods.length?' – '+mods.map(m=>m.name).join(', '):''}`});
+      w.remove();drawMine();$('myBox').scrollIntoView({behavior:'smooth',block:'center'});}
+  };
+}
+async function paidScreen(){
+  app.innerHTML='<h1>Confirming payment…</h1><div id="tracker"></div>';
+  for(let i=0;i<12;i++){try{const r=await call('groupPaid',{g:G,a:A});if(r.paid){app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>Paid! 🎉</h1><p class="lede">Group order #${esc(r.orderNumber)} is headed to the kitchen. Every item is labeled with each person's name.</p><div id="tracker"></div><p><a href="group.html">Start another group order</a></p>`;import('./track.js').then(m=>m.mountTracker($('tracker'),r.orderId)).catch(()=>{});return;}}catch(e){}await new Promise(r=>setTimeout(r,2000));}
+  app.innerHTML='<h1>We couldn\'t confirm the payment yet</h1><p>If you were charged, your order is in. Questions? Call 813.906.5681.</p><p><a href="?g='+encodeURIComponent(G)+'&a='+encodeURIComponent(A||'')+'">Back to the group</a></p>';
+}
+if(!G)startScreen();
+else if(q.get('paid')&&A)paidScreen();
+else load().catch(e=>{app.innerHTML=`<h1>Hmm.</h1><p>${esc(e.message)}</p><p><a href="group.html">Start a new group order</a></p>`;});
+// Keep the list fresh while people add food (not while someone is picking).
+setInterval(()=>{if(G&&V&&!document.querySelector('.g-sheet')&&!(document.activeElement&&document.activeElement.id==='myName')&&V.status!=='paid')load().catch(()=>{});},15000);
+}
+</script>
+</body>
+</html>

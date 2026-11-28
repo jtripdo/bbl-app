@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tell us how we did | Buttermilk Biscuit Lab</title><meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="logo.png">
+<style>body{margin:0;min-height:100vh;background:#F5EDDC;color:#1F1A14;font:17px/1.5 -apple-system,Helvetica,Arial,sans-serif;padding:28px 18px}
+main{max-width:460px;margin:auto;text-align:center}img{width:140px}h1{font-size:28px;line-height:1.15;margin:10px 0 6px}
+textarea,input{width:100%;box-sizing:border-box;font:16px/1.4 inherit;padding:12px 14px;border:1px solid #E4DCCB;border-radius:14px;margin:6px 0;background:#fff}
+button{width:100%;padding:14px;border:0;border-radius:999px;background:#F4B931;color:#1F1A14;font-weight:800;font-size:17px;margin-top:6px}.e{color:#b3261e;min-height:1.4em}.tag{font-weight:800;margin-top:18px}</style>
+<meta name="bbl-version" content="dev"></head>
+<body><main><img src="logo-ink.png" alt="Buttermilk Biscuit Lab">
+<div id="form"><h1>Sorry we missed the mark.</h1><p>Tell us what happened. It goes straight to Joe, and we'll make it right.</p>
+<textarea id="note" rows="5" maxlength="1500" placeholder="What could we do better?"></textarea>
+<input id="name" maxlength="60" placeholder="Your name (optional)" autocomplete="name">
+<input id="contact" maxlength="100" placeholder="Phone or email if you'd like us to reach out (optional)">
+<p class="e" id="err" role="alert"></p><button id="send">Send to Joe</button></div>
+<div id="done" style="display:none"><h1>Thank you.</h1><p>We read every note. If you left a way to reach you, we'll be in touch soon.</p></div>
+<p class="tag">#weloveBBL</p></main>
+<script>
+{
+const q=new URLSearchParams(location.search);
+document.getElementById('send').onclick=async()=>{
+  const b=document.getElementById('send'),err=document.getElementById('err');err.textContent='';
+  const note=document.getElementById('note').value.trim();if(!note){err.textContent='Tell us what happened.';return;}
+  b.disabled=true;b.textContent='Sending…';
+  try{const r=await fetch('https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'feedback',o:q.get('o'),t:q.get('t'),r:q.get('r'),note,name:document.getElementById('name').value,contact:document.getElementById('contact').value})});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'That didn\'t send. Please try again.');
+    document.getElementById('form').style.display='none';document.getElementById('done').style.display='';}
+  catch(e){err.textContent=e.message;b.disabled=false;b.textContent='Send to Joe';}
+};
+}
+</script></body></html>

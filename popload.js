@@ -1,6 +1,6 @@
 // Pop-up load out: one shared template for every pop-up, plus extras per pop-up.
 // Template items can be marked "Not needed" for a single pop-up without changing the template.
-import {db,S,$,esc,sub,fmt,dd,setView,topbar,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,where,serverTimestamp} from './core.js';
+import {db,S,$,esc,sub,fmt,dd,setView,topbar,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,where,serverTimestamp,growthApi} from './core.js';
 
 export const TEMPLATE='load_popup_template';
 
@@ -10,12 +10,20 @@ export function showPopLoad(eventId,title){
   const skipKey='skipload|'+eventId;       // "not needed" marks for this pop-up
   setView(topbar('Load Out: '+(title||'Pop-up'),'events')+`<div id="plRoot"><div class="mut" id="prog"></div>
     <p class="mut small">Tap an item when it's packed. Tap "Not needed" for anything you won't bring to this pop-up.</p>
+    <details class="add" id="fc"><summary>📊 How much to bring (forecast)</summary><div id="fcBody"><p class="mut small">Loading past pop-up sales…</p></div></details>
     <div id="convert"></div>
     <div class="sec">Pop-up template</div><div id="tItems"></div>
     <div class="sec">Just for this pop-up</div><div id="oItems"></div>
     <div class="addrow"><input id="nt" placeholder="Add something just for this pop-up" maxlength="200"><button class="btn" id="ab">Add</button></div>
     <p class="small"><button class="link" data-go="poptemplate">Edit the pop-up template</button> <span class="mut">(changes apply to every pop-up)</span></p></div>`);
   let tItems=[],oItems=[],checks={},skips={};
+  $('#fc').addEventListener('toggle',async()=>{
+    if(!$('#fc').open||$('#fc').dataset.done)return;$('#fc').dataset.done='1';
+    try{const f=await growthApi('popupForecast');
+      $('#fcBody').innerHTML=f.popups?`<p class="mut small">Based on your last ${f.popups} pop-up${f.popups>1?'s':''}: about ${f.avgOrders} orders and $${Math.round(f.avgSales/100).toLocaleString()} in sales each. "Bring" adds a 15% cushion.</p><table style="width:100%;border-collapse:collapse">${f.items.slice(0,25).map(i=>`<tr><td style="padding:6px 0;border-top:1px solid var(--line)">${esc(i.name)}</td><td class="mut small" style="text-align:right;border-top:1px solid var(--line)">avg ${i.avg} · most ${i.max}</td><td style="text-align:right;border-top:1px solid var(--line);font-weight:800;padding-left:10px">Bring ${i.bring}</td></tr>`).join('')}</table>`
+        :'<p class="mut small">No past pop-up sales yet. After your first pop-up, this suggests how many of each item to bring.</p>';}
+    catch(e){$('#fcBody').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;delete $('#fc').dataset.done;}
+  });
   const row=(i,isTemplate)=>{
     const c=checks[i.id],skip=isTemplate&&skips[i.id];
     return `<div class="row${c?' done':''}" data-t="${i.id}" style="${skip?'opacity:.4':''}">
