@@ -144,7 +144,7 @@ async function checkout(b) {
       redirect_url: `${SITE}?paid=1`,
       accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true },
     },
-    pre_populated_data: { buyer_phone_number: d.phone, buyer_email: d.email },
+    pre_populated_data: { buyer_phone_number: d.phone }, // email is on the pickup details (Square rejects buyer_email with a pickup)
     payment_note: `BBL Catering - ${d.name}`,
   });
   return { url: data.payment_link.url, orderId: data.payment_link.order_id };
@@ -264,7 +264,7 @@ async function teamQuote(b, who) {
     idempotency_key: `q-${qref.id}`,
     order,
     checkout_options: { allow_tipping: true, redirect_url: `${SITE}?paid=1`, accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true } },
-    pre_populated_data: { buyer_email: email, ...(det.phone ? { buyer_phone_number: det.phone } : {}) },
+    ...(det.phone ? { pre_populated_data: { buyer_phone_number: det.phone } } : {}),
     payment_note: `BBL Catering quote - ${name}`,
   });
   const total = (calc.total_money || {}).amount || 0;
