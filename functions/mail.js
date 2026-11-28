@@ -17,6 +17,14 @@ function layout(title, body, unsub) {
 }
 const button = (href, text) => `<p style="margin:18px 0 4px"><a href="${href}" style="background:#F4B931;color:#1F1A14;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;display:inline-block">${esc(text)}</a></p>`;
 
+// Turns a Brevo error into something readable ("Brevo 401: Key not found").
+async function brevoError(r) {
+  const t = await r.text().catch(() => "");
+  let m = t;
+  try { const j = JSON.parse(t); m = j.message || j.code || t; } catch (e) { /* not JSON */ }
+  return `Brevo ${r.status}: ${String(m).slice(0, 200)}`;
+}
+
 class MailNotReady extends Error {}
 class MailOff extends Error {}
 
@@ -50,7 +58,7 @@ async function send(to, subject, html, kind = "auto") {
     headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ sender: FROM, to: list.map((t) => ({ email: t.email, ...(t.name ? { name: t.name } : {}) })), subject, htmlContent: html }),
   });
-  if (!r.ok) throw new Error(`Brevo ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  if (!r.ok) throw new Error(await brevoError(r));
   return { sent: list.length };
 }
 
@@ -73,7 +81,7 @@ async function broadcast(people, subject, title, body) {
         messageVersions: chunk.map((p) => ({ to: [{ email: p.email }], params: { unsub: p.unsub } })),
       }),
     });
-    if (!r.ok) throw new Error(`Brevo ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    if (!r.ok) throw new Error(await brevoError(r));
     sent += chunk.length;
   }
   return { sent };

@@ -203,7 +203,11 @@ async function handle(req) {
   if (b.action === "labor") return require("./labor").labor(String(b.from || ""), String(b.to || ""));
   if (b.action === "reportGet") return require("./report").getSettings();
   if (b.action === "reportSet") { if (who.role !== "owner") throw new BOError("Only owners can change the daily email."); return require("./report").setSettings(b.emails, b.enabled, who.name); }
-  if (b.action === "reportTest") return require("./report").send(require("./report").todayKey(), true);
+  if (b.action === "reportTest") {
+    // Owner test: show the real reason if it fails, so it can be fixed.
+    try { return await require("./report").send(require("./report").todayKey(), true); }
+    catch (e) { if (e instanceof BOError) throw e; throw new BOError("Test didn't send: " + String(e.message || e).slice(0, 220)); }
+  }
   throw new BOError("Unknown action.");
 }
 

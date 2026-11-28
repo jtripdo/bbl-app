@@ -372,7 +372,10 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "alert") return res.json(await push.alertFor(who, b.kind, b.id));
     if (!mgr) return res.status(403).json({ error: "Managers only." });
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
-    if (b.action === "weeklyTest") return res.json(await growth.weeklySend(true));
+    if (b.action === "weeklyTest") {
+      try { return res.json(await growth.weeklySend(true)); }
+      catch (e) { logger.error("Weekly test failed", { err: e.message }); return res.status(400).json({ error: "Test didn't send: " + String(e.message || e).slice(0, 220) }); }
+    }
     if (who.role !== "owner") return res.status(403).json({ error: "Only owners can connect Google." });
     if (b.action === "gbpStart") return res.json(await gbp.start(who));
     if (b.action === "gbpDisconnect") return res.json(await gbp.disconnect());
