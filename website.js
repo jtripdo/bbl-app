@@ -6,6 +6,7 @@ const sunday=()=>{const d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));r
 
 export async function showWebsite(){
   setView(topbar('Website')+`<p class="mut small">What shows on buttermilkbiscuitlab.com, the kiosk and online ordering. Changes go live right away.</p>
+  <div class="sec">Instagram</div><div class="card" id="igc"><p class="mut small">Checking…</p></div>
   <div class="sec">Google page</div><div class="card" id="gbp"><p class="mut small">Checking…</p></div>
   <div class="sec">Weekly special</div>
   <div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b id="stT">…</b><div class="mut small" id="stS"></div></div><button class="btn" id="tog">…</button></div>
@@ -24,7 +25,7 @@ export async function showWebsite(){
   <div class="card"><p class="mut small">Paste links to up to 6 Instagram posts or reels from @welovebbl (Share → Copy link). They show as a row on the home page.</p>
     <textarea id="ig" rows="6" placeholder="https://www.instagram.com/p/…"></textarea>
     <button class="btn full" id="igs">Save posts</button><p id="igm" class="small"></p></div>`);
-  googleCard();
+  googleCard();instaCard();
   let img='';
   const [sp,ig]=await Promise.all([getDoc(doc(db,'site','special')),getDoc(doc(db,'site','instagram'))]);
   const s=sp.exists()?sp.data():{};
@@ -94,6 +95,30 @@ function googleCard(){
     const on=$('#gOn');if(on)on.onclick=async()=>{on.disabled=true;try{location.href=(await growthApi('gbpStart')).url;}catch(e){on.disabled=false;alert(e.message);}};
     const sy=$('#gSync');if(sy)sy.onclick=async()=>{sy.disabled=true;try{const r=await growthApi('gbpSyncNow');alert(r.error?r.error:`Posted ${r.posted||0} pop-up${r.posted===1?'':'s'}.`);}catch(e){alert(e.message);}googleCard();};
     const off=$('#gOff');if(off)off.onclick=async()=>{if(confirm('Disconnect Google? New pop-ups won\'t post to your Google page.')){await growthApi('gbpDisconnect');googleCard();}};
+  }).catch(e=>{el.innerHTML=note+`<p class="mut small">${esc(e.message)}</p>`;});
+}
+// Instagram: connect, and auto-post website pop-ups.
+function instaCard(){
+  const el=$('#igc');if(!el)return;
+  const back=new URLSearchParams(location.search).get('ig');
+  if(back)history.replaceState(null,'',location.pathname);
+  const note=back?(back==='connected'?'<p class="small good">Instagram connected.</p>':`<p class="small bad">${esc(back)}</p>`):'';
+  growthApi('igStatus').then(g=>{
+    const owner=S.role==='owner';
+    const W={eve:'The night before at 7 PM',morning:'The morning of at 7 AM','2days':'2 days before at noon',week:'1 week before at noon'};
+    el.innerHTML=note+(g.connected?`<div class="ih"><b>Connected: @${esc(g.username)}</b><span class="good small">ON</span></div>
+      <p class="mut small">Post or schedule from any event's <b>📸 Instagram post</b> button. You can swap in your own photo there.</p>
+      ${owner?`<label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="igAuto" style="width:auto" ${g.auto.on?'checked':''}> Auto-post every pop-up shown on the website</label>
+      <select id="igWhen">${Object.entries(W).map(([k,v])=>`<option value="${k}" ${g.auto.when===k?'selected':''}>${v}</option>`).join('')}</select>
+      <p class="mut small">Auto-posts use the BBL design and show as "Scheduled (auto)" on the event, so you can change the photo or caption, or cancel, before it goes out.</p>`:''}
+      ${g.lastError?`<p class="small warn">Last problem: ${esc(g.lastError)}</p>`:''}${owner?'<p><button class="link" id="igOff">Disconnect</button></p>':''}`
+      :`<b>Post to Instagram from the app</b><p class="mut small">Post or schedule pop-up announcements straight to @welovebbl, or have them go out automatically.</p>
+      ${!g.ready?'<p class="small warn">Waiting on setup: the Instagram app keys need to be added. Ask Claude for the steps.</p>':owner?'<button class="btn" id="igOn">Connect Instagram</button>':'<p class="mut small">The owner can connect this.</p>'}
+      ${g.lastError?`<p class="small warn">${esc(g.lastError)}</p>`:''}`);
+    const on=$('#igOn');if(on)on.onclick=async()=>{on.disabled=true;try{location.href=(await growthApi('igStart')).url;}catch(e){on.disabled=false;alert(e.message);}};
+    const off=$('#igOff');if(off)off.onclick=async()=>{if(confirm('Disconnect Instagram? Scheduled posts won\'t go out.')){await growthApi('igDisconnect');instaCard();}};
+    const save=async()=>{try{await growthApi('igAutoSet',{on:$('#igAuto').checked,when:$('#igWhen').value});}catch(e){alert(e.message);}};
+    if($('#igAuto')){$('#igAuto').onchange=save;$('#igWhen').onchange=save;}
   }).catch(e=>{el.innerHTML=note+`<p class="mut small">${esc(e.message)}</p>`;});
 }
 // END
