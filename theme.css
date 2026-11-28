@@ -101,3 +101,8 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--butter); ou
   .brand-logo { height: 48px; }
   .nl { padding: 8px 8px; }
 }
+
+/* Tagline #weloveBBL: above every page title and big in the footer */
+.bbl-tag{display:inline-block;font-family:var(--display,Antonio,sans-serif);font-weight:700;font-size:15px;letter-spacing:.04em;color:var(--ink,#1F1A14);background:var(--butter,#F4B931);padding:4px 12px;border-radius:999px;text-decoration:none;margin:0 0 12px}
+.foot-tag{display:block;font-family:var(--display,Antonio,sans-serif);font-weight:700;font-size:clamp(30px,6vw,44px);line-height:1;color:var(--butter,#F4B931);text-decoration:none;margin:14px 0 0}
+.foot-sub a{color:inherit;text-decoration:underline}

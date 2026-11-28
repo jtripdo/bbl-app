@@ -12,6 +12,7 @@ function layout(title, body, unsub) {
 <tr><td style="padding:22px 24px 6px"><img src="${SITE}/logo-ink.png" alt="Buttermilk Biscuit Lab" height="56"></td></tr>
 <tr><td style="padding:6px 24px 4px"><h1 style="margin:0;font-size:26px;line-height:1.1;text-transform:lowercase">${esc(title)}</h1></td></tr>
 <tr><td style="padding:8px 24px 22px;font-size:16px;line-height:1.5">${body}</td></tr></table>
+<p style="font-size:18px;font-weight:800;color:#1F1A14;max-width:520px;margin:16px auto 0"><a href="https://instagram.com/welovebbl" style="color:#1F1A14;text-decoration:none">#weloveBBL</a></p>
 <p style="font-size:12px;color:#7A7064;max-width:520px;margin:14px auto 0">${esc(ADDRESS)}${unsub ? ` · <a href="${unsub}" style="color:#7A7064">Unsubscribe</a>` : ""}</p>
 </td></tr></table></body></html>`;
 }
