@@ -390,6 +390,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
       return res.json({ perSlot: n });
     }
     if (b.action === "vendorOrder") return res.json(await growth.vendorOrder(b, who));
+    if (b.action === "quoteDelete") return res.json(await catering.deleteQuote(b.id, who));
     if (b.action === "quoteMenu") return res.json(await catering.teamMenu());
     if (b.action === "quoteCreate") {
       // Managers see the real reason (e.g. Square's message) so it can be fixed.
