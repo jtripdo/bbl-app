@@ -11,18 +11,22 @@ const STYLE=`<style>
 </style>`;
 
 export function showQuotes(){
-  setView(STYLE+topbar('Catering Quotes','bo')+`<p class="mut small">Build a custom quote and send the customer a link to pay. Once they pay, it lands on the Events calendar and the kitchen screen like any catering order.</p>
+  setView(STYLE+topbar('Catering Quotes','bo')+`<p class="mut small">Build a custom quote and send the customer a link to pay. Once they pay, it lands on the Events calendar and the kitchen screen like any catering order. Deleted quotes keep the customer in <button class="link" data-go="bocater">Catering Customers</button>.</p>
     <button class="btn full" id="qNew">+ New quote</button><div class="sec">Sent quotes</div><div id="qList"><p class="mut">Loading…</p></div>`);
   $('#qNew').onclick=()=>newQuote();
   sub(onSnapshot(collection(db,'quotes'),s=>{
-    const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,50);
+    const list=s.docs.map(dd).filter(q=>!q.archived).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,50);
     $('#qList').innerHTML=list.length?list.map(q=>`<div class="card"><div class="ih"><b>${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</b><span class="q-st ${q.status==='paid'?'paid':''}">${q.status==='paid'?'PAID':'Waiting'}</span></div>
       <div class="mut small">${esc(q.date)} ${esc(q.time)} · ${q.people} people · ${q.method==='delivery'?'Delivery':'Pickup'} · <b>${money(q.total)}</b></div>
       <div class="mut small">${(q.lines||[]).map(l=>`${l.qty}× ${esc(l.name)}`).join(', ')}</div>
       ${q.status!=='paid'?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(`Hi ${q.name.split(' ')[0]}, here's your Buttermilk Biscuit Lab catering quote (${money(q.total)}). Review & pay here: ${q.url}`)}">Text link</a>`:''}<button class="btn ghost sm" data-copy="${esc(q.url)}">Copy link</button></div>`:''}
+      <p style="margin:8px 0 0"><button class="link" data-del="${q.id}" style="color:#ef8a6f">Delete quote</button></p>
       ${q.emailError?`<div class="small bad">Email didn't send: ${esc(q.emailError)}</div>`:''}</div>`).join(''):'<p class="mut small">No quotes yet.</p>';
   }));
-  $('#qList').onclick=async e=>{const c=e.target.closest('[data-copy]');if(!c)return;try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent='Copied!';}catch(x){prompt('Copy this link:',c.dataset.copy);}};
+  $('#qList').onclick=async e=>{
+    const d=e.target.closest('[data-del]');
+    if(d){if(!confirm('Delete this quote? Its pay link stops working. The customer stays in Catering Customers so you can still email or text them.'))return;d.disabled=true;try{await growthApi('quoteDelete',{id:d.dataset.del});}catch(x){alert(x.message);d.disabled=false;}return;}
+    const c=e.target.closest('[data-copy]');if(!c)return;try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent='Copied!';}catch(x){prompt('Copy this link:',c.dataset.copy);}};
 }
 
 async function newQuote(){

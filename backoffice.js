@@ -411,7 +411,7 @@ export function showOrderGuide(){
 // ---------- Catering customers: rebook follow-ups ----------
 export function showCateringCustomers(){
   setView(STYLE+topbar('Catering Customers','bo')+`<div class="sec">Quote requests</div><p class="mut small">From the website form. If someone hasn't booked after 2 days, they get one friendly follow-up email automatically (when customer emails are on).</p><div id="inq"><p class="mut">Loading…</p></div>
-    <div class="sec">Customers</div><p class="mut small">Everyone who has ordered catering online. Reach out to people who haven't booked in a while.</p><div id="cc"><p class="mut">Loading…</p></div>`);
+    <div class="sec">Customers</div><p class="mut small">Everyone who has ordered catering or gotten a quote (even deleted quotes). Reach out to people who haven't booked in a while.</p><div id="cc"><p class="mut">Loading…</p></div>`);
   const ST={new:['Open','warn'],booked:['Booked','good'],lost:['Not booked','mut']};
   sub(onSnapshot(collection(db,'inquiries'),s=>{
     const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,40);
@@ -423,23 +423,36 @@ export function showCateringCustomers(){
       ${q.status!=='booked'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="booked">Booked</button>`:''}${q.status==='new'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="lost">Not booked</button>`:''}</div></div>`;}).join(''):'<p class="mut small">No quote requests yet.</p>';
   }));
   $('#inq').onclick=e=>{const b=e.target.closest('[data-iq]');if(b)updateDoc(doc(db,'inquiries',b.dataset.iq),{status:b.dataset.s});};
-  sub(onSnapshot(query(collection(db,'events'),where('catering','==',true)),s=>{
-    const by={};
-    s.docs.map(dd).filter(e=>e.active!==false).forEach(e=>{
-      const k=(e.contactPhone||e.contactEmail||e.title||'').toLowerCase();if(!k)return;
-      const c=(by[k]=by[k]||{name:e.contactName||(e.title||'').replace(/^Catering: /,'').replace(/ \(.*\)$/,''),phone:e.contactPhone||'',email:e.contactEmail||'',company:e.company||'',orders:0,spent:0,last:'',next:''});
-      c.orders++;c.spent+=Number(e.total)||0;
+  // Customers = everyone who ordered catering or got a quote (deleted quotes too), merged by phone/email.
+  let evs=[],qs=[];
+  const drawCC=()=>{
+    const by={},key=(p,e,n)=>(String(p||'').replace(/\D/g,'').slice(-10)||String(e||'').toLowerCase()||String(n||'').toLowerCase());
+    const get=(k,x)=>by[k]=by[k]||{name:x.name,phone:x.phone||'',email:x.email||'',company:x.company||'',orders:0,spent:0,last:'',next:'',quotes:0,lastQuote:'',quoteTotal:0};
+    evs.filter(e=>e.active!==false).forEach(e=>{
+      const name=e.contactName||(e.title||'').replace(/^Catering: /,'').replace(/ \(.*\)$/,'');
+      const k=key(e.contactPhone,e.contactEmail,name);if(!k)return;
+      const c=get(k,{name,phone:e.contactPhone,email:e.contactEmail,company:e.company});
+      c.orders++;c.spent+=Number(e.total)||0;c.phone=c.phone||e.contactPhone||'';c.email=c.email||e.contactEmail||'';
       if(e.date<=today()&&e.date>c.last)c.last=e.date;
       if(e.date>today()&&(!c.next||e.date<c.next))c.next=e.date;
     });
+    qs.forEach(q=>{
+      const k=key(q.phone,q.email,q.name);if(!k)return;
+      const c=get(k,q);c.quotes++;c.phone=c.phone||q.phone||'';c.email=c.email||q.email||'';c.company=c.company||q.company||'';
+      const d=new Date(q.atMs||Date.now()).toLocaleDateString('en-CA');if(d>c.lastQuote){c.lastQuote=d;c.quoteTotal=(q.total||0)/100;}
+    });
     const days=d=>d?Math.floor((Date.now()-new Date(d+'T12:00').getTime())/86400000):9999;
-    const list=Object.values(by).sort((a,b)=>(a.next?1:0)-(b.next?1:0)||days(b.last)-days(a.last));
-    const msg=c=>`Hi ${c.name.split(' ')[0]}, it's Joe from Buttermilk Biscuit Lab! Thanks again for having us cater${c.company?' for '+c.company:''}. Got another event coming up? We'd love to feed your crew again: https://buttermilkbiscuitlab.com/cater.html`;
-    $('#cc').innerHTML=list.length?list.map(c=>{const d=days(c.last),due=!c.next&&d>=30;return `<div class="card" style="${due?'box-shadow:inset 4px 0 0 var(--acc),var(--shadow)':''}"><div class="ih"><b>${esc(c.name)}${c.company?` <span class="mut small">· ${esc(c.company)}</span>`:''}</b><b>${money(c.spent)}</b></div>
-      <div class="mut small">${c.orders} order${c.orders>1?'s':''} · ${c.next?`<span style="color:var(--ok)">booked ${esc(dlabel(c.next))}</span>`:c.last?`last event ${esc(dlabel(c.last))} (${d} days ago)`:''}${due?' · <span class="warn">time to follow up</span>':''}</div>
+    const list=Object.values(by).sort((a,b)=>(a.next?1:0)-(b.next?1:0)||days(b.last||b.lastQuote)-days(a.last||a.lastQuote));
+    const msg=c=>c.orders?`Hi ${c.name.split(' ')[0]}, it's Joe from Buttermilk Biscuit Lab! Thanks again for having us cater${c.company?' for '+c.company:''}. Got another event coming up? We'd love to feed your crew again: https://buttermilkbiscuitlab.com/cater.html`
+      :`Hi ${c.name.split(' ')[0]}, it's Joe from Buttermilk Biscuit Lab. Just checking in on the catering quote I sent. Happy to adjust anything, or you can book here: https://buttermilkbiscuitlab.com/cater.html`;
+    $('#cc').innerHTML=list.length?list.map(c=>{const d=days(c.last),due=c.orders&&!c.next&&d>=30;return `<div class="card" style="${due?'box-shadow:inset 4px 0 0 var(--acc),var(--shadow)':''}"><div class="ih"><b>${esc(c.name)}${c.company?` <span class="mut small">· ${esc(c.company)}</span>`:''}</b><b>${c.orders?money(c.spent):'<span class="mut small">quote only</span>'}</b></div>
+      <div class="mut small">${c.orders?`${c.orders} order${c.orders>1?'s':''} · `:''}${c.next?`<span style="color:var(--ok)">booked ${esc(dlabel(c.next))}</span>`:c.last?`last event ${esc(dlabel(c.last))} (${d} days ago)`:''}${c.quotes?`${c.orders?' · ':''}${c.quotes} quote${c.quotes>1?'s':''}, last ${esc(dlabel(c.lastQuote))} (${money(c.quoteTotal)})`:''}${due?' · <span class="warn">time to follow up</span>':''}</div>
+      <div class="mut small">${[c.phone,c.email].filter(Boolean).map(esc).join(' · ')}</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${c.phone?`<a class="btn sm" href="sms:${esc(c.phone)}&body=${encodeURIComponent(msg(c))}">Text</a><a class="btn ghost sm" href="tel:${esc(c.phone)}">Call</a>`:''}${c.email?`<a class="btn ghost sm" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Catering from Buttermilk Biscuit Lab')}&body=${encodeURIComponent(msg(c))}">Email</a>`:''}</div></div>`;}).join('')
-      :'<p class="mut">No online catering orders yet. Customers show up here after they order through the website.</p>';
-  }));
+      :'<p class="mut">No catering customers yet. People show up here after they order catering or you send them a quote.</p>';
+  };
+  sub(onSnapshot(query(collection(db,'events'),where('catering','==',true)),s=>{evs=s.docs.map(dd);drawCC();}));
+  sub(onSnapshot(collection(db,'quotes'),s=>{qs=s.docs.map(dd);drawCC();}));
 }
 
 // ---------- Food cost & P&L ----------

@@ -268,7 +268,7 @@ async function teamQuote(b, who) {
     payment_note: `BBL Catering quote - ${name}`,
   });
   const total = (calc.total_money || {}).amount || 0;
-  const q = { name, email, phone: det.phone, company: det.company, people, date: b.date, time: b.time, method: delivery ? "delivery" : "pickup", address, total, url: data.payment_link.url, orderId: data.payment_link.order_id, status: "sent", by: who.name || "", at: FieldValue.serverTimestamp(), atMs: Date.now(),
+  const q = { name, email, phone: det.phone, company: det.company, people, date: b.date, time: b.time, method: delivery ? "delivery" : "pickup", address, total, url: data.payment_link.url, linkId: data.payment_link.id || "", orderId: data.payment_link.order_id, status: "sent", by: who.name || "", at: FieldValue.serverTimestamp(), atMs: Date.now(),
     lines: order.line_items.map((li) => ({ name: li.name || (m.items.find((i) => i.variations.some((v) => v.id === li.catalog_object_id)) || {}).name || "Item", qty: Number(li.quantity) })) };
   await qref.set(q);
   let emailed = false;
@@ -286,4 +286,17 @@ async function teamQuote(b, who) {
   return { id: qref.id, url: q.url, total, emailed, emailError: q.emailError || "" };
 }
 
-module.exports = { menu, quote, checkout, status, syncEvent, isCatering, slotsFor, LEAD_HOURS, teamMenu, teamQuote };
+// Delete (archive) a quote: turns off its Square pay link if unpaid; the record stays so the
+// customer's contact info remains in Catering Customers.
+async function deleteQuote(id, who) {
+  const { getFirestore } = require("firebase-admin/firestore");
+  const ref = getFirestore().collection("quotes").doc(String(id || "").slice(0, 40));
+  const s = await ref.get();
+  if (!s.exists) throw new kiosk.UserError("That quote is already gone.");
+  const q = s.data();
+  if (q.status !== "paid" && q.linkId) await square("DELETE", `/online-checkout/payment-links/${encodeURIComponent(q.linkId)}`).catch(() => {});
+  await ref.update({ archived: true, archivedBy: who.name || "", archivedAt: Date.now() });
+  return { ok: true };
+}
+
+module.exports = { menu, quote, checkout, status, syncEvent, isCatering, slotsFor, LEAD_HOURS, teamMenu, teamQuote, deleteQuote };
