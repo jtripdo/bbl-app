@@ -63,6 +63,7 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
     });
     await catering.syncEvent(db, order).catch((e) => logger.error("Catering event sync failed", { orderId, err: e.message }));
     await loyalty.onOrder(order).catch((e) => logger.error("Rewards points failed", { orderId, err: e.message }));
+    await loyalty.orderConfirmed(order).catch((e) => logger.warn("Order confirmation email skipped", { orderId, err: e.message }));
     await online.countSlot(order).catch((e) => logger.warn("Pickup slot count failed", { orderId, err: e.message }));
     res.status(200).send("ok");
   } catch (err) {

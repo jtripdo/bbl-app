@@ -409,6 +409,28 @@ async function onOrder(order) {
   }
 }
 
+// Paid online order: members get a confirmation with a live tracker link (sent once).
+async function orderConfirmed(order) {
+  if (!order || !order.id) return;
+  const paid = order.state === "COMPLETED" || (order.tenders || []).length > 0;
+  if (!paid || order.state === "CANCELED" || !order.source || order.source.name !== "BBL Online") return;
+  const meta = order.metadata || {};
+  const f = (order.fulfillments || [])[0] || {};
+  const d = f.pickup_details || {};
+  const p = phone10(meta.loyaltyPhone) || phone10(d.recipient && d.recipient.phone_number);
+  const m = await getMember(p);
+  if (!m || !m.email || m.noOrderEmails) return;
+  const ref = db().collection("orderEmails").doc(order.id);
+  if ((await ref.get()).exists) return;
+  await ref.set({ at: FieldValue.serverTimestamp() });
+  const n = String(order.id).slice(-4).toUpperCase();
+  const ts = Date.parse(d.pickup_at);
+  const when = d.schedule_type === "SCHEDULED" && ts ? new Date(ts).toLocaleString("en-US", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "2-digit" }) : "in about 15 minutes";
+  await mail.send({ email: m.email, name: m.name }, `Order #${n} is in the kitchen queue`,
+    mail.layout("we got your order", `<p>Hi ${mail.esc(m.name ? m.name.split(" ")[0] : "there")}, order <b>#${n}</b> is confirmed. Pickup ${mail.esc(when)}${String(d.note || "").startsWith("Pop-up: ") ? " · " + mail.esc(d.note.replace(/^Pop-up: /, "")) : ""}.</p>
+    <p>Watch it go from received to cooking to ready, live:</p>${mail.button(`${mail.SITE}/track.html?o=${encodeURIComponent(order.id)}`, "Track my order")}`)).catch(() => {});
+}
+
 // Kitchen bumped the ticket: tell members their order is ready (+ review ask).
 async function orderReady(order) {
   const meta = (order && order.metadata) || {};
@@ -584,7 +606,7 @@ function withBirthMonth(data) { return data.birthday ? { ...data, birthMonth: da
 
 module.exports = {
   RewardsError, phone10, join, peek, sendCode, verifyCode, account, subscribe, unsubscribe,
-  adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
+  orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
   adminSearch, adminMember, adminAdjust, adminSale, adminRedeem, adminStats, adminBroadcast, withBirthMonth,
   REWARD_POINTS, REWARD_NAME, JOIN_BONUS,
 };
