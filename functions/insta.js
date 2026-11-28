@@ -9,26 +9,54 @@ const logger = require("firebase-functions/logger");
 const BASE = "https://us-central1-bbl-app-d58e6.cloudfunctions.net";
 const REDIRECT = `${BASE}/igAuth`;
 const GRAPH = "https://graph.instagram.com";
+const GRAPH_IG = GRAPH;
 const SCOPE = "instagram_business_basic,instagram_business_content_publish";
 const TZ = "America/New_York";
 const db = () => getFirestore();
 const cfg = () => db().collection("private").doc("instagram");
 class IgError extends Error {}
 const ready = () => !!(process.env.IG_APP_ID && process.env.IG_APP_SECRET);
+// Second way in: Facebook Login through the Facebook Page linked to @welovebbl.
+// Uses the Meta app's own App ID / secret (FB_APP_ID, FB_APP_SECRET). No Instagram tester invite needed.
+const FB = "https://graph.facebook.com/v21.0";
+const FB_SCOPE = "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management";
+const fbReady = () => !!(process.env.FB_APP_ID && process.env.FB_APP_SECRET);
 
 async function status() {
   const [s, a] = await Promise.all([cfg().get(), db().collection("settings").doc("igAuto").get()]);
   const v = s.exists ? s.data() : {};
   const auto = a.exists ? a.data() : {};
-  return { ready: ready(), connected: !!v.token, username: v.username || "", expiresAt: v.expiresAt || 0, lastError: v.lastError || "", auto: { on: !!auto.on, when: auto.when || "eve" } };
+  return { ready: ready() || fbReady(), igReady: ready(), fbReady: fbReady(), via: v.via || "", connected: !!v.token, username: v.username || "", expiresAt: v.expiresAt || 0, lastError: v.lastError || "", auto: { on: !!auto.on, when: auto.when || "eve" } };
 }
 
-async function start(who) {
+async function start(who, via) {
+  if (via === "fb") return startFb(who);
   if (!ready()) throw new IgError("Instagram isn't set up yet: add IG_APP_ID and IG_APP_SECRET to GitHub secrets.");
   const state = crypto.randomBytes(18).toString("base64url");
   await db().collection("private").doc("igstate_" + state).set({ uid: who.uid, name: who.name || "", exp: Date.now() + 15 * 60000 });
   const q = new URLSearchParams({ client_id: process.env.IG_APP_ID, redirect_uri: REDIRECT, response_type: "code", scope: SCOPE, state, enable_fb_login: "false" });
   return { url: "https://www.instagram.com/oauth/authorize?" + q };
+}
+
+async function startFb(who) {
+  if (!fbReady()) throw new IgError("Facebook sign-in isn't set up yet: add FB_APP_ID and FB_APP_SECRET to GitHub secrets.");
+  const state = crypto.randomBytes(18).toString("base64url");
+  await db().collection("private").doc("igstate_" + state).set({ uid: who.uid, name: who.name || "", via: "fb", exp: Date.now() + 15 * 60000 });
+  const q = new URLSearchParams({ client_id: process.env.FB_APP_ID, redirect_uri: REDIRECT, response_type: "code", scope: FB_SCOPE, state });
+  return { url: "https://www.facebook.com/v21.0/dialog/oauth?" + q };
+}
+
+// Facebook gives a user token; the Page token made from a long-lived user token doesn't expire.
+async function callbackFb(code, by) {
+  const id = process.env.FB_APP_ID, secret = process.env.FB_APP_SECRET;
+  const short = await getJson(`${FB}/oauth/access_token?` + new URLSearchParams({ client_id: id, client_secret: secret, redirect_uri: REDIRECT, code }));
+  const long = await getJson(`${FB}/oauth/access_token?` + new URLSearchParams({ grant_type: "fb_exchange_token", client_id: id, client_secret: secret, fb_exchange_token: short.access_token }));
+  const pages = await getJson(`${FB}/me/accounts?` + new URLSearchParams({ fields: "name,access_token,instagram_business_account{id,username}", limit: "100", access_token: long.access_token }));
+  const list = (pages.data || []).filter((p) => p.instagram_business_account);
+  const pick = list.find((p) => /welovebbl/i.test(p.instagram_business_account.username || "")) || list[0];
+  if (!pick) throw new IgError((pages.data || []).length ? "None of your Facebook Pages has Instagram linked. Link @welovebbl to the Page, then try again." : "No Facebook Page was shared. Tap Connect again and pick the BBL Page and @welovebbl.");
+  const ig = pick.instagram_business_account;
+  await cfg().set({ via: "fb", token: pick.access_token, userId: String(ig.id), username: ig.username || "", page: pick.name || "", expiresAt: 0, by, at: FieldValue.serverTimestamp(), lastError: "" });
 }
 
 async function getJson(url, opts) {
@@ -50,13 +78,14 @@ async function callback(q) {
   await sref.delete();
   if (q.error) throw new IgError("Instagram sign-in was canceled.");
   const code = String(q.code || "").replace(/#_$/, "");
+  if (s.data().via === "fb") return callbackFb(code, s.data().name);
   const short = await getJson("https://api.instagram.com/oauth/access_token", {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: process.env.IG_APP_ID, client_secret: process.env.IG_APP_SECRET, grant_type: "authorization_code", redirect_uri: REDIRECT, code }),
   });
   const long = await getJson(`${GRAPH}/access_token?` + new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: process.env.IG_APP_SECRET, access_token: short.access_token }));
   const me = await getJson(`${GRAPH}/me?` + new URLSearchParams({ fields: "user_id,username", access_token: long.access_token }));
-  await cfg().set({ token: long.access_token, userId: String(me.user_id || short.user_id), username: me.username || "", expiresAt: Date.now() + (long.expires_in || 5184000) * 1000, by: s.data().name, at: FieldValue.serverTimestamp(), lastError: "" });
+  await cfg().set({ via: "ig", token: long.access_token, userId: String(me.user_id || short.user_id), username: me.username || "", expiresAt: Date.now() + (long.expires_in || 5184000) * 1000, by: s.data().name, at: FieldValue.serverTimestamp(), lastError: "" });
 }
 
 async function disconnect() { await cfg().delete(); return { ok: true }; }
@@ -66,6 +95,7 @@ async function refresh() {
   const s = await cfg().get();
   if (!s.exists || !s.data().token) return;
   const v = s.data();
+  if (v.via === "fb") return; // Page tokens don't expire
   const at = v.at && v.at.toMillis ? v.at.toMillis() : 0;
   if (Date.now() - Math.max(at, v.refreshedAt || 0) < 7 * 86400000) return;
   try {
@@ -119,6 +149,7 @@ async function publish(id) {
   const c = (await cfg().get()).data();
   if (!c || !c.token) { await ref.update({ status: "failed", error: "Instagram isn't connected." }); throw new IgError("Connect Instagram first (Website → Instagram)."); }
   await ref.update({ status: "posting" });
+  const GRAPH = c.via === "fb" ? FB : GRAPH_IG;
   try {
     const url = `${BASE}/igImage?id=${encodeURIComponent(p.imageId)}&f=.jpg`;
     const box = await getJson(`${GRAPH}/${c.userId}/media`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ image_url: url, caption: p.caption, access_token: c.token }) });

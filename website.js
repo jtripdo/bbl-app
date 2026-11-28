@@ -113,9 +113,10 @@ function instaCard(){
       <p class="mut small">Auto-posts use the BBL design and show as "Scheduled (auto)" on the event, so you can change the photo or caption, or cancel, before it goes out.</p>`:''}
       ${g.lastError?`<p class="small warn">Last problem: ${esc(g.lastError)}</p>`:''}${owner?'<p><button class="link" id="igOff">Disconnect</button></p>':''}`
       :`<b>Post to Instagram from the app</b><p class="mut small">Post or schedule pop-up announcements straight to @welovebbl, or have them go out automatically.</p>
-      ${!g.ready?'<p class="small warn">Waiting on setup: the Instagram app keys need to be added. Ask Claude for the steps.</p>':owner?'<button class="btn" id="igOn">Connect Instagram</button>':'<p class="mut small">The owner can connect this.</p>'}
+      ${!g.ready?'<p class="small warn">Waiting on setup: the Instagram app keys need to be added. Ask Claude for the steps.</p>':owner?`${g.fbReady?'<button class="btn" id="igFb">Connect with Facebook</button> ':''}${g.igReady?`<button class="btn${g.fbReady?' ghost':''}" id="igOn">Connect with Instagram</button>`:''}${g.fbReady?'<p class="mut small">Facebook way: sign in as Joe and pick the BBL Page and @welovebbl when asked.</p>':''}`:'<p class="mut small">The owner can connect this.</p>'}
       ${g.lastError?`<p class="small warn">${esc(g.lastError)}</p>`:''}`);
-    const on=$('#igOn');if(on)on.onclick=async()=>{on.disabled=true;try{location.href=(await growthApi('igStart')).url;}catch(e){on.disabled=false;alert(e.message);}};
+    const go=(b,via)=>{if(b)b.onclick=async()=>{b.disabled=true;try{location.href=(await growthApi('igStart',{via})).url;}catch(e){b.disabled=false;alert(e.message);}};};
+    go($('#igOn'),'ig');go($('#igFb'),'fb');
     const off=$('#igOff');if(off)off.onclick=async()=>{if(confirm('Disconnect Instagram? Scheduled posts won\'t go out.')){await growthApi('igDisconnect');instaCard();}};
     const save=async()=>{try{await growthApi('igAutoSet',{on:$('#igAuto').checked,when:$('#igWhen').value});}catch(e){alert(e.message);}};
     if($('#igAuto')){$('#igAuto').onchange=save;$('#igWhen').onchange=save;}
