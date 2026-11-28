@@ -25,6 +25,18 @@ async function token(ask){
   return f.m.getToken(f.msg,{serviceWorkerRegistration:f.reg});
 }
 
+// While the app is open, Firebase hands alerts to the page instead of showing them,
+// so show them ourselves (same look as when the app is closed).
+let listening=false;
+export async function listenForeground(){
+  if(listening||!supported()||Notification.permission!=='granted')return;
+  listening=true;
+  try{
+    const f=await messaging();
+    f.m.onMessage(f.msg,p=>{const n=p.notification||{};f.reg.showNotification(n.title||'BBL',{body:n.body||'',icon:'logo.png',data:{link:(p.fcmOptions&&p.fcmOptions.link)||'app.html'}});});
+  }catch(e){listening=false;}
+}
+
 export function showPhoneAlerts(){
   setView(topbar('Phone Alerts','dash')+`<p class="mut small">Get a notification on this phone when something needs attention, even when the app is closed.</p><div id="pa"><p class="mut">Checking this phone…</p></div>`);
   const box=$('#pa');
@@ -33,6 +45,7 @@ export function showPhoneAlerts(){
     return;
   }
   if(!supported()){box.innerHTML='<p class="mut">This browser can\'t get alerts. On iPhone, update to the latest iOS and use the Home Screen app.</p>';return;}
+  listenForeground();
   (async()=>{
     let tok=null;
     try{tok=await token(false);}catch(e){}
@@ -47,7 +60,7 @@ export function showPhoneAlerts(){
       $('#paOn').onclick=async()=>{
         const kinds={};box.querySelectorAll('[data-k]').forEach(c=>{kinds[c.dataset.k]=c.checked;});
         $('#paMsg').textContent='Turning on…';
-        try{tok=await token(true);const r=await growthApi('pushOn',{token:tok,kinds});draw({...s,on:true,kinds:r.kinds});$('#paMsg').innerHTML='<span class="good">Alerts are on for this phone.</span>';}
+        try{tok=await token(true);listenForeground();const r=await growthApi('pushOn',{token:tok,kinds});draw({...s,on:true,kinds:r.kinds});$('#paMsg').innerHTML='<span class="good">Alerts are on for this phone.</span>';}
         catch(e){$('#paMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}
       };
       const t=$('#paTest');if(t)t.onclick=async()=>{try{await growthApi('pushTest',{token:tok});$('#paMsg').innerHTML='<span class="good">Sent. It should pop up in a few seconds.</span>';}catch(e){$('#paMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};

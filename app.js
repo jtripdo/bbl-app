@@ -19,7 +19,7 @@ import {showTemps} from './temps.js';
 import {showHandoff} from './handoff.js';
 import {showWebsite} from './website.js';
 import {showTraining} from './training.js';
-import {showPhoneAlerts} from './phone.js';
+import {showPhoneAlerts,listenForeground} from './phone.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL} from './backoffice.js';
 
@@ -108,6 +108,7 @@ onAuthStateChanged(auth,async user=>{
   if(!prof){await signOut();showLogin(why);return;}
   S.me=prof.name;S.uid=user.uid;S.role=prof.role||'staff';S.username=prof.username;S.access=prof.access||null;
   if(inviteCode()){try{history.replaceState(null,'',location.pathname);}catch(e){}}
+  listenForeground();
   go(new URLSearchParams(location.search).get('gbp')?'website':canSee('today')?'today':'dash');
 });
 // END
