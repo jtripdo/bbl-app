@@ -421,7 +421,7 @@ async function orderReady(order) {
   await mail.send({ email: m.email, name: m.name }, `Order #${n} is ready`,
     mail.layout("your order is ready", `<p>Hi ${mail.esc(m.name ? m.name.split(" ")[0] : "there")}, order <b>#${n}</b> is hot and waiting for you.</p>
     <p>You have <b>${m.points} points</b>${m.points >= REWARD_POINTS ? ` — enough for a ${REWARD_NAME}!` : ` (${REWARD_POINTS - m.points} to go until a ${REWARD_NAME}).`}</p>
-    <p style="margin-top:18px">Loved it? A quick Google review helps our little biscuit lab more than you know.</p>${mail.button(REVIEW_URL, "Leave a review")}`));
+    ${require("./growth").ratingBlock(order.id, "order")}`));
 }
 
 // ---------- pop-up alerts ----------

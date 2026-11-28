@@ -16,6 +16,37 @@ const REVIEW_URL = process.env.REVIEW_URL || "https://maps.app.goo.gl/GqngMTFsYs
 const FOLLOW_UP_DAYS = 2;
 class GrowthError extends Error {}
 
+// ---------- "How was it?" feedback ----------
+// Emails carry 1–5 links. 4–5 go straight to Google reviews; 1–3 open a private note to us.
+const crypto = require("crypto");
+const FN = "https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth";
+const sig = (id) => crypto.createHmac("sha256", process.env.SQUARE_WEBHOOK_SIGNATURE_KEY || "bbl").update("fb:" + id).digest("base64url").slice(0, 16);
+function ratingBlock(orderId, kind = "order") {
+  const id = String(orderId || "").slice(0, 64);
+  if (!id) return "";
+  const t = sig(id);
+  const faces = ["😞", "😕", "😐", "🙂", "😍"];
+  return `<p style="margin:20px 0 6px;font-weight:700">How was it?</p><p style="margin:0">${faces.map((f, i) => `<a href="${FN}?action=rate&o=${encodeURIComponent(id)}&k=${kind}&r=${i + 1}&t=${t}" style="font-size:30px;text-decoration:none;margin-right:8px">${f}</a>`).join("")}</p><p style="margin:4px 0 0;font-size:12px;color:#7A7064">Tap one. It takes a second.</p>`;
+}
+async function rate(q) {
+  const id = String(q.o || "").slice(0, 64), r = Math.max(1, Math.min(5, parseInt(q.r, 10) || 0));
+  if (!id || q.t !== sig(id)) return { redirect: mail.SITE };
+  await db().collection("feedback").doc(id.replace(/[^A-Za-z0-9_-]/g, "")).set({ orderId: id, kind: q.k === "catering" ? "catering" : "order", rating: r, atMs: Date.now(), at: FieldValue.serverTimestamp() }, { merge: true });
+  if (r >= 4) return { redirect: REVIEW_URL };
+  return { redirect: `${mail.SITE}/feedback.html?o=${encodeURIComponent(id)}&t=${q.t}&r=${r}` };
+}
+async function feedbackNote(b) {
+  const id = String(b.o || "").slice(0, 64);
+  if (!id || b.t !== sig(id)) throw new GrowthError("This link expired. Please email info@buttermilkbiscuitlab.com.");
+  const note = clean(b.note, 1500);
+  if (!note) throw new GrowthError("Tell us what happened.");
+  const ref = db().collection("feedback").doc(id.replace(/[^A-Za-z0-9_-]/g, ""));
+  const cur = await ref.get();
+  await ref.set({ orderId: id, note, name: clean(b.name, 60), contact: clean(b.contact, 100), noteAt: Date.now(), ...(cur.exists ? {} : { rating: Math.max(1, Math.min(5, parseInt(b.r, 10) || 3)), atMs: Date.now() }) }, { merge: true });
+  await push.notify("catering", `💬 Feedback (${(cur.exists && cur.data().rating) || b.r || "?"}/5)`, note.slice(0, 140), "/app.html");
+  return { ok: true };
+}
+
 // ---------- catering inquiries ----------
 async function inquiry(b) {
   if (b.company) return { ok: true }; // spam bot filled the hidden field
@@ -82,7 +113,7 @@ async function cateringThanks() {
     try {
       await mail.send({ email: e.contactEmail, name: e.contactName }, "Thanks for having us!",
         mail.layout("thanks for having us", `<p>Hi ${mail.esc(first)}, thank you for letting Buttermilk Biscuit Lab feed your crew${e.company ? " at " + mail.esc(e.company) : ""}. We hope everyone went back for seconds.</p>
-        <p>If you have 30 seconds, a Google review helps our small team more than you know.</p>${mail.button(REVIEW_URL, "Leave a Google review")}
+        ${ratingBlock(e.squareOrderId || d.id, "catering")}
         ${credit ? `<p style="margin-top:18px">Your <b>15% catering credit</b> is now ready to use in store or at our pop-ups.</p>${mail.button(`${mail.SITE}/rewards.html`, "See my credit")}` : ""}`));
       await d.ref.update({ thanksSent: true });
       sent++;
@@ -145,4 +176,42 @@ async function weeklySend(test = false) {
   return { sent: st.emails.length };
 }
 
-module.exports = { inquiry, inquiryFollowups, cateringThanks, weeklyBuild, weeklyHtml, weeklySend, GrowthError };
+// ---------- Pop-up load-out forecast ----------
+// Average of what sold at the last 4 pop-ups (Square, Pop Ups location), +15% cushion.
+async function popupForecast() {
+  const cref = db().collection("cache").doc("popupForecast");
+  const c = await cref.get();
+  if (c.exists && Date.now() - (c.data().atMs || 0) < 6 * 3600000) return c.data().v;
+  const { popupStats } = require("./backoffice");
+  const today = todayKey();
+  const ev = await db().collection("events").where("popup", "==", true).get();
+  const dates = [...new Set(ev.docs.map((d) => d.data()).filter((e) => e.active !== false && e.date && e.date < today).map((e) => e.date))].sort().reverse().slice(0, 4);
+  const per = [];
+  for (const d of dates) { try { const s = await popupStats(d); if (s.orders) per.push(s); } catch (e) { /* skip */ } }
+  const items = {};
+  for (const s of per) for (const it of s.items) { const k = it.name.toLowerCase(); (items[k] = items[k] || { name: it.name, qtys: [] }).qtys.push(it.qty); }
+  const n = per.length;
+  const list = Object.values(items).map((it) => { const total = it.qtys.reduce((a, b) => a + b, 0); const avg = n ? total / n : 0; return { name: it.name, avg: Math.round(avg * 10) / 10, max: Math.max(...it.qtys), bring: Math.ceil(avg * 1.15) }; })
+    .filter((x) => x.bring > 0).sort((a, b) => b.avg - a.avg);
+  const v = { popups: n, dates: per.map((s) => s.date), avgSales: n ? Math.round(per.reduce((a, s) => a + s.sales, 0) / n) : 0, avgOrders: n ? Math.round(per.reduce((a, s) => a + s.orders, 0) / n) : 0, items: list };
+  await cref.set({ v, atMs: Date.now() });
+  return v;
+}
+
+// ---------- One-tap vendor orders ----------
+async function vendorOrder(b, who) {
+  const vendor = clean(b.vendor, 80), to = clean(b.email, 120).toLowerCase();
+  if (!vendor || !emailOk(to)) throw new GrowthError("Add the vendor's email first.");
+  const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 80).map((l) => ({ name: clean(l.name, 80), unit: clean(l.unit, 20), qty: Math.max(0, Number(l.qty) || 0) })).filter((l) => l.name && l.qty > 0);
+  if (!lines.length) throw new GrowthError("Nothing to order.");
+  const note = clean(b.note, 500);
+  const html = mail.layout("order from bbl", `<p>Hi ${mail.esc(vendor)} team, here's our next order:</p>
+    <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:15px">${lines.map((l) => `<tr><td style="padding:7px 0;border-top:1px solid #E4DCCB">${mail.esc(l.name)}</td><td style="padding:7px 0;border-top:1px solid #E4DCCB;text-align:right;font-weight:700">${l.qty} ${mail.esc(l.unit)}</td></tr>`).join("")}</table>
+    ${note ? `<p style="margin-top:14px"><b>Note:</b> ${mail.esc(note)}</p>` : ""}
+    <p style="margin-top:14px">Please reply to confirm and let us know the delivery day. Thank you!<br>${mail.esc(who.name || "Joe")}, Buttermilk Biscuit Lab · 813.906.5681</p>`);
+  await mail.send([{ email: to, name: vendor }, { email: "info@buttermilkbiscuitlab.com", name: "BBL (copy)" }], `Order from Buttermilk Biscuit Lab · ${new Date().toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric" })}`, html, "internal");
+  await db().collection("boOrders").add({ vendor, email: to, lines, note, by: who.name || "", atMs: Date.now(), at: FieldValue.serverTimestamp() });
+  return { sent: true };
+}
+
+module.exports = { vendorOrder, popupForecast, ratingBlock, rate, feedbackNote, inquiry, inquiryFollowups, cateringThanks, weeklyBuild, weeklyHtml, weeklySend, GrowthError };

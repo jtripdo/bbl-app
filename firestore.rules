@@ -82,6 +82,10 @@ service cloud.firestore {
     match /boInvoices/{id} { allow read, write: if canBackOffice(); }
     match /boRecipes/{id}  { allow read, write: if canBackOffice(); }
     match /boCounts/{id}   { allow read, write: if canBackOffice(); }
+    match /quotes/{id}     { allow read: if canBackOffice(); }
+    match /feedback/{id}   { allow read: if canBackOffice(); }
+    match /boVendors/{id}  { allow read, write: if canBackOffice(); }
+    match /boOrders/{id}   { allow read: if canBackOffice(); }
     match /inquiries/{id}  { allow read: if canBackOffice(); allow update: if canBackOffice() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']); }
 
     // staff, usernames, invites, settings and anything else: server only.

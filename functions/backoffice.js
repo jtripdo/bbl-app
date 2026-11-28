@@ -28,7 +28,7 @@ async function allowed(req) {
 }
 
 // Completed sales between two dates (inclusive), by day and by menu item.
-async function sales(from, to) {
+async function sales(from, to, onlyLocs) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new BOError("Pick a valid date range.");
   const start = startOfDay(from);
   const end = new Date(startOfDay(to).getTime() + 86400000);
@@ -40,7 +40,7 @@ async function sales(from, to) {
   let pages = 0;
   do {
     const data = await square("POST", "/orders/search", {
-      location_ids: locs.slice(0, 10).map((l) => l.id),
+      location_ids: onlyLocs && onlyLocs.length ? onlyLocs.slice(0, 10) : locs.slice(0, 10).map((l) => l.id),
       limit: 500,
       cursor,
       query: {
@@ -198,6 +198,7 @@ async function handle(req) {
   const b = req.body || {};
   if (b.action === "sales") return sales(String(b.from || ""), String(b.to || ""));
   if (b.action === "menu") return menu();
+  if (b.action === "popupStats") return popupStats(String(b.date || ""));
   if (b.action === "scan") return scan(b.images, b.known);
   if (b.action === "history") return history(String(b.date || ""), b.weeks);
   if (b.action === "labor") return require("./labor").labor(String(b.from || ""), String(b.to || ""));
@@ -211,4 +212,15 @@ async function handle(req) {
   throw new BOError("Unknown action.");
 }
 
-module.exports = { handle, BOError, sales, startOfDay, dayOf };
+// One pop-up day: sales and labor at the Pop Ups location only.
+const POP_UPS = "LQZQVWG5RTABM";
+async function popupStats(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BOError("Pick a date.");
+  const { timecards, costOf } = require("./labor");
+  const [s, tcs] = await Promise.all([sales(date, date, [POP_UPS]), timecards(date, date).catch(() => null)]);
+  let hours = 0, cents = 0, missing = 0;
+  for (const tc of tcs || []) { if (tc.location_id && tc.location_id !== POP_UPS) continue; const c = costOf(tc); hours += c.hours; cents += c.cents; if (c.missingRate) missing++; }
+  return { date, sales: s.days.reduce((a, d) => a + d.sales, 0), orders: s.days.reduce((a, d) => a + d.orders, 0), items: s.items, labor: tcs ? { hours: Math.round(hours * 10) / 10, cents, missingRates: missing } : null };
+}
+
+module.exports = { handle, BOError, sales, startOfDay, dayOf, popupStats, POP_UPS };

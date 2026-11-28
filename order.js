@@ -332,6 +332,7 @@ async function showPaid() {
         $("doneWhen").textContent = st.pickup === "ASAP" ? "Ready in about 15 minutes" : `Pickup ${st.pickup}`;
         const place = st.popupNote ? st.popupNote.replace(/\s*\([^)]*\)$/, "") : last.place;
         $("doneWhere").textContent = place ? `Pop-up · ${place}` : [st.location, st.address].filter(Boolean).join(" · ");
+        import("./track.js").then((m) => m.mountTracker($("tracker"), last.orderId)).catch(() => {});
         return;
       }
     } catch (e) { /* retry */ }
@@ -340,7 +341,7 @@ async function showPaid() {
   $("doneTitle").textContent = "We couldn't confirm your payment";
   $("doneWhen").textContent = "If you were charged, your order is in. Call us at 813-906-5681 with any questions.";
 }
-$("doneBtn").addEventListener("click", () => { $("doneOrder").textContent = ""; $("doneWhen").textContent = ""; $("doneWhere").textContent = ""; loadStores(); });
+$("doneBtn").addEventListener("click", () => { $("tracker").innerHTML = ""; $("doneOrder").textContent = ""; $("doneWhen").textContent = ""; $("doneWhere").textContent = ""; loadStores(); });
 
 // ---------- boot ----------
 if (new URLSearchParams(location.search).get("paid")) showPaid();

@@ -74,4 +74,4 @@ async function labor(from, to) {
   };
 }
 
-module.exports = { labor, costOf };
+module.exports = { labor, costOf, timecards };

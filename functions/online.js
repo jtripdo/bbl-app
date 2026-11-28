@@ -134,7 +134,7 @@ function dayLabel(ts, tz) {
   return new Date(ts).toLocaleDateString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" });
 }
 
-function popupAvailability(loc, events, now = Date.now()) {
+function popupAvailability(loc, events, now = Date.now(), full = {}) {
   const tz = loc.timezone || "America/New_York";
   const today = parts(now, tz);
   const todayKey = `${today.y}-${String(today.m).padStart(2, "0")}-${String(today.d).padStart(2, "0")}`;
@@ -158,7 +158,7 @@ function popupAvailability(loc, events, now = Date.now()) {
       if (now >= start && now < end - ASAP_CUTOFF_MIN * 60000) { asap = true; asapPlace = e.location || ""; }
       const slots = [];
       let t = Math.ceil(Math.max(start, now + PREP_MIN * 60000) / step) * step;
-      for (; t < end; t += step) slots.push({ at: new Date(t).toISOString(), label: label(t, tz) });
+      for (; t < end; t += step) { const iso = new Date(t).toISOString(); if (!full[iso]) slots.push({ at: iso, label: label(t, tz) }); }
       return {
         id: `${e.date}T${e.time}`,
         date: e.date,
@@ -188,8 +188,38 @@ function popupAvailability(loc, events, now = Date.now()) {
   };
 }
 
+// ---------- pop-up pickup limits ----------
+// Paid pre-orders per 15-minute pickup time are counted (slotCounts). When a time hits the
+// limit (settings/slots.perSlot, set in the team app; 0 = no limit) it disappears from checkout.
+const db = () => require("firebase-admin/firestore").getFirestore();
+async function slotLimit() {
+  const s = await db().collection("settings").doc("slots").get().catch(() => null);
+  const n = s && s.exists ? Number(s.data().perSlot) : 0;
+  return n > 0 ? Math.floor(n) : 0;
+}
+async function fullSlots() {
+  const cap = await slotLimit();
+  if (!cap) return {};
+  const snap = await db().collection("slotCounts").where("loc", "==", POP_UPS).get();
+  const out = {};
+  for (const d of snap.docs) { const x = d.data(); if (Object.keys(x.orders || {}).length >= cap) out[x.at] = true; }
+  return out;
+}
+// Called from the Square webhook for every order: counts paid, scheduled pop-up pre-orders.
+async function countSlot(order) {
+  if (!order || order.location_id !== POP_UPS) return;
+  const d = ((order.fulfillments || [])[0] || {}).pickup_details || {};
+  if (d.schedule_type !== "SCHEDULED" || !d.pickup_at) return;
+  const paid = order.state === "COMPLETED" || (order.tenders || []).length > 0;
+  const at = new Date(Date.parse(d.pickup_at)).toISOString();
+  const ref = db().collection("slotCounts").doc(`${POP_UPS}_${at.replace(/[:.]/g, "-")}`);
+  const { FieldValue } = require("firebase-admin/firestore");
+  if (paid && order.state !== "CANCELED") await ref.set({ loc: POP_UPS, at, orders: { [order.id]: true } }, { merge: true });
+  else if (order.state === "CANCELED") await ref.set({ orders: { [order.id]: FieldValue.delete() } }, { merge: true }).catch(() => {});
+}
+
 async function availabilityFor(loc) {
-  if (loc.id === POP_UPS) return popupAvailability(loc, await popupEvents().catch(() => []));
+  if (loc.id === POP_UPS) return popupAvailability(loc, await popupEvents().catch(() => []), Date.now(), await fullSlots().catch(() => ({})));
   return availability(loc);
 }
 
@@ -238,7 +268,7 @@ async function checkout(b) {
     if (loc.id === POP_UPS && av.asapPlace) popupNote = `Pop-up: ${av.asapPlace} (today)`;
   } else {
     const slot = av.slots.find((s) => s.at === b.pickupAt && (!b.popupId || !s.popupId || s.popupId === b.popupId));
-    if (!slot) throw new kiosk.UserError("That pickup time is no longer available. Please pick another.");
+    if (!slot) throw new kiosk.UserError("That pickup time just filled up or is no longer available. Please pick another.");
     pickup = { schedule_type: "SCHEDULED", pickup_at: slot.at };
     const pop = (av.popups || []).find((p) => p.id === slot.popupId);
     if (pop) popupNote = `Pop-up: ${pop.place || pop.title} (${pop.day})`;
@@ -304,4 +334,4 @@ async function status(orderId) {
   };
 }
 
-module.exports = { stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel };
+module.exports = { stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };

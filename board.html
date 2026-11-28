@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BBL Menu Board</title><meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Antonio:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1F1A14;--paper:#FBF8F2;--butter:#F4B931;--mut:#cfc5b4}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%}
+body{background:var(--ink);color:var(--paper);font:1.4vw/1.3 Inter,system-ui,sans-serif;overflow:hidden;cursor:none}.head img{cursor:auto}
+.wrap{display:grid;grid-template-columns:1fr 30%;height:100vh}
+.menu{padding:2.6vw 3vw;display:flex;flex-direction:column;gap:1.4vw;overflow:hidden}
+.head{display:flex;align-items:center;gap:1.4vw}.head img{height:5vw}.head h1{font:700 3.4vw/1 Antonio,sans-serif;text-transform:lowercase;margin:0}
+.tag{margin-left:auto;background:var(--butter);color:var(--ink);font:700 1.4vw Antonio,sans-serif;padding:.4vw 1.1vw;border-radius:99px}
+.cats{columns:2;column-gap:3vw;flex:1}
+.cat{break-inside:avoid;margin-bottom:1.6vw}.cat h2{font:700 2.1vw/1 Antonio,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--butter);margin:0 0 .6vw;border-bottom:2px solid rgba(244,185,49,.35);padding-bottom:.4vw}
+.it{display:grid;grid-template-columns:1fr auto;gap:.2vw 1vw;padding:.5vw 0}.it b{font-size:1.55vw}.it .p{font:700 1.6vw Antonio,sans-serif;color:var(--butter);white-space:nowrap}
+.it .d{grid-column:1/-1;color:var(--mut);font-size:1.05vw;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.it.out{opacity:.4}.it.out b{text-decoration:line-through}.it.out .p::after{content:" SOLD OUT";color:#ef8a6f;font-size:1vw;margin-left:.4vw}
+.side{background:var(--butter);color:var(--ink);padding:2.6vw 2.4vw;display:flex;flex-direction:column;gap:1.2vw}
+.side .k{font:700 1.2vw Antonio,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.side h3{font:700 3.6vw/1 Antonio,sans-serif;text-transform:lowercase;margin:0}
+.side img.sp{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:1.2vw}
+.side .sd{font-size:1.3vw}.side .sp-p{font:700 3vw Antonio,sans-serif}
+.side .foot{margin-top:auto;font-size:1.2vw;line-height:1.4}.side .foot b{font:700 2.2vw Antonio,sans-serif;display:block}
+.pick{position:fixed;inset:0;background:var(--ink);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:18px;cursor:auto}
+.pick button{font:600 20px Inter,sans-serif;padding:16px 26px;border-radius:999px;border:0;background:var(--butter);color:var(--ink);min-width:280px}
+.err{position:fixed;bottom:8px;left:12px;font-size:12px;color:var(--mut)}
+@media (orientation:portrait){.wrap{grid-template-columns:1fr;grid-template-rows:1fr auto}.cats{columns:1}body{font-size:2.2vw}}
+</style><meta name="bbl-version" content="dev"><script src="update.js"></script></head>
+<body>
+<div class="wrap"><section class="menu"><div class="head"><img src="logo-dark.png" alt="Buttermilk Biscuit Lab"><h1>menu</h1><span class="tag">#weloveBBL</span></div><div class="cats" id="cats"></div></section>
+<aside class="side" id="side"><div class="k">Order at the counter or online</div><h3>scratch-made biscuits</h3><div class="foot"><b>buttermilkbiscuitlab.com</b>Order ahead · Pop-ups · Catering<br>BBL Rewards: earn a free biscuit sandwich</div></aside></div>
+<div class="err" id="err"></div>
+<script type="module">
+const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=c=>'$'+(c/100).toFixed(c%100?2:0);
+window.bblSafeToReload=()=>true; // a menu board can refresh any time
+const q=new URLSearchParams(location.search);
+let loc=q.get('loc')||(()=>{try{return localStorage.getItem('bbl-board-loc')}catch(e){return null}})();
+async function pick(){
+  const d=document.createElement('div');d.className='pick';d.innerHTML='<p>Which location is this screen at?</p>';document.body.appendChild(d);
+  try{const r=await(await fetch(FN+'/kdsLocations')).json();
+    (r.locations||[]).forEach(l=>{const b=document.createElement('button');b.textContent=l.name;b.onclick=()=>{try{localStorage.setItem('bbl-board-loc',l.id)}catch(e){};loc=l.id;d.remove();load();};d.appendChild(b);});
+  }catch(e){d.innerHTML+='<p>Couldn\'t load locations. Check the internet and reload.</p>';}
+}
+async function load(){
+  try{
+    const m=await(await fetch(`${FN}/kioskMenu?loc=${encodeURIComponent(loc)}`)).json();
+    if(m.error)throw new Error(m.error);
+    const html=m.categories.map(c=>{const its=m.items.filter(i=>i.categoryId===c.id&&!/cater/i.test((i.categoryNames||[]).join(' ')));if(!its.length)return '';
+      return `<div class="cat"><h2>${esc(c.name)}</h2>${its.map(i=>{const pr=i.variations.map(v=>v.price);const lo=Math.min(...pr),hi=Math.max(...pr);const out=i.variations.every(v=>v.soldOut);
+        return `<div class="it ${out?'out':''}"><b>${esc(i.name)}</b><span class="p">${lo===hi?money(lo):money(lo)+'+'}</span>${i.description?`<span class="d">${esc(i.description)}</span>`:''}</div>`;}).join('')}</div>`;}).join('');
+    document.getElementById('cats').innerHTML=html||'<p>Menu coming soon.</p>';
+    document.getElementById('err').textContent='';
+  }catch(e){document.getElementById('err').textContent='Menu update failed, retrying… ('+e.message+')';}
+  const sp=await import('./special.js').then(m=>m.getSpecial()).catch(()=>null);
+  const side=document.getElementById('side');
+  side.innerHTML=(sp?`<div class="k">This week only</div><h3>${esc(sp.title)}</h3>${sp.img?`<img class="sp" src="${sp.img}" alt="">`:''}${sp.desc?`<div class="sd">${esc(sp.desc)}</div>`:''}${sp.price?`<div class="sp-p">${esc(sp.price)}</div>`:''}`
+    :`<div class="k">Order at the counter or online</div><h3>scratch-made biscuits</h3>`)+`<div class="foot"><b>buttermilkbiscuitlab.com</b>Order ahead · Pop-ups · Catering<br>BBL Rewards: earn a free biscuit sandwich</div>`;
+}
+if(loc)load();else pick();
+setInterval(()=>{if(loc)load();},60000); // menu, prices, 86s and the special stay current
+// Leave the board: tap the logo 5 times quickly (or press L on a keyboard).
+{let n=0,t=0;document.querySelector('.head img').addEventListener('click',()=>{const now=Date.now();n=now-t<800?n+1:1;t=now;if(n>=5){try{localStorage.setItem('bblMode','team')}catch(e){};location.href='app.html?mode=team';}});}
+document.addEventListener('keydown',e=>{if(e.key==='l'){try{localStorage.removeItem('bbl-board-loc')}catch(x){};location.href='board.html';}});
+</script></body></html>

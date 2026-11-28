@@ -18,6 +18,7 @@ const team = require("./team");
 const growth = require("./growth");
 const push = require("./push");
 const gbp = require("./gbp");
+const groups = require("./groups");
 
 initializeApp();
 const db = getFirestore();
@@ -61,6 +62,7 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
     });
     await catering.syncEvent(db, order).catch((e) => logger.error("Catering event sync failed", { orderId, err: e.message }));
     await loyalty.onOrder(order).catch((e) => logger.error("Rewards points failed", { orderId, err: e.message }));
+    await online.countSlot(order).catch((e) => logger.warn("Pickup slot count failed", { orderId, err: e.message }));
     res.status(200).send("ok");
   } catch (err) {
     logger.error("Webhook sync failed", { orderId, err: err.message });
@@ -360,8 +362,16 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
       try { await gbp.callback(req.query); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?gbp=connected"); }
       catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
     }
+    if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://buttermilkbiscuitlab.com" })); return res.redirect(302, r.redirect); }
+    if (b.action === "groupView") return res.json(await groups.view(b));
+    if (b.action === "groupPaid") return res.json(await groups.paid(b));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+    if (b.action === "groupCreate") return res.json(await groups.create(b));
+    if (b.action === "groupAdd") return res.json(await groups.add(b));
+    if (b.action === "groupRemove") return res.json(await groups.remove(b));
+    if (b.action === "groupCheckout") return res.json(await groups.checkout(b));
     if (b.action === "inquiry") return res.json(await growth.inquiry(b));
+    if (b.action === "feedback") return res.json(await growth.feedbackNote(b));
     const who = await team.caller(req);
     if (!who) return res.status(401).json({ error: "Please sign in again." });
     const mgr = who.role === "owner" || who.role === "manager";
@@ -370,8 +380,18 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "pushOff") return res.json(await push.unregister(who, b.token));
     if (b.action === "pushTest") return res.json(await push.testOne(String(b.token || "")));
     if (b.action === "alert") return res.json(await push.alertFor(who, b.kind, b.id));
+    if (b.action === "popupForecast") return res.json(await growth.popupForecast());
     if (!mgr) return res.status(403).json({ error: "Managers only." });
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
+    if (b.action === "slotsGet") return res.json({ perSlot: await online.slotLimit() });
+    if (b.action === "slotsSet") {
+      const n = Math.max(0, Math.min(200, Math.floor(Number(b.perSlot)) || 0));
+      await db.collection("settings").doc("slots").set({ perSlot: n, by: who.name || "", at: FieldValue.serverTimestamp() });
+      return res.json({ perSlot: n });
+    }
+    if (b.action === "vendorOrder") return res.json(await growth.vendorOrder(b, who));
+    if (b.action === "quoteMenu") return res.json(await catering.teamMenu());
+    if (b.action === "quoteCreate") return res.json(await catering.teamQuote(b, who));
     if (b.action === "weeklyTest") {
       try { return res.json(await growth.weeklySend(true)); }
       catch (e) { logger.error("Weekly test failed", { err: e.message }); return res.status(400).json({ error: "Test didn't send: " + String(e.message || e).slice(0, 220) }); }
@@ -382,7 +402,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }

@@ -1,7 +1,7 @@
 // Back Office: invoices, product prices, recipe costing, inventory counts, food cost & P&L.
 // Data lives in Firestore (boProducts, boPrices, boInvoices, boRecipes, boCounts).
 // Square sales and menu come from the backOffice server function.
-import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,serverTimestamp,query,where,orderBy,limit,growthApi} from './core.js';
+import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,serverTimestamp,query,where,orderBy,limit,growthApi,setDoc} from './core.js';
 
 const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/backOffice';
 async function boApi(action,body={}){
@@ -77,6 +77,9 @@ export function showBO(){
     <button class="tile" data-go="bocount">Inventory Count</button>
     <button class="tile" data-go="boorder">Order Guide</button>
     <button class="tile" data-go="bocater">Catering Customers</button>
+    <button class="tile" data-go="boquote">Catering Quotes</button>
+    <button class="tile" data-go="bopop">Pop-up Profit</button>
+    <button class="tile" data-go="bofb">Customer Feedback</button>
     <button class="tile" data-go="boforecast">Prep Forecast</button>
     <button class="tile" data-go="labels">Prep & Labels</button>
     <button class="tile wide" data-go="bopl">Food Cost & P&L</button>
@@ -365,7 +368,8 @@ export function showCount(){
 // ---------- Order guide: par − on hand, by vendor ----------
 export function showOrderGuide(){
   setView(STYLE+topbar('Order Guide','bo')+`<p class="mut small">Set a par (how much you want on hand) for each product. After an inventory count, this shows what to order from each vendor. Tap a number to change the par.</p><div id="og"><p class="mut">Loading…</p></div>`);
-  let prods=[],count=null;
+  let prods=[],count=null,vendors={};
+  const vkey=v=>v.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,60)||'none';
   const draw=()=>{
     const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});
     const g={};prods.forEach(p=>{const v=p.vendor||'No vendor';(g[v]=g[v]||[]).push(p);});
@@ -376,12 +380,27 @@ export function showOrderGuide(){
       const total=order.reduce((a,r)=>a+r.need*(r.p.lastPrice||0),0);
       const text=`${v} order from Buttermilk Biscuit Lab:\n`+order.map(r=>`- ${r.p.name}: ${r.need} ${r.p.unit||''}`.trim()).join('\n');
       return `<div class="sec">${esc(v)}</div><div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Par</th><th class="r">Have</th><th class="r">Order</th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<div class="mut small">${esc(r.p.unit||'')}</div></td><td class="r"><button class="link" data-par="${r.p.id}">${r.par||'set'}</button></td><td class="r">${r.h}</td><td class="r"><b class="${r.need?'':'mut'}">${r.need||'—'}</b></td></tr>`).join('')}</table>
-        ${order.length?`<div class="ih" style="margin-top:8px"><span class="mut small">About ${money(total)} at last prices</span><button class="btn sm" data-copy="${esc(encodeURIComponent(text))}">Copy order</button></div>`:'<p class="mut small">Nothing to order.</p>'}</div>`;
+        ${order.length?`<div class="ih" style="margin-top:8px"><span class="mut small">About ${money(total)} at last prices</span><span><button class="btn ghost sm" data-copy="${esc(encodeURIComponent(text))}">Copy</button> <button class="btn sm" data-send="${esc(v)}">Email order</button></span></div>`:'<p class="mut small">Nothing to order.</p>'}
+        ${v!=='No vendor'?`<p class="mut small" style="margin:6px 0 0">Vendor email: ${vendors[vkey(v)]?.email?esc(vendors[vkey(v)].email):'not set'} · <button class="link" data-vmail="${esc(v)}">${vendors[vkey(v)]?.email?'change':'add'}</button>${vendors[vkey(v)]?.lastSent?` · last emailed ${new Date(vendors[vkey(v)].lastSent).toLocaleDateString()}`:''}</p>`:''}</div>`;
     }).join(''):'<p class="mut">No products yet. They\'re added when you enter invoices.</p>';
   };
   watchProducts(l=>{prods=l;draw();});
   sub(onSnapshot(query(collection(db,'boCounts'),orderBy('date','desc'),limit(1)),s=>{count=s.docs.map(dd)[0]||null;draw();}));
+  sub(onSnapshot(collection(db,'boVendors'),s=>{vendors={};s.docs.forEach(d=>{vendors[d.id]=d.data();});draw();}));
   $('#og').onclick=async e=>{
+    const vm=e.target.closest('[data-vmail]');
+    if(vm){const v=vm.dataset.vmail,cur=vendors[vkey(v)]?.email||'';const em=prompt(`Order email for ${v}`,cur);if(em===null)return;const t=em.trim();if(t&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t)){alert('That email doesn\'t look right.');return;}await setDoc(doc(db,'boVendors',vkey(v)),{name:v,email:t},{merge:true});return;}
+    const sb=e.target.closest('[data-send]');
+    if(sb){const v=sb.dataset.send,em=vendors[vkey(v)]?.email;
+      if(!em){alert(`Add ${v}'s email first (tap "add" under the list).`);return;}
+      const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});
+      const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>({name:p.name,unit:p.unit||'',qty:Math.max(0,Math.ceil(((Number(p.par)||0)-(have[p.id]??0))*100)/100)})).filter(l=>l.qty>0);
+      const note=prompt(`Email this order (${lines.length} item${lines.length>1?'s':''}) to ${em}?\n\nAdd a note (delivery day, etc.) or leave blank:`,'');
+      if(note===null)return;
+      sb.disabled=true;sb.textContent='Sending…';
+      try{await growthApi('vendorOrder',{vendor:v,email:em,lines,note});await setDoc(doc(db,'boVendors',vkey(v)),{lastSent:Date.now()},{merge:true});sb.textContent='Sent ✓';}
+      catch(x){alert(x.message);sb.disabled=false;sb.textContent='Email order';}
+      return;}
     const pb=e.target.closest('[data-par]');
     if(pb){const p=prods.find(x=>x.id===pb.dataset.par);const v=prompt(`Par for ${p.name} (in ${p.unit||'units'})`,p.par??'');if(v===null)return;await updateDoc(doc(db,'boProducts',p.id),{par:num(v)});return;}
     const c=e.target.closest('[data-copy]');
@@ -493,4 +512,62 @@ export function showPL(){
   document.querySelector('.bo-range').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;key=b.dataset.r;document.querySelectorAll('.bo-range button').forEach(x=>x.classList.toggle('on',x===b));load();};
   setTimeout(load,300);
 }
-// END
+
+// ---------- Profit per pop-up ----------
+// Sales and labor at the Pop Ups location that day (Square), food cost from Recipe Costing,
+// plus any fee you enter (booth fee, gas, ice…). Ranked so you know which pop-ups to repeat.
+export function showPopupProfit(){
+  setView(STYLE+topbar('Pop-up Profit','bo')+`<p class="mut small">Last 90 days. Sales and labor come from Square (Pop Ups location). Food cost uses Recipe Costing for items you've costed. Tap <b>Fees</b> to add a booth fee or other costs.</p><div id="pp"><p class="mut">Loading pop-ups…</p></div>`);
+  let prods=[],recs=[],events=[],stats={},started=false;
+  const recBy=()=>{const m={};recs.forEach(r=>{if(r.squareName)m[r.squareName.toLowerCase()]=r;m[r.name.toLowerCase()]=m[r.name.toLowerCase()]||r;});return m;};
+  const calc=(e,st)=>{
+    const rb=recBy();let food=0,covered=0;
+    st.items.forEach(it=>{const r=rb[it.name.toLowerCase()];if(r){food+=recipeCost(r,prods).each*it.qty;covered+=it.sales;}});
+    const sales=st.sales/100,labor=st.labor?st.labor.cents/100:0,fees=Number(e.popupFee)||0;
+    // Items without a recipe: assume the same food cost % as the costed ones.
+    const foodEst=covered>0?food*(st.sales/covered):0;
+    const profit=sales-foodEst-labor-fees;
+    return {sales,food:foodEst,labor,fees,profit,margin:sales?profit/sales:0,costedShare:st.sales?covered/st.sales:0};
+  };
+  const draw=()=>{
+    const rows=events.map(e=>({e,st:stats[e.id]})).filter(x=>x.st&&!x.st.error).map(x=>({...x,c:calc(x.e,x.st)}));
+    const pending=events.filter(e=>!stats[e.id]).length;
+    const ranked=rows.slice().sort((a,b)=>b.c.profit-a.c.profit);
+    const tot=rows.reduce((a,r)=>({s:a.s+r.c.sales,p:a.p+r.c.profit}),{s:0,p:0});
+    $('#pp').innerHTML=!events.length?'<p class="mut">No pop-ups in the last 90 days.</p>':
+      (rows.length?`<div class="card"><div class="ih"><span>${rows.length} pop-up${rows.length>1?'s':''}</span><b>${money0(tot.s)} sales</b></div><div class="ih"><span>Average profit</span><b class="${tot.p>=0?'good':'bad'}">${money0(tot.p/rows.length)}</b></div></div>`:'')
+      +(pending?`<p class="mut small">Loading ${pending} more from Square…</p>`:'')
+      +ranked.map((r,i)=>{const c=r.c;return `<div class="card"><div class="ih"><b>${i===0&&rows.length>1?'🏆 ':''}${esc(r.e.title||'Pop-up')}</b><b class="${c.profit>=0?'good':'bad'}">${money0(c.profit)}</b></div>
+        <div class="mut small">${esc(dlabel(r.e.date))}${r.e.location?' · '+esc(r.e.location):''} · ${r.st.orders} orders</div>
+        <table class="bo-t" style="margin-top:6px"><tr><td>Sales</td><td class="r">${money0(c.sales)}</td></tr><tr><td>Food cost${c.costedShare<=0?' <span class="warn small">(not costed yet: add items in Recipe Costing)</span>':c.costedShare<0.999?` <span class="mut small">(est., ${Math.round(c.costedShare*100)}% costed)</span>`:''}</td><td class="r">${c.costedShare<=0?'—':'−'+money0(c.food)}</td></tr>
+        <tr><td>Labor${r.st.labor?` <span class="mut small">${r.st.labor.hours} hrs${r.st.labor.missingRates?' · some pay rates missing':''}</span>`:' <span class="mut small">(not available)</span>'}</td><td class="r">−${money0(c.labor)}</td></tr>
+        <tr><td>Fees & other <button class="link" data-fee="${r.e.id}">Fees</button></td><td class="r">−${money0(c.fees)}</td></tr>
+        <tr><td><b>Profit${c.costedShare<=0?' before food':''}</b> <span class="mut small">${Math.round(c.margin*100)}% margin</span></td><td class="r"><b>${money0(c.profit)}</b></td></tr></table>
+        ${r.st.items.length?`<div class="mut small" style="margin-top:4px">Top: ${r.st.items.slice(0,3).map(it=>`${it.qty}× ${esc(it.name)}`).join(', ')}</div>`:''}</div>`;}).join('')
+      +events.filter(e=>stats[e.id]&&stats[e.id].error).map(e=>`<p class="small bad">${esc(e.title)} (${esc(e.date)}): ${esc(stats[e.id].error)}</p>`).join('');
+  };
+  const loadAll=async()=>{if(started)return;started=true;for(const e of events){if(stats[e.id])continue;try{stats[e.id]=await boApi('popupStats',{date:e.date});}catch(x){stats[e.id]={error:x.message};}draw();}};
+  $('#pp').onclick=async ev=>{const b=ev.target.closest('[data-fee]');if(!b)return;const e=events.find(x=>x.id===b.dataset.fee);const v=prompt(`Booth fee and other costs for ${e.title} ($)`,e.popupFee||'');if(v===null)return;const n=Math.max(0,Number(String(v).replace(/[$,]/g,''))||0);await updateDoc(doc(db,'events',e.id),{popupFee:n});e.popupFee=n;draw();};
+  watchProducts(l=>{prods=l;draw();});
+  sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live);draw();}));
+  const from=dstr(new Date(Date.now()-90*86400000));
+  getDocs(query(collection(db,'events'),where('popup','==',true))).then(s=>{
+    events=s.docs.map(dd).filter(e=>e.active!==false&&e.date&&e.date>=from&&e.date<=today()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20);
+    draw();loadAll();
+  }).catch(e=>{$('#pp').innerHTML=`<p class="bad">${esc(e.message)}</p>`;});
+}
+
+
+// ---------- Customer feedback ----------
+export function showFeedback(){
+  setView(STYLE+topbar('Customer Feedback','bo')+`<p class="mut small">From the "How was it?" faces in order-ready and catering thank-you emails. 4–5 go to Google reviews; 1–3 come here privately so you can make it right.</p><div id="fb"><p class="mut">Loading…</p></div>`);
+  sub(onSnapshot(collection(db,'feedback'),s=>{
+    const l=s.docs.map(dd).sort((a,b)=>(b.noteAt||b.atMs||0)-(a.noteAt||a.atMs||0)).slice(0,60);
+    const avg=l.length?l.reduce((a,f)=>a+(f.rating||0),0)/l.length:0;
+    const faces=['','😞','😕','😐','🙂','😍'];
+    $('#fb').innerHTML=l.length?`<div class="card"><div class="ih"><span>${l.length} rating${l.length>1?'s':''}</span><b>${avg.toFixed(1)} / 5</b></div><div class="ih"><span>Sent to Google (4–5)</span><b>${l.filter(f=>f.rating>=4).length}</b></div></div>`
+      +l.map(f=>`<div class="card"><div class="ih"><b>${faces[f.rating]||''} ${f.rating||'?'}/5 <span class="mut small">${f.kind==='catering'?'Catering':'Order'} #${esc(String(f.orderId||'').slice(-4).toUpperCase())}</span></b><span class="mut small">${new Date(f.noteAt||f.atMs||Date.now()).toLocaleDateString()}</span></div>${f.note?`<div style="white-space:pre-wrap;margin-top:6px">${esc(f.note)}</div>`:f.rating<4?'<div class="mut small">No note left.</div>':''}${f.name||f.contact?`<div class="mut small" style="margin-top:4px">${esc(f.name||'')}${f.contact?' · '+esc(f.contact):''}</div>`:''}</div>`).join('')
+      :'<p class="mut">No feedback yet.</p>';
+  }));
+}
+
