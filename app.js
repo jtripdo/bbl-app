@@ -1,4 +1,4 @@
-import {db,auth,S,$,esc,clearSubs,today,setView,teamApi} from './core.js';
+import {db,auth,S,$,esc,clearSubs,today,setView,teamApi,topbar} from './core.js';
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {showLogin,showRedeem,signOut,inviteCode} from './auth.js';
 import {showList} from './list.js';
@@ -33,11 +33,30 @@ const PAGE_OF={parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealp
 const MANAGER_ONLY=['people','backoffice','website'];
 export const canSee=p=>S.role==='owner'||((S.access&&S.access[p])||(MANAGER_ONLY.includes(p)?['manager']:['manager','staff'])).includes(S.role);
 
+// Home screen: grouped into Every shift / Team / Manager. Hubs group pages that belong together.
+const HUBS={
+  checklists:{title:'Checklists',pages:[['opening','sun','Opening','Resets every day'],['closing','moon','Closing','Resets every day'],['cleaning','sparkles','Cleaning','Resets every day']]},
+  prephub:{title:'Prep',pages:[['prep','chef','Prep Sheet',"Today's prep tasks"],['labels','tag','Labels','Print prep labels'],['mealprep','utensils','Meal Prep','Menu, recipes and par']]}
+};
+const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[0]]=h;}));
+const SECTIONS=[
+  ['Every shift',[['checklists','check','Checklists'],['prephub','chef','Prep'],['par','box','Par Sheets'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
+  ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Training']]],
+  ['Business',[['backoffice','chart','Back Office'],['loyalty','star','Rewards'],['website','globe','Website'],['people','users','Team']]],
+  ['Setup',[['mode','tablet','Device Mode']]]
+];
+const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);
+
 function showDash(){
-  const tiles=[['par','box','Par Sheets'],['opening','sun','Opening'],['closing','moon','Closing'],['cleaning','sparkles','Cleaning'],['prep','chef','Prep Sheet'],['mealprep','utensils','Meal Prep'],['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Training'],['temps','thermo','Temp Log'],['handoff','note','Shift Handoff'],['eightysix','ban','86 Board'],['labels','tag','Prep & Labels'],['loyalty','star','Rewards'],['people','users','Team'],['website','globe','Website'],['backoffice','chart','Back Office'],['mode','tablet','Device Mode']];
-  setView(`<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div><div class="grid">${canSee('today')?`<button class="tile wide" data-go="today"><span>${ic('today',24)}</span>Today</button>`:''}${tiles.filter(t=>canSee(t[0])).map(t=>`<button class="tile" data-go="${t[0]}"><span>${ic(t[1],26)}</span>${t[2]}</button>`).join('')}</div>`);
+  const secs=SECTIONS.map(([name,tiles])=>{const t=tiles.filter(x=>seeTile(x[0]));return t.length?`<div class="sec">${name.toUpperCase()}</div><div class="grid">${t.map(x=>`<button class="tile" data-go="${x[0]}"><span>${ic(x[1],26)}</span>${x[2]}</button>`).join('')}</div>`:'';}).join('');
+  setView(`<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div>${canSee('today')?`<div class="grid"><button class="tile wide" data-go="today"><span>${ic('today',24)}</span>Today</button></div>`:''}${secs}`);
   if(canSee('today'))watchAlerts(list=>{const el=document.getElementById('dashAlert');if(!el)return;const bad=list.some(a=>a.level==='bad');
     el.innerHTML=list.length?`<button class="card" data-go="today" style="width:100%;text-align:left;border:0;color:inherit;box-shadow:inset 4px 0 0 ${bad?'#ef8a6f':'var(--acc)'},var(--shadow);margin-bottom:12px"><b>${bad?'⚠️':'👀'} ${list.length} thing${list.length>1?'s':''} need${list.length>1?'':'s'} attention</b><div class="mut small">${list.slice(0,2).map(a=>a.text).join(' · ')}</div></button>`:'';});
+}
+
+function showHub(id){
+  const h=HUBS[id];
+  setView(topbar(h.title,'dash')+h.pages.filter(p=>canSee(p[0])).map(p=>`<button class="tile" data-go="${p[0]}" style="width:100%;min-height:84px;flex-direction:row;justify-content:flex-start;gap:16px;padding:0 20px;margin-bottom:12px;text-align:left"><span>${ic(p[1],24)}</span><div>${p[2]}<div class="mut small" style="font-weight:400">${p[3]}</div></div></button>`).join(''));
 }
 
 function go(v,arg,title){
@@ -45,7 +64,9 @@ function go(v,arg,title){
   cur.v=v;
   renderBar();
   if(!S.me){showLogin();return;}
+  if(HUBS[v]){S.home='dash';if(seeTile(v))showHub(v);else showDash();return;}
   if(v!=='dash'&&!canSee(PAGE_OF[v]||v)){showDash();return;}
+  S.home=HUB_OF[v]||'dash';
   const views={
     dash:showDash,today:showToday,people:showPeople,par:showPar,parhist:showParHist,
     mealprep:showMealPrep,mpmenu:showMenu,mprecipes:showRecipes,mppar:showMpPar,mpparhist:showMpParHist,

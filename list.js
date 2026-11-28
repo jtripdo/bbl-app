@@ -7,7 +7,7 @@ export function showList(scope,title,opt={}){
   const key=opt.key||today();
   const pre=scope+'__'+key+'__';
   const daily=!opt.key;
-  setView(topbar(title,opt.back||'dash')+`<div class="mut" id="prog"></div><p class="mut small">Tap an item to mark it complete. Items with 📷 need a photo.</p><div id="rs" class="small mut"></div><button class="btn ghost sm" id="rb" style="display:none">Email report</button><div id="items"></div><div class="addrow"><input id="nt" placeholder="${esc(opt.ph||'Add an item')}" maxlength="200"><button class="btn" id="ab">Add</button></div>${opt.note?`<p class="mut small">${esc(opt.note)}</p>`:''}`);
+  setView(topbar(title,opt.back)+`<div class="mut" id="prog"></div><p class="mut small">Tap an item to mark it complete. Items with 📷 need a photo.</p><div id="rs" class="small mut"></div><button class="btn ghost sm" id="rb" style="display:none">Email report</button><div id="items"></div><div class="addrow"><input id="nt" placeholder="${esc(opt.ph||'Add an item')}" maxlength="200"><button class="btn" id="ab">Add</button></div>${opt.note?`<p class="mut small">${esc(opt.note)}</p>`:''}`);
   let items=[],checks={},touched=false,tried=false;
   const setRs=t=>{const e=$('#rs');if(e)e.textContent=t;};
   const emailIt=async()=>{
