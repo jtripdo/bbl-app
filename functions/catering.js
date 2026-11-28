@@ -195,14 +195,17 @@ async function syncEvent(db, order) {
     squareOrderId: order.id,
     contactName: name,
     contactPhone: (d.recipient && d.recipient.phone_number) || "",
-    contactEmail: (d.recipient && d.recipient.email_address) || "",
+    contactEmail: ((d.recipient && d.recipient.email_address) || "").toLowerCase(),
     company: (String(d.note || "").split(" · ").find((x, i) => i >= 2 && !/^DELIVER|^Pickup|people$/i.test(x)) || ""),
     total: ((order.total_money || {}).amount || 0) / 100,
     people: Number(meta.people) || 0,
     active: order.state !== "CANCELED",
   };
   if (cur.exists) await ref.update(data);
-  else await ref.set({ ...data, popup: false, by: "Website", at: new Date() });
+  else {
+    await ref.set({ ...data, popup: false, by: "Website", at: new Date() });
+    if (data.active) await require("./push").notify("catering", "🧺 New catering order", `${name} · $${data.total} · ${date} ${time.slice(0, 5)}`, "/app.html");
+  }
 }
 
 module.exports = { menu, quote, checkout, status, syncEvent, isCatering, slotsFor, LEAD_HOURS };

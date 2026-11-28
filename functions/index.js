@@ -15,6 +15,9 @@ const catering = require("./catering");
 const loyalty = require("./loyalty");
 const mail = require("./mail");
 const team = require("./team");
+const growth = require("./growth");
+const push = require("./push");
+const gbp = require("./gbp");
 
 initializeApp();
 const db = getFirestore();
@@ -322,16 +325,62 @@ exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSecond
       else if (!(err instanceof mail.MailOff)) logger.error("Pop-up announce failed", { err: err.message });
     }
   }
+  // Post website pop-ups to the Google Business Profile (once connected and approved).
+  await gbp.sync().catch((e) => logger.error("Google post sync failed", { err: e.message }));
 });
 
-// 15) Every morning: "we're out today" emails and birthday points.
-exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
+// 15a) 7 AM on pop-up days: "we're out today" email.
+exports.popupDayOf = onSchedule({ schedule: "0 7 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
   await loyalty.popupsToday().catch((e) => logger.error("Day-of pop-up email failed", { err: e.message }));
+});
+
+// 15b) Every morning at 9: birthday points, catering credits, thank-yous, quote follow-ups.
+exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
   await loyalty.birthdays().catch((e) => logger.error("Birthday points failed", { err: e.message }));
   await loyalty.releaseCredits().catch((e) => logger.error("Catering credit release failed", { err: e.message }));
+  await growth.cateringThanks().catch((e) => logger.error("Catering thank-you failed", { err: e.message }));
+  await growth.inquiryFollowups().catch((e) => logger.error("Inquiry follow-ups failed", { err: e.message }));
 });
 
 // 16) End-of-day email to the owner (10 PM).
 exports.dailyReport = onSchedule({ schedule: "0 22 * * *", timeZone: "America/New_York", timeoutSeconds: 120 }, async () => {
   await require("./report").send().catch((e) => logger.error("Daily report failed", { err: e.message }));
+});
+
+// 17) Monday summary email to the owner (8 AM).
+exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "America/New_York", timeoutSeconds: 180 }, async () => {
+  await growth.weeklySend().catch((e) => logger.error("Weekly report failed", { err: e.message }));
+});
+
+// 18) Growth: catering inquiries (public), team phone alerts, Google Business Profile connect.
+exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) => {
+  const b = req.method === "GET" ? req.query : (req.body || {});
+  try {
+    if (b.action === "gbpCallback") {
+      try { await gbp.callback(req.query); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?gbp=connected"); }
+      catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
+    }
+    if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+    if (b.action === "inquiry") return res.json(await growth.inquiry(b));
+    const who = await team.caller(req);
+    if (!who) return res.status(401).json({ error: "Please sign in again." });
+    const mgr = who.role === "owner" || who.role === "manager";
+    if (b.action === "pushStatus") return res.json(await push.status(who, b.token));
+    if (b.action === "pushOn") return res.json(await push.register(who, b.token, b.kinds));
+    if (b.action === "pushOff") return res.json(await push.unregister(who, b.token));
+    if (b.action === "pushTest") return res.json(await push.testOne(String(b.token || "")));
+    if (b.action === "alert") return res.json(await push.alertFor(who, b.kind, b.id));
+    if (!mgr) return res.status(403).json({ error: "Managers only." });
+    if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
+    if (b.action === "weeklyTest") return res.json(await growth.weeklySend(true));
+    if (who.role !== "owner") return res.status(403).json({ error: "Only owners can connect Google." });
+    if (b.action === "gbpStart") return res.json(await gbp.start(who));
+    if (b.action === "gbpDisconnect") return res.json(await gbp.disconnect());
+    if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
+    return res.status(400).json({ error: "Unknown action." });
+  } catch (err) {
+    if (err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    logger.error("Growth action failed", { action: b.action, err: err.message });
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
+  }
 });

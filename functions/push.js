@@ -1,0 +1,90 @@
+// Phone alerts for the team (web push through Firebase Cloud Messaging).
+// Each phone that turns alerts on is saved in "pushTokens" with the kinds it wants.
+const crypto = require("crypto");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
+const logger = require("firebase-functions/logger");
+
+const SITE = "https://buttermilkbiscuitlab.com";
+const db = () => getFirestore();
+// Kinds of alerts. managers: only owners/managers can get these.
+const KINDS = {
+  temps: { label: "Temps out of range", managers: false },
+  handoff: { label: "Shift handoff notes", managers: false },
+  catering: { label: "New catering orders and inquiries", managers: true },
+};
+const isMgr = (r) => r === "owner" || r === "manager";
+const idOf = (token) => crypto.createHash("sha256").update(token).digest("hex").slice(0, 40);
+
+async function register(who, token, kinds) {
+  if (!token || typeof token !== "string" || token.length > 4096) throw new Error("Missing phone token.");
+  const want = {};
+  for (const k of Object.keys(KINDS)) want[k] = !!(kinds && kinds[k]) && (!KINDS[k].managers || isMgr(who.role));
+  await db().collection("pushTokens").doc(idOf(token)).set({ token, uid: who.uid, name: who.name || "", role: who.role, kinds: want, at: FieldValue.serverTimestamp() });
+  return { ok: true, kinds: want };
+}
+async function unregister(who, token) {
+  if (token) await db().collection("pushTokens").doc(idOf(token)).delete().catch(() => {});
+  return { ok: true };
+}
+async function status(who, token) {
+  const s = token ? await db().collection("pushTokens").doc(idOf(token)).get() : null;
+  return { on: !!(s && s.exists), kinds: s && s.exists ? s.data().kinds : null, options: Object.entries(KINDS).filter(([, v]) => !v.managers || isMgr(who.role)).map(([k, v]) => ({ kind: k, label: v.label })) };
+}
+
+// Send to every phone that wants this kind. Never throws (alerts are a bonus, not critical).
+async function notify(kind, title, body, link = "/app.html") {
+  try {
+    const s = await db().collection("pushTokens").get();
+    const rows = s.docs.filter((d) => {
+      const x = d.data();
+      return x.kinds && x.kinds[kind] && (!KINDS[kind] || !KINDS[kind].managers || isMgr(x.role));
+    });
+    if (!rows.length) return { sent: 0 };
+    const res = await getMessaging().sendEachForMulticast({
+      tokens: rows.map((d) => d.data().token),
+      notification: { title: String(title).slice(0, 80), body: String(body).slice(0, 200) },
+      webpush: { fcmOptions: { link: SITE + link }, notification: { icon: SITE + "/logo.png" } },
+    });
+    // Forget phones that uninstalled or turned alerts off.
+    await Promise.all(res.responses.map((r, i) => {
+      const c = r.error && r.error.code;
+      return c === "messaging/registration-token-not-registered" || c === "messaging/invalid-registration-token" ? rows[i].ref.delete() : null;
+    }));
+    return { sent: res.successCount };
+  } catch (e) {
+    logger.warn("Push alert failed", { kind, err: e.message });
+    return { sent: 0 };
+  }
+}
+
+// "Send a test" only goes to the phone that asked.
+async function testOne(token) {
+  if (!token) throw new Error("Turn alerts on first.");
+  await getMessaging().send({ token, notification: { title: "🔔 BBL alerts are on", body: "You'll get alerts like this on this phone." }, webpush: { fcmOptions: { link: SITE + "/app.html" } } });
+  return { sent: 1 };
+}
+
+// Called by the team app right after saving something. The server reads the saved
+// record itself, so the alert text can't be made up.
+async function alertFor(who, kind, id) {
+  id = String(id || "").slice(0, 100);
+  if (!id) return { sent: 0 };
+  if (kind === "temps") {
+    const s = await db().collection("tempLogs").doc(id).get();
+    if (!s.exists || s.data().ok !== false || s.data().alerted) return { sent: 0 };
+    const l = s.data();
+    await s.ref.update({ alerted: true }).catch(() => {});
+    return notify("temps", `🌡️ ${l.unitName} is ${l.temp}°F`, `Out of range, logged by ${l.by}.${l.action ? " Action: " + l.action : ""}`, "/app.html");
+  }
+  if (kind === "handoff") {
+    const s = await db().collection("handoffs").doc(id).get();
+    if (!s.exists || s.data().alerted) return { sent: 0 };
+    const h = s.data();
+    await s.ref.update({ alerted: true }).catch(() => {});
+    return notify("handoff", `📝 Handoff from ${h.by}`, String(h.text || "New shift note").slice(0, 160), "/app.html");
+  }
+  return { sent: 0 };
+}
+
+module.exports = { register, unregister, status, notify, alertFor, testOne, KINDS };

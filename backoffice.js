@@ -1,7 +1,7 @@
 // Back Office: invoices, product prices, recipe costing, inventory counts, food cost & P&L.
 // Data lives in Firestore (boProducts, boPrices, boInvoices, boRecipes, boCounts).
 // Square sales and menu come from the backOffice server function.
-import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,serverTimestamp,query,where,orderBy,limit} from './core.js';
+import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,serverTimestamp,query,where,orderBy,limit,growthApi} from './core.js';
 
 const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/backOffice';
 async function boApi(action,body={}){
@@ -82,15 +82,16 @@ export function showBO(){
     <button class="tile wide" data-go="bopl">Food Cost & P&L</button>
   </div>
   <div class="sec">Price alerts</div><div id="alerts"><p class="mut small">Loading…</p></div>
-  ${S.role==='owner'?`<details class="add" id="rep"><summary>✉️ End-of-day email (10 PM)</summary><div>
-    <p class="mut small">Sales vs last week, labor, purchases, prime cost, top sellers, waste, what's 86'd, new Rewards members, and tomorrow's events and catering.</p>
+  ${S.role==='owner'?`<details class="add" id="rep"><summary>✉️ Owner emails (nightly + Monday)</summary><div>
+    <p class="mut small"><b>Every night at 10 PM:</b> sales vs last week, labor, purchases, prime cost, top sellers, waste, what's 86'd, new Rewards members, and tomorrow's events.<br><b>Mondays at 8 AM:</b> last week's sales, labor, purchases, prime cost, top sellers, catering inquiries and what's coming up this week.</p>
     <input id="repTo" placeholder="Email addresses (comma separated)" maxlength="200">
-    <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="repOn" style="width:auto"> Send it every night</label>
-    <button class="btn" id="repSave">Save</button> <button class="btn ghost" id="repTest">Send me a test now</button><p id="repMsg" class="small"></p></div></details>`:''}`);
+    <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="repOn" style="width:auto"> Send these emails</label>
+    <button class="btn" id="repSave">Save</button> <button class="btn ghost" id="repTest">Test nightly</button> <button class="btn ghost" id="repWk">Test Monday</button><p id="repMsg" class="small"></p></div></details>`:''}`);
   if(S.role==='owner'){
     const show=r=>{$('#repTo').value=(r.emails||[]).join(', ');$('#repOn').checked=!!r.enabled;if(!r.ready)$('#repMsg').innerHTML='<span class="warn">Email key (BREVO_API_KEY) isn\'t set up yet.</span>';};
     boApi('reportGet').then(show).catch(()=>{});
     $('#repSave').onclick=async()=>{try{show(await boApi('reportSet',{emails:$('#repTo').value,enabled:$('#repOn').checked}));$('#repMsg').innerHTML='<span class="good">Saved.</span>';}catch(e){$('#repMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
+    $('#repWk').onclick=async()=>{$('#repMsg').textContent='Sending…';try{const r=await growthApi('weeklyTest');$('#repMsg').innerHTML=`<span class="good">Sent to ${r.sent} address${r.sent>1?'es':''}. Check your inbox.</span>`;}catch(e){$('#repMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
     $('#repTest').onclick=async()=>{$('#repMsg').textContent='Sending…';try{const r=await boApi('reportTest');$('#repMsg').innerHTML=`<span class="good">Sent to ${r.sent} address${r.sent>1?'es':''}. Check your inbox.</span>`;}catch(e){$('#repMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
   }
   const from=dstr(new Date(Date.now()-6*86400000)),to=today();
@@ -390,7 +391,19 @@ export function showOrderGuide(){
 
 // ---------- Catering customers: rebook follow-ups ----------
 export function showCateringCustomers(){
-  setView(STYLE+topbar('Catering Customers','bo')+`<p class="mut small">Everyone who has ordered catering online. Reach out to people who haven't booked in a while.</p><div id="cc"><p class="mut">Loading…</p></div>`);
+  setView(STYLE+topbar('Catering Customers','bo')+`<div class="sec">Quote requests</div><p class="mut small">From the website form. If someone hasn't booked after 2 days, they get one friendly follow-up email automatically (when customer emails are on).</p><div id="inq"><p class="mut">Loading…</p></div>
+    <div class="sec">Customers</div><p class="mut small">Everyone who has ordered catering online. Reach out to people who haven't booked in a while.</p><div id="cc"><p class="mut">Loading…</p></div>`);
+  const ST={new:['Open','warn'],booked:['Booked','good'],lost:['Not booked','mut']};
+  sub(onSnapshot(collection(db,'inquiries'),s=>{
+    const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,40);
+    $('#inq').innerHTML=list.length?list.map(q=>{const st=ST[q.status]||ST.new;const ask=`Hi ${(q.name||'').split(' ')[0]}, it's Joe from Buttermilk Biscuit Lab about your ${q.type||'event'}${q.date?' on '+dlabel(q.date):''}.`;return `<div class="card"><div class="ih"><b>${esc(q.name)}</b><span class="small ${st[1]}">${st[0]}</span></div>
+      <div class="mut small">${q.date?esc(dlabel(q.date))+' · ':''}${q.guests?q.guests+' guests · ':''}${esc(q.type||'')}${q.location?' · '+esc(q.location):''}${q.package&&q.package!=='Not sure yet'?' · '+esc(q.package):''}</div>
+      ${q.message?`<div class="small" style="margin-top:6px;white-space:pre-wrap">${esc(q.message)}</div>`:''}
+      <div class="mut small" style="margin-top:4px">Asked ${new Date(q.atMs||Date.now()).toLocaleDateString()}${q.followupSent?' · follow-up sent':''}</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(ask)}">Text</a><a class="btn ghost sm" href="tel:${esc(q.phone)}">Call</a>`:''}<a class="btn ghost sm" href="mailto:${esc(q.email)}?subject=${encodeURIComponent('Your Buttermilk Biscuit Lab catering quote')}&body=${encodeURIComponent(ask)}">Email</a>
+      ${q.status!=='booked'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="booked">Booked</button>`:''}${q.status==='new'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="lost">Not booked</button>`:''}</div></div>`;}).join(''):'<p class="mut small">No quote requests yet.</p>';
+  }));
+  $('#inq').onclick=e=>{const b=e.target.closest('[data-iq]');if(b)updateDoc(doc(db,'inquiries',b.dataset.iq),{status:b.dataset.s});};
   sub(onSnapshot(query(collection(db,'events'),where('catering','==',true)),s=>{
     const by={};
     s.docs.map(dd).filter(e=>e.active!==false).forEach(e=>{

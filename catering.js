@@ -86,6 +86,10 @@ form.addEventListener("submit", async (e) => {
     data.message || "-",
   ].join("\n");
 
+  // Save it in the team app (and alert the team), and email it. Either one working counts as sent.
+  const saved = fetch("https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "inquiry", ...data }),
+  }).then((r) => r.ok).catch(() => false);
   try {
     const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
       method: "POST",
@@ -97,9 +101,10 @@ form.addEventListener("submit", async (e) => {
         template_params: { subject, message, reply_to: data.email },
       }),
     });
-    if (!r.ok) throw new Error(await r.text());
+    if (!r.ok && !(await saved)) throw new Error(await r.text());
     showSent();
   } catch (err) {
+    if (await saved) { showSent(); return; }
     $("formError").innerHTML = `Sorry, that didn't send. Please call <a href="tel:8139065681">813.906.5681</a> or email <a href="mailto:info@buttermilkbiscuitlab.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}">info@buttermilkbiscuitlab.com</a>.`;
   } finally {
     btn.disabled = false;
