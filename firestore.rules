@@ -85,6 +85,7 @@ service cloud.firestore {
     match /quotes/{id}     { allow read: if canBackOffice(); }
     match /igPosts/{id}    { allow read: if isManager(); }
     match /feedback/{id}   { allow read: if canBackOffice(); }
+    match /vouchers/{id}   { allow read: if canBackOffice(); }
     match /boVendors/{id}  { allow read, write: if canBackOffice(); }
     match /boOrders/{id}   { allow read: if canBackOffice(); }
     match /inquiries/{id}  { allow read: if canBackOffice(); allow update: if canBackOffice() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']); }

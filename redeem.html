@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your free biscuit sandwich | Buttermilk Biscuit Lab</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;600;700&family=Inter:wght@400;500;600;700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="order.css">
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    .r-wrap{max-width:560px;margin:0 auto;padding:22px 18px 60px}
+    .r-card{background:#fff;border:1px solid var(--line,#E4DCCB);border-radius:20px;padding:18px;margin:14px 0}
+    .r-in{width:100%;box-sizing:border-box;font-size:16px;padding:12px 14px;border:1px solid var(--line,#E4DCCB);border-radius:14px;margin:6px 0;background:#fff}
+    .r-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line,#E4DCCB)}.r-opt input{width:20px;height:20px;margin-top:2px}
+    .r-opt small{display:block;color:#7A7064}.r-cat{font:700 13px "DM Mono",monospace;letter-spacing:.12em;text-transform:uppercase;margin:14px 0 4px;color:#7A7064}
+    .r-err{color:#b3261e;min-height:1.3em}.r-free{font-family:Antonio,sans-serif;font-size:22px;color:#1F1A14;background:#F4B931;border-radius:999px;padding:2px 12px}
+  </style>
+  <meta name="bbl-version" content="dev">
+</head>
+<body>
+  <header class="site-head"><div class="wrap head-row"><a class="brand" href="./"><img class="brand-logo" src="logo-ink.png" alt="Buttermilk Biscuit Lab home"></a></div></header>
+  <main class="r-wrap" id="app"><p>Loading…</p></main>
+  <footer class="site-foot"><div class="wrap foot-row"><div><a class="foot-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><p class="foot-sub">Scratch-made biscuits. Tampa, FL.</p></div></div></footer>
+<script type="module">
+{
+const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const app=$('app');
+let code=new URLSearchParams(location.search).get('c')||'';
+async function call(action,body,get){const r=get?await fetch(FN+'?'+new URLSearchParams({action,...body})):await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');return d;}
+function ask(msg){
+  app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>A biscuit sandwich<br><span class="hl">on us.</span></h1>
+  <div class="r-card">${msg?`<p class="r-err">${esc(msg)}</p>`:''}<input class="r-in" id="code" placeholder="Your code (BBL-XXXXXX)" value="${esc(code)}" autocapitalize="characters"><button class="btn butter" id="go" style="width:100%">Continue</button></div>`;
+  $('go').onclick=()=>{code=$('code').value.trim();load();};
+}
+let D=null;
+async function load(){
+  if(!code)return ask('');
+  app.innerHTML='<p>Checking your code…</p>';
+  try{D=await call('voucherInfo',{c:code},true);}catch(e){return ask(e.message);}
+  if(!D.stores.length){app.innerHTML=`<h1>Almost!</h1><p class="lede">Online pickup isn't open right now. Show code <b>${esc(D.code)}</b> at the counter or at our next pop-up, or come back during open hours.</p>`;return;}
+  draw();
+}
+function draw(){
+  const s=D.stores[0];
+  app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>Your free<br><span class="hl">biscuit sandwich.</span></h1>
+  <p class="lede">Code <b>${esc(D.code)}</b> · <span class="r-free">$0</span> no tax, no tip. Good until ${new Date(D.expMs).toLocaleDateString([], {month:'long',day:'numeric'})}.</p>
+  <div class="r-card"><b>Where to pick up</b><select class="r-in" id="loc">${D.stores.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>
+    <select class="r-in" id="when"></select></div>
+  <div class="r-card"><b>Pick your sandwich</b><div id="items"></div><div id="mods"></div></div>
+  <div class="r-card"><input class="r-in" id="nm" maxlength="30" placeholder="Your first name" autocomplete="given-name"><input class="r-in" id="ph" type="tel" maxlength="16" placeholder="Your phone" autocomplete="tel">
+    <p class="r-err" id="err" role="alert"></p><button class="btn butter big-cta" id="order" style="width:100%">Place my free order</button></div>`;
+  const store=()=>D.stores.find(x=>x.id===$('loc').value);
+  const drawStore=()=>{const st=store();
+    $('when').innerHTML=(st.asap?'<option value="ASAP">As soon as possible (about 15 min)</option>':'')+st.slots.map(x=>`<option value="${esc(x.at)}">${esc(x.label)}</option>`).join('');
+    $('items').innerHTML=st.items.map(i=>i.variations.filter(v=>!v.soldOut).map(v=>`<label class="r-opt"><input type="radio" name="it" value="${esc(v.id)}" data-i="${esc(i.id)}"><span><b>${esc(i.name)}</b>${v.name!=='Regular'?' · '+esc(v.name):''}${i.description?`<small>${esc(i.description.slice(0,100))}</small>`:''}</span></label>`).join('')).join('');
+    $('mods').innerHTML='';};
+  $('loc').onchange=drawStore;drawStore();
+  $('items').onchange=e=>{const it=store().items.find(i=>i.id===e.target.dataset.i);
+    $('mods').innerHTML=it.modifierLists.map(l=>`<div class="r-cat">${esc(l.name)}${l.min?` · pick ${l.min===l.max?l.min:l.min+'–'+l.max}`:''}</div>${l.modifiers.map(m=>`<label class="r-opt"><input type="${l.max===1?'radio':'checkbox'}" name="m${esc(l.id)}" value="${esc(m.id)}" data-l="${esc(l.id)}"><span>${esc(m.name)}</span></label>`).join('')}`).join('');};
+  $('order').onclick=async()=>{
+    const err=$('err');err.textContent='';
+    const v=document.querySelector('input[name=it]:checked');if(!v){err.textContent='Pick your sandwich.';return;}
+    const it=store().items.find(i=>i.id===v.dataset.i);const mods=[...document.querySelectorAll('#mods input:checked')].map(x=>x.value);
+    for(const l of it.modifierLists){const n=l.modifiers.filter(m=>mods.includes(m.id)).length;if(n<l.min||n>l.max){err.textContent=`Please choose ${l.min===l.max?l.min:l.min+'–'+l.max} for ${l.name}.`;return;}}
+    $('order').disabled=true;$('order').textContent='Placing your order…';
+    try{const r=await call('voucherRedeem',{c:D.code,locationId:$('loc').value,pickupAt:$('when').value,variationId:v.value,modifierIds:mods,name:$('nm').value,phone:$('ph').value});
+      app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>It's on us. 🎉</h1><p class="lede">Order #${esc(r.orderNumber)}: ${esc(r.item)} at ${esc(r.location)}. Nothing to pay.</p><div id="tracker"></div>`;
+      import('./track.js').then(m=>m.mountTracker($('tracker'),r.orderId)).catch(()=>{});}
+    catch(x){err.textContent=x.message;$('order').disabled=false;$('order').textContent='Place my free order';}
+  };
+}
+load();
+}
+</script>
+</body>
+</html>

@@ -573,14 +573,34 @@ export function showPopupProfit(){
 
 // ---------- Customer feedback ----------
 export function showFeedback(){
-  setView(STYLE+topbar('Customer Feedback','bo')+`<p class="mut small">From the "How was it?" faces in order-ready and catering thank-you emails. 4–5 go to Google reviews; 1–3 come here privately so you can make it right.</p><div id="fb"><p class="mut">Loading…</p></div>`);
+  setView(STYLE+topbar('Customer Feedback','bo')+`<p class="mut small">From the "How was it?" faces in order-ready and catering thank-you emails. 4–5 go to Google reviews; 1–3 come here privately so you can make it right.</p>
+    <details class="add"><summary>🎁 Redeem a free-sandwich code at the counter</summary><div><div class="two"><input id="vc" placeholder="BBL-XXXXXX" autocapitalize="characters" maxlength="12"><button class="btn" id="vcGo">Check & use</button></div><p id="vcMsg" class="small"></p></div></details>
+    <div id="fb"><p class="mut">Loading…</p></div>`);
+  $('vcGo').onclick=async()=>{const c=$('vc').value.trim();if(!c)return;if(!confirm(`Mark ${c.toUpperCase()} as used? Ring the sandwich up in Square with a 100% comp.`))return;
+    try{const r=await growthApi('voucherUse',{c});$('vcMsg').innerHTML=`<span class="good">✓ ${esc(r.code)} is valid and now used${r.name?' ('+esc(r.name)+')':''}. Comp the sandwich in Square.</span>`;$('vc').value='';}catch(e){$('vcMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
+  let list=[];
   sub(onSnapshot(collection(db,'feedback'),s=>{
     const l=s.docs.map(dd).sort((a,b)=>(b.noteAt||b.atMs||0)-(a.noteAt||a.atMs||0)).slice(0,60);
     const avg=l.length?l.reduce((a,f)=>a+(f.rating||0),0)/l.length:0;
     const faces=['','😞','😕','😐','🙂','😍'];
     $('#fb').innerHTML=l.length?`<div class="card"><div class="ih"><span>${l.length} rating${l.length>1?'s':''}</span><b>${avg.toFixed(1)} / 5</b></div><div class="ih"><span>Sent to Google (4–5)</span><b>${l.filter(f=>f.rating>=4).length}</b></div></div>`
-      +l.map(f=>`<div class="card"><div class="ih"><b>${faces[f.rating]||''} ${f.rating||'?'}/5 <span class="mut small">${f.kind==='catering'?'Catering':'Order'} #${esc(String(f.orderId||'').slice(-4).toUpperCase())}</span></b><span class="mut small">${new Date(f.noteAt||f.atMs||Date.now()).toLocaleDateString()}</span></div>${f.note?`<div style="white-space:pre-wrap;margin-top:6px">${esc(f.note)}</div>`:f.rating<4?'<div class="mut small">No note left.</div>':''}${f.name||f.contact?`<div class="mut small" style="margin-top:4px">${esc(f.name||'')}${f.contact?' · '+esc(f.contact):''}</div>`:''}</div>`).join('')
+      +l.map(f=>`<div class="card"><div class="ih"><b>${faces[f.rating]||''} ${f.rating||'?'}/5 <span class="mut small">${f.kind==='catering'?'Catering':'Order'} #${esc(String(f.orderId||'').slice(-4).toUpperCase())}</span></b><span class="mut small">${new Date(f.noteAt||f.atMs||Date.now()).toLocaleDateString()}</span></div>${f.note?`<div style="white-space:pre-wrap;margin-top:6px">${esc(f.note)}</div>`:f.rating<4?'<div class="mut small">No note left.</div>':''}${f.name||f.contact?`<div class="mut small" style="margin-top:4px">${esc(f.name||'')}${f.contact?' · '+esc(f.contact):''}</div>`:''}
+      ${f.voucher?`<p class="small good" style="margin:8px 0 0">🎁 Free sandwich sent: <b>${esc(f.voucher)}</b></p>`:`<p style="margin:8px 0 0"><button class="btn ghost sm" data-gift="${esc(f.id)}">🎁 Send a free sandwich</button></p>`}</div>`).join('')
       :'<p class="mut">No feedback yet.</p>';
+    list=l;
   }));
+  $('fb').onclick=async e=>{
+    const g=e.target.closest('[data-gift]');if(!g)return;
+    const f=list.find(x=>x.id===g.dataset.gift)||{};
+    const guessEmail=/@/.test(f.contact||'')?f.contact.trim():'';
+    const guessPhone=/\d{3}.*\d{4}/.test(f.contact||'')&&!guessEmail?f.contact.replace(/[^\d+]/g,''):'';
+    const email=prompt('Email the free-sandwich code to (leave blank to text it yourself):',guessEmail);if(email===null)return;
+    const note=prompt('Add a personal note? (optional)','')||'';
+    g.disabled=true;g.textContent='Sending…';
+    try{const r=await growthApi('voucherCreate',{feedbackId:f.id,name:f.name||'',email:email.trim(),note});
+      const sms=`Hi${f.name?' '+f.name.split(' ')[0]:''}, it's Joe from Buttermilk Biscuit Lab. Sorry we missed the mark. Here's a free biscuit sandwich on us (no tax, no tip): ${r.code}. Order it here: ${r.link}`;
+      g.outerHTML=`<span class="small good">🎁 Code <b>${esc(r.code)}</b> ${r.emailed?'emailed.':r.emailError?'created, but the email didn\'t send: '+esc(r.emailError):'created.'}</span> <a class="btn sm" href="sms:${esc(guessPhone)}&body=${encodeURIComponent(sms)}">Text it</a>`;}
+    catch(x){alert(x.message);g.disabled=false;g.textContent='🎁 Send a free sandwich';}
+  };
 }
 

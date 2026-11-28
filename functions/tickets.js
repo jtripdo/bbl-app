@@ -9,6 +9,8 @@ const CLOSED = ["COMPLETED", "CANCELED", "FAILED"];
 const TYPE_FALLBACK = "";
 
 function isPaid(order) {
+  // Free-sandwich vouchers are $0 orders settled with no payment.
+  if (order.metadata && order.metadata.voucher && order.state !== "CANCELED") return true;
   return order.state === "COMPLETED" || (order.tenders || []).length > 0;
 }
 

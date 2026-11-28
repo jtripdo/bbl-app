@@ -20,6 +20,7 @@ const push = require("./push");
 const gbp = require("./gbp");
 const groups = require("./groups");
 const insta = require("./insta");
+const vouchers = require("./vouchers");
 
 initializeApp();
 const db = getFirestore();
@@ -368,9 +369,11 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
       catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
     }
     if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://buttermilkbiscuitlab.com" })); return res.redirect(302, r.redirect); }
+    if (b.action === "voucherInfo") return res.json(await vouchers.info(b));
     if (b.action === "groupView") return res.json(await groups.view(b));
     if (b.action === "groupPaid") return res.json(await groups.paid(b));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+    if (b.action === "voucherRedeem") return res.json(await vouchers.redeem(b));
     if (b.action === "groupCreate") return res.json(await groups.create(b));
     if (b.action === "groupAdd") return res.json(await groups.add(b));
     if (b.action === "groupRemove") return res.json(await groups.remove(b));
@@ -387,6 +390,8 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "alert") return res.json(await push.alertFor(who, b.kind, b.id));
     if (b.action === "popupForecast") return res.json(await growth.popupForecast());
     if (!mgr) return res.status(403).json({ error: "Managers only." });
+    if (b.action === "voucherCreate") return res.json(await vouchers.create(b, who));
+    if (b.action === "voucherUse") return res.json(await vouchers.useInPerson(b, who));
     if (b.action === "igStatus") return res.json(await insta.status());
     if (b.action === "igSave") return res.json(await insta.save(b, who));
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
@@ -418,7 +423,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof insta.IgError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof vouchers.VoucherError || err instanceof insta.IgError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
