@@ -391,7 +391,11 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     }
     if (b.action === "vendorOrder") return res.json(await growth.vendorOrder(b, who));
     if (b.action === "quoteMenu") return res.json(await catering.teamMenu());
-    if (b.action === "quoteCreate") return res.json(await catering.teamQuote(b, who));
+    if (b.action === "quoteCreate") {
+      // Managers see the real reason (e.g. Square's message) so it can be fixed.
+      try { return res.json(await catering.teamQuote(b, who)); }
+      catch (e) { if (e instanceof kiosk.UserError) throw e; logger.error("Quote failed", { err: e.message }); return res.status(400).json({ error: "Quote didn't go through: " + String(e.message || e).slice(0, 300) }); }
+    }
     if (b.action === "weeklyTest") {
       try { return res.json(await growth.weeklySend(true)); }
       catch (e) { logger.error("Weekly test failed", { err: e.message }); return res.status(400).json({ error: "Test didn't send: " + String(e.message || e).slice(0, 220) }); }
