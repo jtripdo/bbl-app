@@ -1,7 +1,7 @@
 import {db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc,addDoc,updateDoc,onSnapshot,serverTimestamp} from './core.js';
 import {icon} from './icons.js';
 import {growthApi} from './core.js';
-import {showPostMaker} from './igpost.js';
+import {showPostMaker,autoSchedule} from './igpost.js';
 
 export function showEvents(){
   setView(topbar('Events')+`<p class="small"><button class="link" data-go="poptemplate">Pop-up load out template</button></p>${S.role==='owner'||S.role==='manager'?`<details class="add" id="slotBox"><summary>Pop-up pre-order limit</summary><div><p class="mut small">Most pre-orders allowed per 15-minute pickup time at pop-ups. When a time fills up, it disappears from online ordering. 0 = no limit.</p><div class="two"><input id="slotN" type="number" min="0" max="200" inputmode="numeric" placeholder="e.g. 8"><button class="btn" id="slotSave">Save</button></div><p id="slotMsg" class="small"></p></div></details>`:''}<details class="add"><summary>+ Add an event</summary><div>
@@ -21,6 +21,7 @@ export function showEvents(){
   sub(onSnapshot(collection(db,'events'),s=>{
     const t=today();
     evList=s.docs.map(dd);
+    clearTimeout(window._bblAuto);window._bblAuto=setTimeout(()=>autoSchedule(evList).catch(()=>{}),2500); // Instagram auto-posts
     const rows=s.docs.map(dd).filter(e=>e.active!==false&&e.date&&e.date>=t).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
     $('#ev').innerHTML=rows.length?rows.map(e=>`<div class="card"><div><span class="mut small">${dlabel(e.date)}${e.time?' · '+t12(e.time):''}${e.endTime?' – '+t12(e.endTime):''}</span> ${e.date===t?'<span class="tag today">TODAY</span>':''} ${e.popup?'<span class="tag">ON WEBSITE</span>':''} ${e.popup?(e.preorder===false?'<span class="tag">WALK-UP ONLY</span>':'<span class="tag">PRE-ORDERS ON</span>'):''}</div>
     <h3 style="margin:4px 0">${esc(e.title)}</h3>

@@ -19,6 +19,7 @@ const growth = require("./growth");
 const push = require("./push");
 const gbp = require("./gbp");
 const groups = require("./groups");
+const insta = require("./insta");
 
 initializeApp();
 const db = getFirestore();
@@ -327,6 +328,8 @@ exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSecond
       else if (!(err instanceof mail.MailOff)) logger.error("Pop-up announce failed", { err: err.message });
     }
   }
+  // Scheduled Instagram posts that are due.
+  await insta.runDue().catch((e) => logger.error("Instagram posts failed", { err: e.message }));
   // Post website pop-ups to the Google Business Profile (once connected and approved).
   await gbp.sync().catch((e) => logger.error("Google post sync failed", { err: e.message }));
 });
@@ -340,6 +343,7 @@ exports.popupDayOf = onSchedule({ schedule: "0 7 * * *", timeZone: "America/New_
 exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
   await loyalty.birthdays().catch((e) => logger.error("Birthday points failed", { err: e.message }));
   await loyalty.releaseCredits().catch((e) => logger.error("Catering credit release failed", { err: e.message }));
+  await insta.refresh().catch(() => {});
   await growth.cateringThanks().catch((e) => logger.error("Catering thank-you failed", { err: e.message }));
   await growth.inquiryFollowups().catch((e) => logger.error("Inquiry follow-ups failed", { err: e.message }));
 });
@@ -382,6 +386,9 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "alert") return res.json(await push.alertFor(who, b.kind, b.id));
     if (b.action === "popupForecast") return res.json(await growth.popupForecast());
     if (!mgr) return res.status(403).json({ error: "Managers only." });
+    if (b.action === "igStatus") return res.json(await insta.status());
+    if (b.action === "igSave") return res.json(await insta.save(b, who));
+    if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
     if (b.action === "slotsGet") return res.json({ perSlot: await online.slotLimit() });
     if (b.action === "slotsSet") {
@@ -402,13 +409,27 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
       catch (e) { logger.error("Weekly test failed", { err: e.message }); return res.status(400).json({ error: "Test didn't send: " + String(e.message || e).slice(0, 220) }); }
     }
     if (who.role !== "owner") return res.status(403).json({ error: "Only owners can connect Google." });
+    if (b.action === "igStart") return res.json(await insta.start(who));
+    if (b.action === "igDisconnect") return res.json(await insta.disconnect());
+    if (b.action === "igAutoSet") return res.json(await insta.setAuto(b.on, b.when));
     if (b.action === "gbpStart") return res.json(await gbp.start(who));
     if (b.action === "gbpDisconnect") return res.json(await gbp.disconnect());
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof insta.IgError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
+});
+
+// 19) Instagram: sign-in return page, and the post images Instagram downloads.
+exports.igAuth = onRequest(async (req, res) => {
+  try { await insta.callback(req.query); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?ig=connected"); }
+  catch (e) { logger.warn("Instagram connect failed", { err: e.message }); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?ig=" + encodeURIComponent(String(e.message).slice(0, 160))); }
+});
+exports.igImage = onRequest(async (req, res) => {
+  const buf = await insta.image(req.query.id).catch(() => null);
+  if (!buf) return res.status(404).send("not found");
+  res.set("Content-Type", "image/jpeg").set("Cache-Control", "public, max-age=86400").send(buf);
 });

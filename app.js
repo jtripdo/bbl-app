@@ -110,6 +110,6 @@ onAuthStateChanged(auth,async user=>{
   S.me=prof.name;S.uid=user.uid;S.role=prof.role||'staff';S.username=prof.username;S.access=prof.access||null;
   if(inviteCode()){try{history.replaceState(null,'',location.pathname);}catch(e){}}
   listenForeground();
-  go(new URLSearchParams(location.search).get('gbp')?'website':canSee('today')?'today':'dash');
+  go((new URLSearchParams(location.search).get('gbp')||new URLSearchParams(location.search).get('ig'))?'website':canSee('today')?'today':'dash');
 });
 // END
