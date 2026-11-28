@@ -34,6 +34,8 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           IG_APP_ID: ${{ secrets.IG_APP_ID }}
           IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+          FB_APP_ID: ${{ secrets.FB_APP_ID }}
+          FB_APP_SECRET: ${{ secrets.FB_APP_SECRET }}
         run: |
           {
             echo "SQUARE_ACCESS_TOKEN=$SQUARE_ACCESS_TOKEN"
@@ -45,6 +47,8 @@ jobs:
             if [ -n "$GOOGLE_CLIENT_SECRET" ]; then echo "GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET"; fi
             if [ -n "$IG_APP_ID" ]; then echo "IG_APP_ID=$IG_APP_ID"; fi
             if [ -n "$IG_APP_SECRET" ]; then echo "IG_APP_SECRET=$IG_APP_SECRET"; fi
+            if [ -n "$FB_APP_ID" ]; then echo "FB_APP_ID=$FB_APP_ID"; fi
+            if [ -n "$FB_APP_SECRET" ]; then echo "FB_APP_SECRET=$FB_APP_SECRET"; fi
           } > functions/.env
 
       - name: Check which secrets are set

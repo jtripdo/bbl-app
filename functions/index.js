@@ -415,7 +415,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
       catch (e) { logger.error("Weekly test failed", { err: e.message }); return res.status(400).json({ error: "Test didn't send: " + String(e.message || e).slice(0, 220) }); }
     }
     if (who.role !== "owner") return res.status(403).json({ error: "Only owners can connect Google." });
-    if (b.action === "igStart") return res.json(await insta.start(who));
+    if (b.action === "igStart") return res.json(await insta.start(who, b.via));
     if (b.action === "igDisconnect") return res.json(await insta.disconnect());
     if (b.action === "igAutoSet") return res.json(await insta.setAuto(b.on, b.when));
     if (b.action === "gbpStart") return res.json(await gbp.start(who));
