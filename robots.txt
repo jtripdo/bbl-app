@@ -1,5 +1,8 @@
 User-agent: *
+Allow: /
 Disallow: /app.html
 Disallow: /kds.html
 Disallow: /kiosk.html
+Disallow: /home.html
+
 Sitemap: https://buttermilkbiscuitlab.com/sitemap.xml
