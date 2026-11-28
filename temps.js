@@ -50,7 +50,7 @@ export function showTemps(){
     <div id="units"><p class="mut">Loading…</p></div>
     <div class="sec">Cooling log</div><div id="cool"></div>
     <button class="btn ghost full" id="coolNew">+ Start cooling something</button>
-    <div class="sec">Readings</div><input type="date" id="day" value="${today()}"><div id="hist"></div>
+    <div class="sec">Readings</div><input type="date" id="day" value="${today()}" style="width:100%;max-width:100%;box-sizing:border-box;display:block"><div id="hist"></div>
     ${isMgr()?`<details class="add" id="edit"><summary>Set up units (managers)</summary><div id="editBody"></div></details>`:''}`);
   let units=[],logs=[],cools=[];
   const day=()=>$('#day').value||today();
@@ -59,7 +59,7 @@ export function showTemps(){
     if(!$('#units'))return;
     const last=lastByUnit(logs);
     const due=units.filter(u=>unitStatus(u,last[u.id])!=='ok').length;
-    $('#units').innerHTML=units.length?(units.length>1?`<button class="btn full" id="all" style="margin-bottom:10px">Check all ${units.length} units${due?` · ${due} due`:''}</button>`:'')+units.map(u=>{const l=last[u.id],st=unitStatus(u,l);return `<div class="tp-u ${st==='ok'?'':st}" data-u="${u.id}"><div class="t"><b>${esc(u.name)}</b><div class="small ${st==='bad'?'bad':st==='due'?'warn':'mut'}">${rangeTxt(u)} · ${l?`${st==='bad'?'OUT OF RANGE · ':''}${ago(l.at)} by ${esc(l.by)}`:'No reading yet'}${st==='due'&&l?' · check due':''}</div></div><div class="v ${st==='bad'?'bad':''}">${l?l.temp+'°':'—'}</div></div>`;}).join('')
+    $('#units').innerHTML=units.length?(units.length>1?`<button class="btn full" id="all" style="margin-bottom:10px">Check all ${units.length} units${due?` · ${due} due`:''}</button>`:'')+units.map(u=>{const l=last[u.id],st=unitStatus(u,l);return `<div class="tp-u ${st==='ok'?'':st}" data-u="${u.id}"><div class="t"><b>${esc(u.name)}</b><div class="small ${st==='bad'?'bad':st==='due'?'warn':'mut'}">${rangeTxt(u)} · ${l?`${st==='bad'?'OUT OF RANGE · ':''}${ago(l.at)} by ${esc(l.by)}`:'No reading yet'}${st==='due'&&l?' · check due':''}</div></div><div class="v ${st==='bad'?'bad':''}">${l?l.temp+'°':'—'}</div></div>`;}).join('')+(isMgr()?`<p class="mut small" style="margin:14px 4px 0">Add another unit (rename, change ranges or remove them under <b>Set up units</b> at the bottom):</p>${addButtons()}`:'')
       :(isMgr()?`<div class="card"><b>Add your coolers, freezers and hot holding</b><p class="mut small">Tap once for each unit you have (e.g. tap Cooler three times for three coolers). You can rename them after.</p>${addButtons()}</div>`:'<p class="mut">No units yet. Ask a manager to set them up.</p>');
     const dl=logs.filter(l=>l.day===day()).sort((a,b)=>b.at-a.at);
     $('#hist').innerHTML=dl.length?`<div class="card"><table style="width:100%;border-collapse:collapse" class="tp-h">${dl.map(l=>`<tr><td>${hm(l.at)}</td><td>${esc(l.unitName)}${l.action?`<div class="small warn">${esc(l.action)}</div>`:''}</td><td class="${l.ok?'':'bad'}" style="text-align:right;font-weight:700">${l.temp}°F</td><td class="mut small" style="text-align:right">${esc(l.by)}</td></tr>`).join('')}</table></div>`:'<p class="mut small">No readings this day.</p>';
