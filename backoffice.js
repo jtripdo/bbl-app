@@ -577,18 +577,18 @@ export function showFeedback(){
     <button class="btn ghost full" id="vNew">🎁 Send a free sandwich to anyone</button>
     <details class="add"><summary>🎁 Redeem a free-sandwich code at the counter</summary><div><div class="two"><input id="vc" placeholder="BBL-XXXXXX" autocapitalize="characters" maxlength="12"><button class="btn" id="vcGo">Check & use</button></div><p id="vcMsg" class="small"></p></div></details>
     <div id="fb"><p class="mut">Loading…</p></div>`);
-  $('vNew').onclick=async()=>{
+  $('#vNew').onclick=async()=>{
     const name=prompt('Their name:','');if(name===null)return;
     const email=prompt('Their email (leave blank to just get the code and text it):','');if(email===null)return;
     const note=prompt('Add a personal note? (optional)','')||'';
     try{const r=await growthApi('voucherCreate',{name,email:email.trim(),note});
       const sms=`Hi${name?' '+name.split(' ')[0]:''}, it's Joe from Buttermilk Biscuit Lab. Here's a free biscuit sandwich on us (no tax, no tip): ${r.code}. Order it here: ${r.link}`;
-      $('vcMsg').innerHTML=`<span class="good">🎁 Code <b>${esc(r.code)}</b> ${r.emailed?'emailed.':r.emailError?'created, but the email didn\'t send: '+esc(r.emailError):'created.'}</span> <a class="btn sm" href="sms:&body=${encodeURIComponent(sms)}">Text it</a> <a class="btn ghost sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open redeem page</a>`;
+      $('#vcMsg').innerHTML=`<span class="good">🎁 Code <b>${esc(r.code)}</b> ${r.emailed?'emailed.':r.emailError?'created, but the email didn\'t send: '+esc(r.emailError):'created.'}</span> <a class="btn sm" href="sms:&body=${encodeURIComponent(sms)}">Text it</a> <a class="btn ghost sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open redeem page</a>`;
       document.querySelector('details.add').open=true;}
     catch(x){alert(x.message);}
   };
-  $('vcGo').onclick=async()=>{const c=$('vc').value.trim();if(!c)return;if(!confirm(`Mark ${c.toUpperCase()} as used? Ring the sandwich up in Square with a 100% comp.`))return;
-    try{const r=await growthApi('voucherUse',{c});$('vcMsg').innerHTML=`<span class="good">✓ ${esc(r.code)} is valid and now used${r.name?' ('+esc(r.name)+')':''}. Comp the sandwich in Square.</span>`;$('vc').value='';}catch(e){$('vcMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
+  $('#vcGo').onclick=async()=>{const c=$('#vc').value.trim();if(!c)return;if(!confirm(`Mark ${c.toUpperCase()} as used? Ring the sandwich up in Square with a 100% comp.`))return;
+    try{const r=await growthApi('voucherUse',{c});$('#vcMsg').innerHTML=`<span class="good">✓ ${esc(r.code)} is valid and now used${r.name?' ('+esc(r.name)+')':''}. Comp the sandwich in Square.</span>`;$('#vc').value='';}catch(e){$('#vcMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
   let list=[];
   sub(onSnapshot(collection(db,'feedback'),s=>{
     const l=s.docs.map(dd).sort((a,b)=>(b.noteAt||b.atMs||0)-(a.noteAt||a.atMs||0)).slice(0,60);
@@ -600,7 +600,7 @@ export function showFeedback(){
       :'<p class="mut">No feedback yet.</p>';
     list=l;
   }));
-  $('fb').onclick=async e=>{
+  $('#fb').onclick=async e=>{
     const g=e.target.closest('[data-gift]');if(!g)return;
     const f=list.find(x=>x.id===g.dataset.gift)||{};
     const guessEmail=/@/.test(f.contact||'')?f.contact.trim():'';
