@@ -30,6 +30,8 @@ jobs:
           SQUARE_WEBHOOK_URL: ${{ secrets.SQUARE_WEBHOOK_URL }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           BUSINESS_ADDRESS: ${{ secrets.BUSINESS_ADDRESS }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           {
             echo "SQUARE_ACCESS_TOKEN=$SQUARE_ACCESS_TOKEN"
@@ -37,6 +39,8 @@ jobs:
             echo "SQUARE_WEBHOOK_URL=$SQUARE_WEBHOOK_URL"
             if [ -n "$BREVO_API_KEY" ]; then echo "BREVO_API_KEY=$BREVO_API_KEY"; fi
             if [ -n "$BUSINESS_ADDRESS" ]; then echo "BUSINESS_ADDRESS=\"$BUSINESS_ADDRESS\""; fi
+            if [ -n "$GOOGLE_CLIENT_ID" ]; then echo "GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"; fi
+            if [ -n "$GOOGLE_CLIENT_SECRET" ]; then echo "GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET"; fi
           } > functions/.env
 
       - name: Check which secrets are set

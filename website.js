@@ -1,11 +1,12 @@
 // Team app → Website (managers): weekly special and Instagram posts shown on the website.
-import {db,S,$,esc,sub,dd,setView,topbar,collection,doc,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,serverTimestamp} from './core.js';
+import {db,S,$,esc,sub,dd,setView,topbar,collection,doc,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot,serverTimestamp,growthApi} from './core.js';
 import {takePhoto} from './photo.js';
 
 const sunday=()=>{const d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.toLocaleDateString('en-CA');};
 
 export async function showWebsite(){
   setView(topbar('Website')+`<p class="mut small">What shows on buttermilkbiscuitlab.com, the kiosk and online ordering. Changes go live right away.</p>
+  <div class="sec">Google page</div><div class="card" id="gbp"><p class="mut small">Checking…</p></div>
   <div class="sec">Weekly special</div>
   <div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b id="stT">…</b><div class="mut small" id="stS"></div></div><button class="btn" id="tog">…</button></div>
   <div class="card">
@@ -23,6 +24,7 @@ export async function showWebsite(){
   <div class="card"><p class="mut small">Paste links to up to 6 Instagram posts or reels from @welovebbl (Share → Copy link). They show as a row on the home page.</p>
     <textarea id="ig" rows="6" placeholder="https://www.instagram.com/p/…"></textarea>
     <button class="btn full" id="igs">Save posts</button><p id="igm" class="small"></p></div>`);
+  googleCard();
   let img='';
   const [sp,ig]=await Promise.all([getDoc(doc(db,'site','special')),getDoc(doc(db,'site','instagram'))]);
   const s=sp.exists()?sp.data():{};
@@ -74,3 +76,24 @@ export async function showWebsite(){
     $('#ig').value=posts.join('\n');$('#igm').innerHTML=`<span style="color:var(--ok)">Saved ${posts.length} post${posts.length===1?'':'s'}.</span>`;
   };
 }
+
+// Google Business Profile: pop-ups shown on the website also post to the BBL Google page.
+function googleCard(){
+  const el=$('#gbp');if(!el)return;
+  const back=new URLSearchParams(location.search).get('gbp');
+  if(back)history.replaceState(null,'',location.pathname);
+  const note=back?(back==='connected'?'<p class="small good">Google connected.</p>':`<p class="small bad">${esc(back)}</p>`):'';
+  growthApi('gbpStatus').then(g=>{
+    const owner=S.role==='owner';
+    el.innerHTML=note+(g.connected?`<div class="ih"><b>Connected${g.locationTitle?': '+esc(g.locationTitle):''}</b><span class="good small">ON</span></div>
+      <p class="mut small">Every pop-up you show on the website is also posted to your Google page as an event (checked every 10 minutes). Hiding or removing the pop-up removes the Google post.</p>
+      ${g.lastError?`<p class="small warn">Last problem: ${esc(g.lastError)}</p>`:''}${owner?'<p><button class="btn ghost sm" id="gSync">Post now</button> <button class="link" id="gOff">Disconnect</button></p>':''}`
+      :`<b>Post pop-ups to Google automatically</b><p class="mut small">Pop-ups you show on the website also appear on your Google page and Maps listing.</p>
+      ${!g.ready?'<p class="small warn">Waiting on setup: Google needs to approve Business Profile API access, then the Google sign-in keys get added. Ask Claude for the steps.</p>':owner?'<button class="btn" id="gOn">Connect Google</button>':'<p class="mut small">The owner can connect this.</p>'}
+      ${g.lastError?`<p class="small warn">${esc(g.lastError)}</p>`:''}`);
+    const on=$('#gOn');if(on)on.onclick=async()=>{on.disabled=true;try{location.href=(await growthApi('gbpStart')).url;}catch(e){on.disabled=false;alert(e.message);}};
+    const sy=$('#gSync');if(sy)sy.onclick=async()=>{sy.disabled=true;try{const r=await growthApi('gbpSyncNow');alert(r.error?r.error:`Posted ${r.posted||0} pop-up${r.posted===1?'':'s'}.`);}catch(e){alert(e.message);}googleCard();};
+    const off=$('#gOff');if(off)off.onclick=async()=>{if(confirm('Disconnect Google? New pop-ups won\'t post to your Google page.')){await growthApi('gbpDisconnect');googleCard();}};
+  }).catch(e=>{el.innerHTML=note+`<p class="mut small">${esc(e.message)}</p>`;});
+}
+// END

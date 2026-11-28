@@ -20,6 +20,16 @@ export const auth=getAuth(app);
 
 // Calls the team account server (invites, sign-up, resets). Sends the sign-in token when signed in.
 const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/teamAccount';
+// Growth server: phone alerts, Google page, weekly summary test.
+const GFN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth';
+export async function growthApi(action,body={}){
+  const h={'Content-Type':'application/json'};
+  if(auth.currentUser)h.Authorization='Bearer '+(await auth.currentUser.getIdToken());
+  const r=await fetch(GFN,{method:'POST',headers:h,body:JSON.stringify({action,...body})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');
+  return d;
+}
 export async function teamApi(action,body={}){
   const h={'Content-Type':'application/json'};
   if(auth.currentUser)h.Authorization='Bearer '+(await auth.currentUser.getIdToken());

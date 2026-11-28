@@ -1,5 +1,5 @@
 // Shift handoff notes: what the next shift needs to know. Shows on Today until each person taps "Got it".
-import {db,S,$,esc,sub,dd,setView,topbar,collection,doc,getDoc,setDoc,addDoc,updateDoc,onSnapshot,query,where,serverTimestamp,arrayUnion} from './core.js';
+import {db,S,$,esc,sub,dd,setView,topbar,collection,doc,getDoc,setDoc,addDoc,updateDoc,onSnapshot,query,where,serverTimestamp,arrayUnion,growthApi} from './core.js';
 import {takePhoto,viewPhoto} from './photo.js';
 
 const when=ms=>new Date(ms).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});
@@ -32,6 +32,7 @@ export function showHandoff(){
     $('#hgo').disabled=true;
     const ref=await addDoc(collection(db,'handoffs'),{text,shift:$('#hs').value,by:S.me,at:Date.now(),seenBy:[],hasPhoto:!!photo});
     if(photo)await setDoc(doc(db,'handoffPhotos',ref.id),{img:photo,by:S.me,at:serverTimestamp()});
+    growthApi('alert',{kind:'handoff',id:ref.id}).catch(()=>{}); // phone alert to the team
     $('#ht').value='';photo=null;$('#hpn').textContent='';$('#hgo').disabled=false;
   };
   sub(onSnapshot(query(collection(db,'handoffs'),where('at','>=',Date.now()-7*86400000)),s=>{

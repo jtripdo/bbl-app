@@ -1,0 +1,10 @@
+{
+  "name": "BBL Team",
+  "short_name": "BBL",
+  "start_url": "app.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12110f",
+  "theme_color": "#12110f",
+  "icons": [{ "src": "logo.png", "sizes": "1181x1181", "type": "image/png", "purpose": "any" }]
+}

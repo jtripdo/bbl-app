@@ -1,6 +1,6 @@
 // Temperature logs: coolers/freezers/hot holding checks with corrective actions,
 // plus a cooling log (135°F → 70°F within 2 hours, → 41°F within 6 hours total).
-import {db,S,$,esc,sub,today,dd,dlabel,setView,topbar,collection,doc,addDoc,updateDoc,onSnapshot,query,where,serverTimestamp} from './core.js';
+import {db,S,$,esc,sub,today,dd,dlabel,setView,topbar,collection,doc,addDoc,updateDoc,onSnapshot,query,where,serverTimestamp,growthApi} from './core.js';
 
 const DUE_HOURS=4;
 const ACTIONS=['Adjusted the thermostat','Moved food to another unit','Discarded the food','Reheated to 165°F','Closed the door / checked the seal','Called for repair'];
@@ -98,7 +98,8 @@ function logReading(u){
       const t=Math.round(Number(tv.value)*10)/10,good=ok(u,t);
       const action=good?'':(as.value==='other'?ao.value.trim():as.value);
       if(!good&&!action){alert('Out of range: please choose what you did about it.');return;}
-      await addDoc(collection(db,'tempLogs'),{unitId:u.id,unitName:u.name,temp:t,ok:good,action,min:u.min??null,max:u.max??null,by:S.me,at:Date.now(),day:today()});
+      const ref=await addDoc(collection(db,'tempLogs'),{unitId:u.id,unitName:u.name,temp:t,ok:good,action,min:u.min??null,max:u.max??null,by:S.me,at:Date.now(),day:today()});
+      if(!good)growthApi('alert',{kind:'temps',id:ref.id}).catch(()=>{}); // phone alert to the team
       w.remove();
     };
   });
