@@ -329,9 +329,13 @@ exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSecond
   await gbp.sync().catch((e) => logger.error("Google post sync failed", { err: e.message }));
 });
 
-// 15) Every morning: "we're out today" emails and birthday points.
-exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
+// 15a) 7 AM on pop-up days: "we're out today" email.
+exports.popupDayOf = onSchedule({ schedule: "0 7 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
   await loyalty.popupsToday().catch((e) => logger.error("Day-of pop-up email failed", { err: e.message }));
+});
+
+// 15b) Every morning at 9: birthday points, catering credits, thank-yous, quote follow-ups.
+exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
   await loyalty.birthdays().catch((e) => logger.error("Birthday points failed", { err: e.message }));
   await loyalty.releaseCredits().catch((e) => logger.error("Catering credit release failed", { err: e.message }));
   await growth.cateringThanks().catch((e) => logger.error("Catering thank-you failed", { err: e.message }));
