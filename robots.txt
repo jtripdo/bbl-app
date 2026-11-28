@@ -7,5 +7,6 @@ Disallow: /home.html
 Disallow: /board.html
 Disallow: /track.html
 Disallow: /feedback.html
+Disallow: /redeem.html
 
 Sitemap: https://buttermilkbiscuitlab.com/sitemap.xml
