@@ -163,8 +163,9 @@ function addStructuredData() {
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: { "@type": "Place", name: e.place || "Buttermilk Biscuit Lab pop-up", address: { "@type": "PostalAddress", streetAddress: e.place || "", addressLocality: "Tampa", addressRegion: "FL", addressCountry: "US" } },
-    image: ["https://buttermilkbiscuitlab.com/logo-ink.png"],
-    organizer: { "@type": "Organization", name: "Buttermilk Biscuit Lab", url: "https://buttermilkbiscuitlab.com" },
+    image: ["https://buttermilkbiscuitlab.com/og.png", "https://buttermilkbiscuitlab.com/logo-ink.png"],
+    organizer: { "@type": "Organization", "@id": "https://buttermilkbiscuitlab.com/#business", name: "Buttermilk Biscuit Lab", url: "https://buttermilkbiscuitlab.com" },
+    performer: { "@type": "Organization", name: "Buttermilk Biscuit Lab" },
     isAccessibleForFree: true,
     ...(e.preorder ? { offers: { "@type": "Offer", url: `https://buttermilkbiscuitlab.com/order.html?loc=popups&date=${e.date}`, availability: "https://schema.org/InStock", validFrom: new Date().toISOString().slice(0, 10) } } : {}),
   }));

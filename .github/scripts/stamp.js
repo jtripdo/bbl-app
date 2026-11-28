@@ -14,3 +14,9 @@ for (const f of fs.readdirSync(dir)) {
   fs.writeFileSync(p, s);
 }
 fs.writeFileSync(path.join(dir, 'version.txt'), v + '\n');
+// Sitemap: tell Google every page was updated with this deploy.
+const sm = path.join(dir, 'sitemap.xml');
+if (fs.existsSync(sm)) {
+  const day = new Date().toISOString().slice(0, 10);
+  fs.writeFileSync(sm, fs.readFileSync(sm, 'utf8').replace(/<lastmod>[^<]*<\/lastmod>/g, '').replace(/<\/loc><\/url>/g, `</loc><lastmod>${day}</lastmod></url>`));
+}
