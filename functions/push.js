@@ -59,9 +59,15 @@ async function notify(kind, title, body, link = "/app.html") {
 }
 
 // "Send a test" only goes to the phone that asked.
+class PushError extends Error {}
 async function testOne(token) {
-  if (!token) throw new Error("Turn alerts on first.");
-  await getMessaging().send({ token, notification: { title: "🔔 BBL alerts are on", body: "You'll get alerts like this on this phone." }, webpush: { fcmOptions: { link: SITE + "/app.html" } } });
+  if (!token) throw new PushError("Turn alerts on first.");
+  try {
+    await getMessaging().send({ token, notification: { title: "🔔 BBL alerts are on", body: "You'll get alerts like this on this phone." }, webpush: { fcmOptions: { link: SITE + "/app.html" } } });
+  } catch (e) {
+    logger.warn("Test alert failed", { code: e.code, err: e.message });
+    throw new PushError(`Google couldn't deliver it (${e.code || e.message}). Send this message to Claude.`);
+  }
   return { sent: 1 };
 }
 
@@ -87,4 +93,4 @@ async function alertFor(who, kind, id) {
   return { sent: 0 };
 }
 
-module.exports = { register, unregister, status, notify, alertFor, testOne, KINDS };
+module.exports = { register, unregister, status, notify, alertFor, testOne, KINDS, PushError };

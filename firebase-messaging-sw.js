@@ -10,3 +10,11 @@ firebase.initializeApp({
   appId:"1:159270496914:web:8076c4dda73557bc2f544b"
 });
 firebase.messaging(); // shows notifications sent while the app is closed
+// Tapping an alert opens (or focuses) the team app.
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();
+  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
+    const w=list.find(c=>c.url.includes('app.html'));
+    return w?w.focus():clients.openWindow('app.html');
+  }));
+});
