@@ -34,7 +34,17 @@
   <div id="bar"></div>
   <div id="view"><p style="text-align:center">Loading...</p></div>
 </div>
-<script>window.onerror=function(m){document.getElementById('view').innerHTML='<p style="color:red;padding:20px">Error: '+m+'</p>';};</script>
+<script>
+// Only take over the screen if the app never finished loading. "Script error." comes from
+// outside code (Firebase, Safari) with no details and usually clears itself, so it never wipes the screen.
+window.onerror=function(m){
+  var v=document.getElementById('view');
+  if(!v||/^Script error\.?$/i.test(String(m||'')))return;
+  if(v.textContent.trim()==='Loading...')v.innerHTML='<div style="padding:20px;text-align:center"><p style="color:#ef8a6f">Something went wrong loading the app.</p><button onclick="location.reload()" style="padding:12px 22px;border-radius:999px;border:0;background:#E2A24B;font-weight:700">Reload</button><p style="opacity:.5;font-size:12px;margin-top:10px">'+String(m).replace(/</g,'&lt;')+'</p></div>';
+};
+// If it's still stuck on Loading after 12 seconds, offer a reload.
+setTimeout(function(){var v=document.getElementById('view');if(v&&v.textContent.trim()==='Loading...')v.innerHTML='<div style="padding:20px;text-align:center"><p>Still loading…</p><button onclick="location.reload()" style="padding:12px 22px;border-radius:999px;border:0;background:#E2A24B;font-weight:700">Reload</button></div>';},12000);
+</script>
 <script type="module" src="app.js?v=20261125m"></script>
 </body>
 </html>
