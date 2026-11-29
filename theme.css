@@ -2,20 +2,24 @@
    Calm off-white, thin lines, the logo's tall condensed lettering for headings,
    butter yellow only where it should pop. */
 :root {
-  --cream: #FBF8F2;   /* page */
+  --cream: #FBF8F2;   /* light text on ink */
+  --page: #EDE3CC;    /* page background: light khaki */
   --paper: #FFFFFF;   /* cards */
-  --sand: #EFE8DA;    /* soft fills */
-  --hover: #F3EDE1;
-  --line: #E4DCCB;    /* hairlines */
+  --sand: #E3D6B6;    /* soft fills */
+  --hover: #E6DBC0;
+  --line: #D8C9A6;    /* hairlines */
   --ink: #1F1A14;
   --brown: #5A5045;
-  --muted: #7A7064;
+  --muted: #665C50;
   --butter: #F4B931;
   --display: "Antonio", "Oswald", "Arial Narrow", sans-serif;
   --body: "Inter", system-ui, -apple-system, sans-serif;
   --mono: "DM Mono", ui-monospace, monospace;
 }
 body { font-family: var(--body); -webkit-font-smoothing: antialiased; }
+html, body, .site-head, .subbar, .sheet { background: var(--page); }
+.inq-form input, .inq-form select, .inq-form textarea, .day.has { background: var(--paper); }
+.cartbar { background: linear-gradient(rgba(237, 227, 204, 0), var(--page) 35%); }
 
 /* Headings: tall, narrow and lowercase like the logo */
 .hero h1, .c-hero h1, .h-hero h1, .h2, .page-title, .done h1, .cta-title, .sc-title,
@@ -34,7 +38,7 @@ body { font-family: var(--body); -webkit-font-smoothing: antialiased; }
 }
 
 /* Header: logo on every page */
-.site-head { background: rgba(251, 248, 242, .92); backdrop-filter: saturate(1.2) blur(8px);
+.site-head { background: rgba(237, 227, 204, .92); backdrop-filter: saturate(1.2) blur(8px);
   -webkit-backdrop-filter: saturate(1.2) blur(8px); border-bottom: 1px solid var(--line); }
 .head-row { padding-top: 10px; padding-bottom: 10px; }
 .brand-logo { height: 58px; width: auto; display: block; }
