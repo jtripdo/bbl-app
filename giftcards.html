@@ -54,6 +54,12 @@
 .gc-sub{font:500 12px "DM Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:#665C50;margin-top:6px}
 .gc-err{color:#b3261e;min-height:1.2em;margin:0}
 .gc-fine{color:#665C50;font-size:14px;line-height:1.5}
+.gc-promo{background:#1F1A14;color:#FBF8F2;border-radius:18px;padding:16px 18px;margin:0 0 18px;display:flex;gap:14px;align-items:center}
+.gc-promo .big{font-family:Antonio,"Anton",sans-serif;font-weight:700;font-size:40px;line-height:1;color:#F4B931;text-transform:lowercase}
+.gc-promo{display:block!important}.gc-promo .big{margin:0 0 6px!important;padding:0!important;text-align:left!important;width:auto!important}.gc-promo>div{width:auto!important}
+.gc-promo b{display:block;font-size:17px}.gc-promo span{font-size:14px;color:#E3D6B6}
+.gc-bonus[hidden],.gc-promo[hidden]{display:none}
+.gc-bonus{margin-top:6px;display:inline-block;background:#F4B931;color:#1F1A14;font-weight:700;border-radius:999px;padding:4px 12px;font-size:14px}
 .gc-bal{display:flex;gap:8px;flex-wrap:wrap}.gc-bal input{flex:1 1 200px}
 .gc-done{background:#fff;border-radius:22px;padding:26px;text-align:center;max-width:560px;margin:0 auto 40px}
 section.gc-hero{padding-bottom:24px}
@@ -88,10 +94,11 @@ section.gc-hero{padding-bottom:24px}
       <div class="gc-wrap">
         <div class="gc-card" aria-hidden="true">
           <div class="k">BBL GIFT CARD</div>
-          <div><div class="amt" id="pAmt">$50</div><div class="who" id="pWho"></div><div class="msg" id="pMsg"></div></div>
+          <div><div class="amt" id="pAmt">$50</div><div class="who" id="pWho"></div><div class="msg" id="pMsg"></div><div class="gc-bonus" id="pBonus" hidden></div></div>
           <img src="logo-dark.png" alt="">
         </div>
         <form class="gc-form" id="gcForm" novalidate>
+          <div class="gc-promo" id="promo" hidden></div>
           <h2>pick an amount</h2>
           <div class="gc-amts" id="amts" role="group" aria-label="Amount">
             <button type="button" data-a="25">$25</button><button type="button" data-a="50" class="on">$50</button><button type="button" data-a="75">$75</button><button type="button" data-a="100">$100</button>
@@ -107,7 +114,7 @@ section.gc-hero{padding-bottom:24px}
           </div>
           <div class="gc-sub">From</div>
           <div class="gc-two"><label>Your name<input id="fromName" maxlength="60" autocomplete="name"></label><label>Your email (for the receipt)<input id="fromEmail" type="email" maxlength="120" autocomplete="email"></label></div>
-          <label id="mePhoneRow" hidden>Your phone (your BBL Rewards number)<input id="fromPhone" type="tel" maxlength="16" autocomplete="tel" placeholder="(813) 555-0123"></label>
+          <label id="mePhoneRow" hidden><span id="mePhoneLbl">Your phone (your BBL Rewards number)</span><input id="fromPhone" type="tel" maxlength="16" autocomplete="tel" placeholder="(813) 555-0123"></label>
           <p class="gc-fine" id="meNote" hidden>It's saved to your BBL Rewards, so you pay with your phone number at checkout. Not a member yet? We'll sign you up free, with 25 bonus points.</p>
           <p class="gc-err" id="gcErr" role="alert"></p>
           <button class="btn butter big-cta" id="buyBtn" type="submit">Buy gift card · $50</button>
@@ -125,7 +132,7 @@ section.gc-hero{padding-bottom:24px}
   </main>
 <script type="module">
 let forMe=false;
-document.getElementById('forWho').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;forMe=b.dataset.f==='me';document.querySelectorAll('#forWho button').forEach(x=>x.classList.toggle('on',x===b));document.getElementById('themFields').hidden=forMe;document.getElementById('mePhoneRow').hidden=!forMe;document.getElementById('meNote').hidden=!forMe;});
+document.getElementById('forWho').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;forMe=b.dataset.f==='me';document.querySelectorAll('#forWho button').forEach(x=>x.classList.toggle('on',x===b));document.getElementById('themFields').hidden=forMe;document.getElementById('meNote').hidden=!forMe;window.syncPhone&&window.syncPhone();});
 const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -134,11 +141,20 @@ async function call(action,body,get){
   const r=get?await fetch(FN+'?'+new URLSearchParams({action,...body})):await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...body})});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Something went wrong. Please try again.');return d;
 }
-let amt=50;
+let amt=50,promo={on:false};
+const bonusOf=a=>promo.on?Math.round(a*promo.pct)/100:0;
+const day=d=>new Date(d+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'});
+const whenTxt=()=>promo.useFrom&&promo.useTo?`Use it ${day(promo.useFrom)} to ${day(promo.useTo)}.`:promo.useFrom?`Use it starting ${day(promo.useFrom)}.`:promo.useTo?`Use it by ${day(promo.useTo)}.`:'Use it anytime.';
+window.syncPhone=()=>{$('mePhoneRow').hidden=!(forMe||promo.on);$('mePhoneLbl').textContent=forMe?'Your phone (your BBL Rewards number)':'Your phone (optional: saves your bonus to BBL Rewards and joins you free)';};
+call('giftPromo',{},true).then(p=>{promo=p;if(!p.on)return;
+  $('promo').innerHTML=`<div class="big">+${p.pct}%</div><div><b>Holiday bonus: buy a gift card, get ${p.pct}% back for you.</b><span>Buy $50, get a $${(50*p.pct/100).toFixed(0)} bonus card. ${whenTxt()}${p.endsOn?` Offer ends ${day(p.endsOn)}.`:''}</span></div>`;
+  $('promo').hidden=false;window.syncPhone();preview();}).catch(()=>{});
 const today=new Date().toLocaleDateString('en-CA');
 $('sendOn').value=today;$('sendOn').min=today;
 function preview(){
-  $('pAmt').textContent='$'+amt;$('buyBtn').textContent=`Buy gift card · $${amt}`;
+  const bz=bonusOf(amt);
+  $('pAmt').textContent='$'+amt;$('buyBtn').textContent=`Buy gift card · $${amt}`+(bz>=1?` (+$${bz%1?bz.toFixed(2):bz} for you)`:'');
+  $('pBonus').hidden=!(bz>=1);$('pBonus').textContent=`+ $${bz%1?bz.toFixed(2):bz} bonus card for you`;
   const to=$('toName').value.trim(),fr=$('fromName').value.trim();
   $('pWho').textContent=to||fr?`${to?'for '+to:''}${to&&fr?' · ':''}${fr?'from '+fr:''}`:'';
   $('pMsg').textContent=$('msg').value.trim()?`“${$('msg').value.trim()}”`:'';
@@ -157,7 +173,7 @@ $('gcForm').onsubmit=async e=>{
 };
 $('balBtn').onclick=async()=>{
   const c=$('balCode').value.trim();if(!c)return;$('balOut').textContent='Checking…';
-  try{const r=await call('giftBalance',{code:c},true);$('balOut').innerHTML=`<b style="font-size:20px">${money(r.balance)}</b> left on ${esc(r.code)} (started at ${money(r.initial)}).`;}
+  try{const r=await call('giftBalance',{code:c},true);$('balOut').innerHTML=`<b style="font-size:20px">${money(r.balance)}</b> left on ${esc(r.code)} (started at ${money(r.initial)}).${r.bonus?` Bonus card${r.validTo?`, good through ${day(r.validTo)}`:''}.`:''}${r.note?` <br>${esc(r.note)}`:''}`;}
   catch(err){$('balOut').textContent=err.message;}
 };
 // After paying on Square
@@ -167,7 +183,7 @@ if(done){
   history.replaceState(null,'',location.pathname);
   (async()=>{for(let i=0;i<15;i++){try{const s=await call('giftStatus',{id:done},true);
     if(s.status==='issued'){const later=s.sendOn&&s.sendOn>today;
-      document.querySelector('.gc-done').innerHTML=`<h2 class="h2" style="margin:0 0 8px">thank you!</h2><p class="lede" style="margin:0">Your ${money(s.amount)} gift card ${s.forMe?'is saved to your BBL Rewards. Pay with it by verifying your rewards at checkout, or use the code we emailed you':later?`will be emailed to ${esc(s.toName||s.toEmail)} on ${new Date(s.sendOn+'T12:00:00').toLocaleDateString([], {month:'long',day:'numeric'})}`:`is on its way to ${esc(s.toName||s.toEmail)}`}. We emailed you a receipt with the code too.</p><p style="margin-top:18px"><a class="btn" href="giftcards.html">Send another</a> <a class="btn butter" href="order.html">Order biscuits</a></p>`;return;}}catch(e){}
+      document.querySelector('.gc-done').innerHTML=`<h2 class="h2" style="margin:0 0 8px">thank you!</h2><p class="lede" style="margin:0">Your ${money(s.amount)} gift card ${s.forMe?'is saved to your BBL Rewards. Pay with it by verifying your rewards at checkout, or use the code we emailed you':later?`will be emailed to ${esc(s.toName||s.toEmail)} on ${new Date(s.sendOn+'T12:00:00').toLocaleDateString([], {month:'long',day:'numeric'})}`:`is on its way to ${esc(s.toName||s.toEmail)}`}. We emailed you a receipt with the code too.</p>${s.bonusAmount?`<p class="lede" style="margin:10px 0 0"><b>Plus a ${money(s.bonusAmount)} bonus card for you!</b> Check your email. ${esc(s.bonusWhen||'')}</p>`:''}<p style="margin-top:18px"><a class="btn" href="giftcards.html">Send another</a> <a class="btn butter" href="order.html">Order biscuits</a></p>`;return;}}catch(e){}
     await new Promise(r=>setTimeout(r,2000));}
     $('dMsg').textContent="It's taking a little longer than usual. If you were charged, the gift card is coming. Call us at {{brand.phone}} with any questions.";})();
 }

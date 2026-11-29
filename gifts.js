@@ -4,7 +4,7 @@ import {$,esc,setView,topbar,S,growthApi} from './core.js';
 
 const money=c=>'$'+(c/100).toFixed(2);
 const when=ms=>new Date(ms).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-const KIND={issue:'Bought',online:'Online order',kiosk:'Kiosk order',counter:'At the counter',adjust:'Adjusted',refund:'Refunded',void:'Voided'};
+const KIND={sent:'Sent to someone',saved:'Saved to Rewards',issue:'Bought',online:'Online order',kiosk:'Kiosk order',counter:'At the counter',adjust:'Adjusted',refund:'Refunded',void:'Voided'};
 
 export function showGifts(){
   const mgr=S.role==='owner'||S.role==='manager';
@@ -18,13 +18,17 @@ export function showGifts(){
   <div class="card"><p class="mut small">1) Ring it up in Square as a custom amount named <b>BBL Gift Card</b> (no tax) and take payment. 2) Then make the card here. It's emailed to them if you add an email, and the code shows here to write down.</p>
     <div class="two"><input id="gsAmt" type="number" inputmode="decimal" min="5" max="500" placeholder="Amount ($)"><input id="gsTo" maxlength="60" placeholder="For (name)"></div>
     <input id="gsEmail" type="email" maxlength="120" placeholder="Their email (optional)">
-    <div class="two"><input id="gsFrom" maxlength="60" placeholder="From (optional)"><input id="gsMsg" maxlength="240" placeholder="Message (optional)"></div>
+    <div class="two"><input id="gsFrom" maxlength="60" placeholder="From (buyer's name)"><input id="gsMsg" maxlength="240" placeholder="Message (optional)"></div>
+    <div id="gsBonusRow" hidden><p class="small" style="margin:8px 0 4px"><b>🎁 Holiday bonus is on.</b> The buyer gets a bonus card. Add their email or phone so they get it:</p>
+    <div class="two"><input id="gsBEmail" type="email" maxlength="120" placeholder="Buyer's email"><input id="gsBPhone" type="tel" maxlength="16" placeholder="Buyer's phone (Rewards)"></div></div>
     <button class="btn full" id="gsGo">Make gift card</button><div id="gsOut" class="small"></div></div>
+  ${S.role==='owner'?`<div class="sec">Holiday bonus</div><div class="card" id="gbSet"><p class="mut small">Loading…</p></div>`:''}
   ${mgr?`<div class="sec">Overview</div><div class="card" id="gcSum"><p class="mut small">Loading…</p></div>`:''}`);
   $('#gcFind').onclick=()=>lookup($('#gcCode').value);
   $('#gcCode').onkeydown=e=>{if(e.key==='Enter')lookup($('#gcCode').value);};
   $('#gsGo').onclick=sell;
   if(mgr)summary();
+  growthApi('giftPromo').then(p=>{const r=$('#gsBonusRow');if(r)r.hidden=!p.on;}).catch(()=>{});
 }
 
 async function lookup(code){
@@ -34,10 +38,11 @@ async function lookup(code){
     const g=await growthApi('giftLookup',{code});
     const owner=S.role==='owner';
     out.innerHTML=`<div style="margin-top:12px;padding:14px;border-radius:14px;background:#1F1A14;color:#FBF8F2">
-      <div class="small" style="color:#F4B931;letter-spacing:.14em">${esc(g.code)}${g.status!=='active'?' · '+esc(g.status.toUpperCase()):''}</div>
+      <div class="small" style="color:#F4B931;letter-spacing:.14em">${esc(g.code)}${g.bonus?' · BONUS':''}${g.status!=='active'?' · '+esc(g.status.toUpperCase()):''}</div>
+      ${g.bonus?`<div class="small" style="color:#E3D6B6">${g.validFrom?'Good from '+esc(g.validFrom):''}${g.validFrom&&g.validTo?' to ':''}${g.validTo?(g.validFrom?'':'Good until ')+esc(g.validTo):''}${g.note?' · '+esc(g.note):''}</div>`:''}
       <div style="font-size:34px;font-weight:800;margin:4px 0">${money(g.balance)} <span style="font-size:15px;font-weight:500;color:#E3D6B6">of ${money(g.initial)}</span></div>
       <div class="small" style="color:#E3D6B6">${g.to&&g.to.name?'For '+esc(g.to.name):''}${g.to&&g.to.email?' · '+esc(g.to.email):''}${g.from&&g.from.name?' · from '+esc(g.from.name):''}</div></div>
-    ${g.status==='active'&&g.balance>0?`<label class="small" style="margin-top:12px;display:block"><b>Use it at the counter</b></label>
+    ${g.status==='active'&&g.balance>0&&!g.note?`<label class="small" style="margin-top:12px;display:block"><b>Use it at the counter</b></label>
       <div style="display:flex;gap:8px"><input id="guAmt" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="Amount to take off ($)" style="flex:1;margin:0"><button class="btn" id="guGo">Take off</button></div>
       <p class="mut small">Then in Square, tender that amount as <b>Other Gift Card</b>.</p><div id="guOut" class="small"></div>`:''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn ghost sm" id="grGo">Resend email</button>${owner?'<button class="btn ghost sm" id="gaGo">Adjust balance</button><button class="btn ghost sm" id="gvGo">Void card</button>':''}</div>
@@ -62,9 +67,9 @@ async function sell(){
   if(!(amount>=5&&amount<=500)){out.innerHTML='<span class="bad">Enter an amount from $5 to $500.</span>';return;}
   b.disabled=true;out.textContent='Making it…';
   try{
-    const r=await growthApi('giftSell',{amount,toName:$('#gsTo').value,toEmail:$('#gsEmail').value,fromName:$('#gsFrom').value,message:$('#gsMsg').value});
-    out.innerHTML=`<div style="margin-top:10px;padding:12px;border-radius:12px;background:#F4B931;color:#1F1A14"><div class="small">Gift card code</div><div style="font-size:24px;font-weight:800;letter-spacing:.06em">${esc(r.code)}</div><div class="small">${r.emailed?'Emailed to them.':'Write this code down for them.'}</div></div>`;
-    ['gsAmt','gsTo','gsEmail','gsFrom','gsMsg'].forEach(id=>$('#'+id).value='');
+    const r=await growthApi('giftSell',{amount,toName:$('#gsTo').value,toEmail:$('#gsEmail').value,fromName:$('#gsFrom').value,message:$('#gsMsg').value,buyerEmail:$('#gsBEmail').value,buyerPhone:$('#gsBPhone').value});
+    out.innerHTML=`<div style="margin-top:10px;padding:12px;border-radius:12px;background:#F4B931;color:#1F1A14"><div class="small">Gift card code</div><div style="font-size:24px;font-weight:800;letter-spacing:.06em">${esc(r.code)}</div><div class="small">${r.emailed?'Emailed to them.':'Write this code down for them.'}</div></div>${r.bonus?`<div style="margin-top:8px;padding:12px;border-radius:12px;background:#1F1A14;color:#FBF8F2"><div class="small" style="color:#F4B931">Buyer's ${money(r.bonus.amount)} bonus card</div><div style="font-size:22px;font-weight:800;letter-spacing:.06em">${esc(r.bonus.code)}</div><div class="small">${r.bonus.saved?'Saved to their Rewards. ':''}${r.bonus.emailed?'Emailed to them. ':'Write this down for them. '}${esc(r.bonus.when)}</div></div>`:''}`;
+    ['gsAmt','gsTo','gsEmail','gsFrom','gsMsg','gsBEmail','gsBPhone'].forEach(id=>$('#'+id).value='');
     if($('#gcSum'))summary();
   }catch(e){out.innerHTML=`<span class="bad">${esc(e.message)}</span>`;}
   b.disabled=false;
@@ -73,9 +78,28 @@ async function sell(){
 async function summary(){
   try{
     const s=await growthApi('giftSummary');
-    $('#gcSum').innerHTML=`<div class="two"><div><div class="mut small">Still to be spent</div><div style="font-size:26px;font-weight:800">${money(s.outstanding)}</div></div><div><div class="mut small">Sold (${s.count} cards)</div><div style="font-size:26px;font-weight:800">${money(s.sold)}</div></div></div>
+    const p=s.promo||{};
+    const pAct=$('#gsBonusRow');if(pAct)pAct.hidden=!p.live;
+    if($('#gbSet'))drawPromo(p);
+    $('#gcSum').innerHTML=`${s.bonusCount?`<p class="small" style="margin:0 0 10px">🎁 <b>${s.bonusCount} bonus cards</b> given (${money(s.bonusGiven)}). ${money(s.bonusOut)} of bonus money can still be used. Not counted below since nobody paid for it.</p>`:''}<div class="two"><div><div class="mut small">Still to be spent</div><div style="font-size:26px;font-weight:800">${money(s.outstanding)}</div></div><div><div class="mut small">Sold (${s.count} cards)</div><div style="font-size:26px;font-weight:800">${money(s.sold)}</div></div></div>
       <p class="mut small">"Still to be spent" is money you've collected that customers can still use. Your accountant may call it a gift card liability.</p>
-      ${s.recent.map(g=>`<button class="link" data-code="${esc(g.code)}" style="display:flex;width:100%;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line,#eee);text-align:left"><span>${esc(g.code)}<br><span class="mut small">${esc(g.to||'')} · ${g.source==='counter'?'counter':'online'} · ${new Date(g.createdMs).toLocaleDateString()}</span></span><b>${money(g.balance)}<span class="mut small"> / ${money(g.initial)}</span></b></button>`).join('')||'<p class="mut small">No gift cards yet.</p>'}`;
+      ${s.recent.map(g=>`<button class="link" data-code="${esc(g.code)}" style="display:flex;width:100%;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line,#eee);text-align:left"><span>${esc(g.code)}<br><span class="mut small">${esc(g.to||'')} · ${g.bonus?'bonus':g.source==='counter'?'counter':g.source==='sent'?'sent from Rewards':'online'} · ${new Date(g.createdMs).toLocaleDateString()}</span></span><b>${money(g.balance)}<span class="mut small"> / ${money(g.initial)}</span></b></button>`).join('')||'<p class="mut small">No gift cards yet.</p>'}`;
     $('#gcSum').querySelectorAll('[data-code]').forEach(x=>x.onclick=()=>{$('#gcCode').value=x.dataset.code;lookup(x.dataset.code);scrollTo({top:0,behavior:'smooth'});});
   }catch(e){$('#gcSum').innerHTML=`<p class="bad small">${esc(e.message)}</p>`;}
+}
+
+// Owner: holiday bonus (buy a gift card, get a % bonus card for yourself).
+function drawPromo(p){
+  const el=$('#gbSet');
+  el.innerHTML=`<label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="gbOn" ${p.on?'checked':''} style="width:auto;margin:0"> Give a bonus card with every gift card bought</label>
+    <p class="mut small">${p.live?'<span class="good">Live now</span> on the website and at the counter.':p.on?'On, but the offer end date has passed.':'Off.'}</p>
+    <label class="small">Bonus (% of the gift card)</label><input id="gbPct" type="number" min="1" max="100" value="${p.pct||20}">
+    <label class="small">Offer ends (last day to buy)</label><input id="gbEnd" type="date" value="${esc(p.endsOn||'')}">
+    <div class="two"><div><label class="small">Bonus works from</label><input id="gbFrom" type="date" value="${esc(p.useFrom||'')}"></div><div><label class="small">Bonus works until</label><input id="gbTo" type="date" value="${esc(p.useTo||'')}"></div></div>
+    <p class="mut small">Leave "works from" blank to let people use it right away. Most shops make bonus cards work in January to March to bring people back after the holidays.</p>
+    <button class="btn full" id="gbSave">Save</button><div id="gbMsg" class="small"></div>`;
+  $('#gbSave').onclick=async()=>{const b=$('#gbSave');b.disabled=true;
+    try{const r=await growthApi('giftPromoSet',{on:$('#gbOn').checked,pct:+$('#gbPct').value,endsOn:$('#gbEnd').value,useFrom:$('#gbFrom').value,useTo:$('#gbTo').value});
+      drawPromo(r);$('#gbMsg').innerHTML=`<span class="good">Saved.</span>`;const row=$('#gsBonusRow');if(row)row.hidden=!r.live;}
+    catch(e){$('#gbMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;b.disabled=false;}};
 }

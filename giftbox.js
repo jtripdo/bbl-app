@@ -8,7 +8,7 @@ export function mountGift(el, opts = {}) {
   let card = null, open = false, busy = false, err = "";
   const draw = () => {
     if (card) {
-      el.innerHTML = `<div class="gift-on"><div><b>Gift card ${esc(card.code)}</b><div class="gift-sub">${money(card.balance)} balance</div></div><button type="button" class="gift-x" aria-label="Remove gift card">Remove</button></div>`;
+      el.innerHTML = `<div class="gift-on"><div><b>${card.bonus ? "Bonus card" : "Gift card"} ${esc(card.code)}</b><div class="gift-sub">${money(card.balance)} balance</div></div><button type="button" class="gift-x" aria-label="Remove gift card">Remove</button></div>`;
     } else if (open) {
       el.innerHTML = `<div class="gift-form"><label for="giftIn">Gift card code</label><div class="gift-row"><input id="giftIn" placeholder="GIFT-XXXX-XXXX" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button type="button" class="gift-apply" ${busy ? "disabled" : ""}>${busy ? "Checking…" : "Apply"}</button></div>${err ? `<p class="gift-err" role="alert">${esc(err)}</p>` : ""}</div>`;
       const i = el.querySelector("#giftIn");
@@ -26,8 +26,9 @@ export function mountGift(el, opts = {}) {
       const r = await fetch(FN + "?" + new URLSearchParams({ action: "giftBalance", code: v.trim() }));
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || "We couldn't check that code.");
+      if (d.usable === false) throw new Error(d.note || "This card can't be used right now.");
       if (!d.balance) throw new Error("This gift card has no balance left.");
-      card = { code: d.code, balance: d.balance };
+      card = { code: d.code, balance: d.balance, bonus: !!d.bonus };
     } catch (e) { err = e.message; }
     busy = false; draw();
     if (card && opts.onChange) opts.onChange();
