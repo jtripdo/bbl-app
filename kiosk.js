@@ -19,6 +19,7 @@ const S = {
   paying: false,
   link: null,       // { linkId, orderId } while a QR payment is open
 };
+let gift = null; // gift card box (set up below)
 
 // ---------- helpers ----------
 function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -127,6 +128,7 @@ function resetOrder() {
   S.cart = [];
   S.sheet = null;
   S.quote = null;
+  if (gift) gift.clear();
   S.tipPct = 0;
   S.paying = false;
   $("sheet").classList.add("hide");
@@ -289,10 +291,25 @@ const rewards = mountRewards($("rewardsBox"), {
 
 function tipCents() { return S.quote ? Math.round(S.quote.total * S.tipPct / 100) : 0; }
 
+// Gift cards: the gift card pays first, a card pays any rest.
+import("./giftbox.js").then((m) => { gift = m.mountGift($("giftBox"), { onChange: () => { if (S.quote) drawTotals(); } }); }).catch(() => {});
+function giftSplit() {
+  const bal = gift ? gift.balance() : 0, due = S.quote ? S.quote.total + tipCents() : 0;
+  const use = Math.min(bal, due);
+  return { on: !!bal, use, rest: due - use };
+}
+function payLabel() {
+  const g = giftSplit();
+  if (!g.on) return `Pay ${ui.fmt(S.quote.total + tipCents())}`;
+  return g.rest > 0 ? `Gift card ${ui.fmt(g.use)} + pay ${ui.fmt(g.rest)}` : "Pay with gift card";
+}
 function drawTotals() {
   ui.renderTotals($("totals"), S.quote, tipCents());
   ui.renderTips($("tips"), cfg.tipPercents, S.quote.total, S.tipPct);
-  $("payBtn").textContent = `Pay ${ui.fmt(S.quote.total + tipCents())}`;
+  $("payBtn").textContent = payLabel();
+  const g = giftSplit();
+  $("cardBox").style.display = g.on && g.rest === 0 ? "none" : "";
+  $("phonePayBtn").style.display = g.on ? "none" : "";
 }
 
 $("tips").addEventListener("click", (e) => {
@@ -338,7 +355,7 @@ function destroyCard() {
 }
 
 $("payBtn").addEventListener("click", async () => {
-  if (S.paying || !S.card || !S.quote) return;
+  if (S.paying || !S.quote || (!S.card && !(gift && giftSplit().on && giftSplit().rest === 0))) return;
   const name = $("custName").value.trim();
   if (!name) {
     $("payError").textContent = "Please enter your name for the order.";
@@ -350,10 +367,14 @@ $("payBtn").addEventListener("click", async () => {
   setPayButton(false);
   $("payBtn").textContent = "Processing…";
   $("payError").textContent = "";
+  const g = giftSplit();
   try {
-    const tok = await S.card.tokenize();
-    if (tok.status !== "OK") {
-      throw new Error((tok.errors && tok.errors[0] && tok.errors[0].message) || "Please check your card details.");
+    let tok = { token: undefined };
+    if (!g.on || g.rest > 0) {
+      tok = await S.card.tokenize();
+      if (tok.status !== "OK") {
+        throw new Error((tok.errors && tok.errors[0] && tok.errors[0].message) || "Please check your card details.");
+      }
     }
     const r = await api("kioskCheckout", {
       action: "pay",
@@ -364,13 +385,15 @@ $("payBtn").addEventListener("click", async () => {
       sourceId: tok.token,
       key: newKey(),
       rewards: rewards.payload(),
+      giftCode: g.on ? gift.code() : undefined,
     });
+    if (gift) gift.clear();
     showDone(r);
   } catch (e) {
     S.paying = false;
     $("payError").textContent = e.message;
     setPayButton(true);
-    if (S.quote) $("payBtn").textContent = `Pay ${ui.fmt(S.quote.total + tipCents())}`;
+    if (S.quote) $("payBtn").textContent = payLabel();
   }
 });
 

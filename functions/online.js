@@ -293,6 +293,11 @@ async function checkout(b) {
     ...(popupNote ? { note: popupNote.slice(0, 200) } : {}),
   };
 
+  if (b.giftCode) {
+    const r = await require("./giftcards").payOrderOnline(order, b.giftCode, b.key);
+    return { url: `${SITE}?paid=1`, orderId: r.orderId, paidWithGift: r.paidWithGift };
+  }
+
   const data = await square("POST", "/online-checkout/payment-links", {
     idempotency_key: `${b.key}-w`,
     order,

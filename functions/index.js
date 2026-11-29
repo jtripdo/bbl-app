@@ -22,6 +22,7 @@ const groups = require("./groups");
 const insta = require("./insta");
 const ai = require("./ai");
 const vouchers = require("./vouchers");
+const giftcards = require("./giftcards");
 
 initializeApp();
 const db = getFirestore();
@@ -64,6 +65,7 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
       webhookAt,
     });
     await catering.syncEvent(db, order).catch((e) => logger.error("Catering event sync failed", { orderId, err: e.message }));
+    await giftcards.onOrder(order).catch((e) => logger.error("Gift card issue failed", { orderId, err: e.message }));
     await loyalty.onOrder(order).catch((e) => logger.error("Rewards points failed", { orderId, err: e.message }));
     await loyalty.orderConfirmed(order).catch((e) => logger.warn("Order confirmation email skipped", { orderId, err: e.message }));
     await online.countSlot(order).catch((e) => logger.warn("Pickup slot count failed", { orderId, err: e.message }));
@@ -178,6 +180,7 @@ exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
         tip: b.tip,
         key: b.key,
         rewards: b.rewards,
+        giftCode: b.giftCode,
       });
       return res.json({ ok: true, ...result });
     }
@@ -193,7 +196,7 @@ exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
     }
     return res.status(400).json({ error: "Unknown action" });
   } catch (err) {
-    if ((err instanceof kiosk.UserError || err instanceof loyalty.RewardsError)) return res.status(400).json({ error: err.message });
+    if ((err instanceof kiosk.UserError || err instanceof loyalty.RewardsError || err instanceof giftcards.GiftError)) return res.status(400).json({ error: err.message });
     logger.error("Kiosk checkout failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please ask a team member for help." });
   }
@@ -218,7 +221,7 @@ exports.onlineCheckout = onRequest({ cors: true }, async (req, res) => {
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     return res.json(await online.checkout(b));
   } catch (err) {
-    if ((err instanceof kiosk.UserError || err instanceof loyalty.RewardsError)) return res.status(400).json({ error: err.message });
+    if ((err instanceof kiosk.UserError || err instanceof loyalty.RewardsError || err instanceof giftcards.GiftError)) return res.status(400).json({ error: err.message });
     logger.error("Online checkout failed", { err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again or call us." });
   }
@@ -361,6 +364,7 @@ exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "{{brand.ti
   await loyalty.birthdays().catch((e) => logger.error("Birthday points failed", { err: e.message }));
   await loyalty.releaseCredits().catch((e) => logger.error("Catering credit release failed", { err: e.message }));
   await insta.refresh().catch(() => {});
+  await giftcards.sendDue().catch((e) => logger.error("Scheduled gift cards failed", { err: e.message }));
   await growth.cateringThanks().catch((e) => logger.error("Catering thank-you failed", { err: e.message }));
   await growth.inquiryFollowups().catch((e) => logger.error("Inquiry follow-ups failed", { err: e.message }));
 });
@@ -385,10 +389,13 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     }
     if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://{{brand.domain}}" })); return res.redirect(302, r.redirect); }
     if (b.action === "voucherInfo") return res.json(await vouchers.info(b));
+    if (b.action === "giftBalance") return res.json(await giftcards.balance(b.code));
+    if (b.action === "giftStatus") return res.json(await giftcards.purchaseStatus(b.id));
     if (b.action === "groupView") return res.json(await groups.view(b));
     if (b.action === "groupPaid") return res.json(await groups.paid(b));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     if (b.action === "voucherRedeem") return res.json(await vouchers.redeem(b));
+    if (b.action === "giftBuy") return res.json(await giftcards.buy(b));
     if (b.action === "groupCreate") return res.json(await groups.create(b));
     if (b.action === "groupAdd") return res.json(await groups.add(b));
     if (b.action === "groupRemove") return res.json(await groups.remove(b));
@@ -404,8 +411,15 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "pushTest") return res.json(await push.testOne(String(b.token || "")));
     if (b.action === "alert") return res.json(await push.alertFor(who, b.kind, b.id));
     if (b.action === "popupForecast") return res.json(await growth.popupForecast());
+    // Gift cards at the counter: any team member.
+    if (b.action === "giftLookup") return res.json(await giftcards.lookup(b.code));
+    if (b.action === "giftUse") return res.json(await giftcards.useAtCounter(b, who));
+    if (b.action === "giftSell") return res.json(await giftcards.sellAtCounter(b, who));
+    if (b.action === "giftResend") return res.json(await giftcards.resend(b));
     if (!mgr) return res.status(403).json({ error: "Managers only." });
     if (b.action === "voucherCreate") return res.json(await vouchers.create(b, who));
+    if (b.action === "giftSummary") return res.json(await giftcards.summary());
+    if (b.action === "giftAdjust") { if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can change a balance." }); return res.json(await giftcards.adjust(b, who)); }
     if (b.action === "voucherUse") return res.json(await vouchers.useInPerson(b, who));
     if (b.action === "igStatus") return res.json(await insta.status());
     if (b.action === "aiCaption") return res.json(await ai.caption(b));
@@ -440,7 +454,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof vouchers.VoucherError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }

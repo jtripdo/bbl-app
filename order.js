@@ -258,7 +258,17 @@ async function goCheckout() {
   }
 }
 
+// Gift cards: pay the whole order online with one, or use it at the kiosk/counter.
+let gift = null;
+import("./giftbox.js").then((m) => { gift = m.mountGift($("giftBox"), { onChange: () => S.quote && drawTotals(S.quote) }); }).catch(() => {});
+function giftState(q) {
+  const bal = gift ? gift.balance() : 0;
+  return { on: !!bal, covers: bal >= q.total, bal };
+}
 function drawTotals(q) {
+  const g = giftState(q);
+  $("payBtn").textContent = g.on ? (g.covers ? "Place order with gift card" : "Continue to payment") : "Continue to payment";
+  $("payNote").textContent = g.on && g.covers ? "Your gift card pays for this order. No card needed." : g.on ? `Your gift card has ${ui.fmt(g.bal)}, not enough for this ${ui.fmt(q.total)} order online. Remove it to pay by card, or use it at our kiosk (a card pays the rest) or at the counter.` : "Next you'll pay on Square's secure checkout: Apple Pay, Google Pay, Cash App or card. You can add a tip there.";
   $("totals").innerHTML = `
     <div><span>Subtotal</span><span>${ui.fmt(q.subtotal)}</span></div>
     ${q.discount ? `<div><span>BBL Rewards</span><span>−${ui.fmt(q.discount)}</span></div>` : ""}
@@ -294,9 +304,11 @@ $("payBtn").addEventListener("click", async () => {
   if (!name) { $("payError").textContent = "Please enter your name."; return $("custName").focus(); }
   if (phone.replace(/\D/g, "").length < 10) { $("payError").textContent = "Please enter your phone number."; return $("custPhone").focus(); }
   if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
+  const g = S.quote ? giftState(S.quote) : { on: false };
+  if (g.on && !g.covers) { $("payError").textContent = "Remove the gift card to pay by card, or use it at the kiosk or counter."; return; }
   save("bbl-customer", { name, phone });
   $("payBtn").disabled = true;
-  $("payBtn").textContent = "Opening secure checkout…";
+  $("payBtn").textContent = g.on ? "Placing your order…" : "Opening secure checkout…";
   $("payError").textContent = "";
   try {
     const r = await api("onlineCheckout", {
@@ -304,14 +316,16 @@ $("payBtn").addEventListener("click", async () => {
       pickupAt: $("pickupTime").value, key: newKey(),
       popupId: S.store.id === POP_UPS ? chosenPopup : undefined,
       rewards: rewards.payload(),
+      giftCode: g.on ? gift.code() : undefined,
     });
+    if (g.on) gift.clear();
     const pop = (S.store.popups || []).find((p) => p.id === chosenPopup);
     save("bbl-last-order", { orderId: r.orderId, storeId: S.store.id, place: S.store.id === POP_UPS ? ((pop && pop.place) || S.store.address || "") : "" });
     window.location.href = r.url;
   } catch (e) {
     $("payError").textContent = e.message;
     $("payBtn").disabled = false;
-    $("payBtn").textContent = "Continue to payment";
+    if (S.quote) drawTotals(S.quote); else $("payBtn").textContent = "Continue to payment";
   }
 });
 

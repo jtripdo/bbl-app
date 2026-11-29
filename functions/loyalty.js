@@ -349,6 +349,7 @@ async function onOrder(order) {
   const paid = order.state === "COMPLETED" || (order.tenders || []).length > 0;
   if (!paid || order.state === "CANCELED") return;
   const meta = order.metadata || {};
+  if (meta.giftcard) return; // buying a gift card earns points when it's spent, not when it's bought
   // Catering earns credit (15% back) instead of points.
   if (meta.catering === "1" || (order.source && order.source.name === "BBL Catering")) return cateringCredit(order);
   let p = phone10(meta.loyaltyPhone);

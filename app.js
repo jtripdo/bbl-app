@@ -22,6 +22,7 @@ import {showBoardSettings} from './boardset.js';
 import {showTraining} from './training.js';
 import {showPhoneAlerts,listenForeground} from './phone.js';
 import {showQuotes} from './quotes.js';
+import {showGifts} from './gifts.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL} from './backoffice.js';
 
@@ -45,7 +46,7 @@ const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[
 const SECTIONS=[
   ['Every shift',[['checklists','check','Checklists'],['prephub','chef','Prep'],['par','box','Par Sheets'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
   ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Training']]],
-  ['Business',[['backoffice','chart','Back Office'],['loyalty','star','Rewards'],['website','globe','Website'],['people','users','Team']]],
+  ['Business',[['backoffice','chart','Back Office'],['loyalty','star','Rewards'],['gifts','gift','Gift Cards'],['website','globe','Website'],['people','users','Team']]],
   ['Setup',[['alerts','bell','Phone Alerts'],['mode','tablet','Device Mode']]]
 ];
 const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);
@@ -78,7 +79,7 @@ function go(v,arg,title){
     cleaning:()=>showList('cleaning','Cleaning List',{note:'This list resets every day.'}),
     prep:()=>showList('prep_'+today(),'Prep Sheet',{ph:'Add a prep task (e.g. 4 lb butter, cubed)',note:'This list is just for today. Tomorrow starts fresh.'}),
     chat:showChat,needs:showNeeds,events:showEvents,mode:showMode,
-    backoffice:showBO,bo:showBO,boinv:showInvoices,boinvnew:()=>showInvoiceForm(arg),boprod:showProducts,borec:showRecipeCosts,borecedit:()=>showRecipeForm(arg),bocount:showCount,bopl:showPL,boorder:showOrderGuide,bocater:showCateringCustomers,boquote:showQuotes,bopop:showPopupProfit,bofb:showFeedback,boforecast:showForecast,labels:showLabels,prepitems:showPrepItems,loyalty:showLoyalty,eightysix:showEightySix,temps:showTemps,handoff:showHandoff,website:showWebsite,boardset:showBoardSettings,training:showTraining,alerts:showPhoneAlerts,
+    backoffice:showBO,bo:showBO,boinv:showInvoices,boinvnew:()=>showInvoiceForm(arg),boprod:showProducts,borec:showRecipeCosts,borecedit:()=>showRecipeForm(arg),bocount:showCount,bopl:showPL,boorder:showOrderGuide,bocater:showCateringCustomers,boquote:showQuotes,bopop:showPopupProfit,bofb:showFeedback,boforecast:showForecast,labels:showLabels,prepitems:showPrepItems,loyalty:showLoyalty,eightysix:showEightySix,temps:showTemps,handoff:showHandoff,website:showWebsite,boardset:showBoardSettings,gifts:showGifts,training:showTraining,alerts:showPhoneAlerts,
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
     popload:()=>showPopLoad(arg,title),
     poptemplate:()=>showList(TEMPLATE,'Pop-up Load Out Template',{key:'template',back:'events',ph:'Add an item every pop-up needs',note:'Every pop-up gets these items on its Load Out Sheet. Mark items "Not needed" on a single pop-up instead of removing them here.'})
