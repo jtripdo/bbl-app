@@ -176,7 +176,17 @@ addEventListener('resize',()=>requestAnimationFrame(fit));
 if(loc){loadMenu().then(loadWall);}else pick();
 setInterval(()=>{if(loc)loadMenu();},60000);       // prices, 86s and new items stay current
 setInterval(()=>{if(loc)loadWall();},10*60000);    // new Instagram posts, special and pop-ups
-// Leave the board: tap the logo 5 times quickly (or press L on a keyboard).
-{let n=0,t=0;$('logo').addEventListener('click',()=>{const now=Date.now();n=now-t<800?n+1:1;t=now;if(n>=5){try{localStorage.setItem('bblMode','team')}catch(e){};location.href='app.html?mode=team';}});}
-document.addEventListener('keydown',e=>{if(e.key==='l'){try{localStorage.removeItem('bbl-board-loc')}catch(x){};location.href='board.html';}});
+// Staff menu: tap or move over the screen (or press OK/Back on a remote) to show the Menu button.
+const mb=document.createElement('button');
+mb.type='button';mb.id='menuBtn';mb.setAttribute('aria-label','Staff menu');mb.textContent='☰  Menu';
+mb.style.cssText='position:fixed;top:1.4vw;right:1.4vw;z-index:20;font:600 max(16px,1.1vw) Inter,sans-serif;padding:.8em 1.3em;border-radius:999px;border:0;background:#FBF8F2;color:#1F1A14;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .25s';
+document.body.appendChild(mb);
+let mbT=0;
+const peek=()=>{mb.style.opacity='1';mb.style.pointerEvents='auto';document.body.style.cursor='auto';clearTimeout(mbT);mbT=setTimeout(()=>{mb.style.opacity='0';mb.style.pointerEvents='none';document.body.style.cursor='none';},6000);};
+const openMenu=async()=>{const {openDevMenu}=await import('./devmenu.js');openDevMenu({current:'board',onLocation:()=>{try{localStorage.removeItem('bbl-board-loc')}catch(e){};location.href='board.html';}});};
+mb.addEventListener('click',e=>{e.stopPropagation();openMenu();});
+document.addEventListener('pointerdown',e=>{if(e.target!==mb)peek();});
+document.addEventListener('mousemove',peek);
+document.addEventListener('keydown',e=>{if(document.querySelector('.dm-back'))return;
+  if(['Enter','Escape','Backspace','ContextMenu','GoBack','m','M',' '].includes(e.key)){e.preventDefault();if(mb.style.opacity==='1'&&e.key!=='Escape')openMenu();else peek();}});
 </script></body></html>
