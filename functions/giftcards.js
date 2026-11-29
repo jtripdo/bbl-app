@@ -213,7 +213,7 @@ async function walletCards(phone) {
 async function walletBalance(phone) { return (await walletCards(phone)).reduce((a, g) => a + g.balance, 0); }
 async function wallet(phone) {
   const cards = await walletCards(phone);
-  return { balance: cards.reduce((a, g) => a + g.balance, 0), cards: cards.map((g) => ({ code: g.code, balance: g.balance, initial: g.initial, from: (g.from && g.from.name) || "", createdMs: g.createdMs })) };
+  return { balance: cards.reduce((a, g) => a + g.balance, 0), cards: cards.map((g) => ({ code: g.code, full: g.code, balance: g.balance, initial: g.initial, from: (g.from && g.from.name) || "", createdMs: g.createdMs })) };
 }
 // A "source" is either { code } or { phone } (wallet).
 async function srcBalance(src) { return src.phone ? walletBalance(src.phone) : (await card(src.code)).g.balance; }
@@ -249,15 +249,21 @@ async function externalPayment(orderId, locationId, label, parts, amt, tip, key,
   return (await square("POST", "/payments", p)).payment;
 }
 
-// Online checkout: pay the whole order with gift card money (Square's checkout page can't split).
-// src: { code } or { phone } (a verified rewards member's wallet).
-async function payOrderOnline(order, src, key) {
+// Online checkout with gift card money. If the balance is short, a card (sourceId from the
+// card box on the order page) pays the rest, same as the kiosk. src: { code } or { phone }.
+async function payOrderOnline(order, src, key, sourceId, tip) {
   if (typeof src === "string") src = { code: src };
   if (src.code) src.code = parseCode(src.code);
   const calc = (await square("POST", "/orders/calculate", { order })).order;
   const total = Number(calc.total_money.amount);
   const bal = await srcBalance(src);
-  if (bal < total) throw new GiftError(`Your gift card balance is ${money(bal)}, not quite enough for this ${money(total)} order. You can use it at the kiosk (a card pays the rest) or at the counter.`);
+  if (bal <= 0) throw new GiftError("Your gift card balance is empty.");
+  if (bal < total) {
+    if (!sourceId) throw new GiftError(`Your gift card covers ${money(bal)}. Add a card below for the other ${money(total - bal)}.`);
+    const made = (await square("POST", "/orders", { idempotency_key: `${key}-g`, order })).order;
+    const r = await payOrderKiosk({ order: made, code: src.code, phone: src.phone, sourceId, tip: Math.max(0, Math.round(Number(tip) || 0)), key, locationId: made.location_id, kind: "online" });
+    return { orderId: made.id, paidWithGift: r.giftPaid, paidWithCard: r.cardPaid };
+  }
   const created = (await square("POST", "/orders", { idempotency_key: `${key}-g`, order })).order;
   const { amt, parts } = await srcTake(src, Number(created.total_money.amount), "online", created.id);
   let pid = "";
@@ -273,7 +279,7 @@ async function payOrderOnline(order, src, key) {
 }
 
 // Kiosk: gift card money first, a card pays any rest. Tip goes on the card, or on the gift card if no card is needed.
-async function payOrderKiosk({ order, code, phone, sourceId, tip, key, locationId }) {
+async function payOrderKiosk({ order, code, phone, sourceId, tip, key, locationId, kind }) {
   const src = phone ? { phone } : { code: parseCode(code) };
   const total = Number(order.total_money.amount);
   const bal = await srcBalance(src);
@@ -285,7 +291,7 @@ async function payOrderKiosk({ order, code, phone, sourceId, tip, key, locationI
     else throw new GiftError("Your gift card covers the order but not the tip. Pick a smaller tip or No tip.");
   }
   if (cardPart > 0 && !sourceId) throw new GiftError(`Your gift card covers ${money(giftPart)}. Please add a card for the other ${money(cardPart)}.`);
-  const { amt, parts } = await srcTake(src, giftPart + giftTip, "kiosk", order.id);
+  const { amt, parts } = await srcTake(src, giftPart + giftTip, kind || "kiosk", order.id);
   const ids = [];
   try {
     const gp = await externalPayment(order.id, locationId, srcLabel(src), parts, amt - giftTip, giftTip, `${key}-gp`, false);
@@ -298,7 +304,7 @@ async function payOrderKiosk({ order, code, phone, sourceId, tip, key, locationI
     await square("POST", `/orders/${encodeURIComponent(order.id)}/pay`, { idempotency_key: `${key}-po`, payment_ids: ids });
   } catch (e) {
     for (const id of ids) await square("POST", `/payments/${encodeURIComponent(id)}/cancel`, {}).catch(() => {});
-    await srcGiveBack(parts, "kiosk payment failed");
+    await srcGiveBack(parts, `${kind || "kiosk"} payment failed`);
     throw e;
   }
   return { giftPaid: amt, cardPaid: cardPart + cardTip, left: bal - amt };

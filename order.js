@@ -1,4 +1,4 @@
-import { functionsBase } from "./kiosk-config.js";
+import { functionsBase, squareApplicationId } from "./kiosk-config.js";
 import * as ui from "./kiosk-ui.js";
 import { mountRewards } from "./rewards-ui.js";
 
@@ -266,10 +266,38 @@ function giftState(q) {
   const bal = typed || (rewards && rewards.giftUse ? rewards.giftUse() : 0);
   return { on: !!bal, covers: bal >= q.total, bal, typed: !!typed };
 }
+// Gift card short? Pay the rest right here with a card (Square's card box), plus an optional tip.
+let card = null, cardFor = "", tipPct = 0;
+const tipCents = (q) => Math.round((q.subtotal - (q.discount || 0)) * tipPct / 100);
+$("tipRow").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  tipPct = Number(b.dataset.t);
+  $("tipRow").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  if (S.quote) drawTotals(S.quote);
+});
+function loadSquareSdk() {
+  if (window.Square) return Promise.resolve();
+  return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = "https://web.squarecdn.com/v1/square.js"; s.onload = ok; s.onerror = () => bad(new Error("Card payments couldn't load. Check your connection.")); document.head.appendChild(s); });
+}
+async function syncCard(need) {
+  $("splitPay").hidden = !need;
+  const loc = S.store && S.store.id;
+  if (!need || cardFor === loc) return;
+  try {
+    if (card) { try { card.destroy(); } catch (e) {} card = null; }
+    cardFor = loc;
+    await loadSquareSdk();
+    card = await window.Square.payments(squareApplicationId, loc).card();
+    $("cardBox").innerHTML = "";
+    await card.attach("#cardBox");
+  } catch (e) { cardFor = ""; $("payError").textContent = e.message || "Card payments couldn't load."; }
+}
 function drawTotals(q) {
   const g = giftState(q);
-  $("payBtn").textContent = g.on ? (g.covers ? "Place order with gift card" : "Continue to payment") : "Continue to payment";
-  $("payNote").textContent = g.on && g.covers ? "Your gift card pays for this order. No card needed." : g.on ? `Your gift card has ${ui.fmt(g.bal)}, not enough for this ${ui.fmt(q.total)} order online. Remove it to pay by card, or use it at our kiosk (a card pays the rest) or at the counter.` : "Next you'll pay on Square's secure checkout: Apple Pay, Google Pay, Cash App or card. You can add a tip there.";
+  const rest = g.on && !g.covers ? q.total - g.bal : 0, tip = rest ? tipCents(q) : 0;
+  syncCard(rest > 0);
+  $("payBtn").textContent = g.on ? (g.covers ? "Place order with gift card" : `Pay ${ui.fmt(rest + tip)} by card`) : "Continue to payment";
+  $("payNote").textContent = g.on && g.covers ? "Your gift card pays for this order. No card needed." : g.on ? `Your gift card pays ${ui.fmt(g.bal)}. Your card pays the other ${ui.fmt(rest)}${tip ? ` plus a ${ui.fmt(tip)} tip` : ""}.` : "Next you'll pay on Square's secure checkout: Apple Pay, Google Pay, Cash App or card. You can add a tip there.";
   $("totals").innerHTML = `
     <div><span>Subtotal</span><span>${ui.fmt(q.subtotal)}</span></div>
     ${q.discount ? `<div><span>BBL Rewards</span><span>−${ui.fmt(q.discount)}</span></div>` : ""}
@@ -306,7 +334,15 @@ $("payBtn").addEventListener("click", async () => {
   if (phone.replace(/\D/g, "").length < 10) { $("payError").textContent = "Please enter your phone number."; return $("custPhone").focus(); }
   if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
   const g = S.quote ? giftState(S.quote) : { on: false };
-  if (g.on && !g.covers) { $("payError").textContent = "Remove the gift card to pay by card, or use it at the kiosk or counter."; return; }
+  let sourceId, tip = 0;
+  if (g.on && !g.covers) {
+    if (!card) { $("payError").textContent = "The card box is still loading. One sec."; return; }
+    $("payBtn").disabled = true;
+    const t = await card.tokenize().catch((e) => ({ status: "ERR", errors: [{ message: e.message }] }));
+    $("payBtn").disabled = false;
+    if (t.status !== "OK") { $("payError").textContent = (t.errors && t.errors[0] && t.errors[0].message) || "Please check your card details."; return; }
+    sourceId = t.token; tip = tipCents(S.quote);
+  }
   save("bbl-customer", { name, phone });
   $("payBtn").disabled = true;
   $("payBtn").textContent = g.on ? "Placing your order…" : "Opening secure checkout…";
@@ -318,6 +354,7 @@ $("payBtn").addEventListener("click", async () => {
       popupId: S.store.id === POP_UPS ? chosenPopup : undefined,
       rewards: rewards.payload(),
       giftCode: g.on && g.typed ? gift.code() : undefined,
+      sourceId, tip,
     });
     if (g.on && g.typed) gift.clear();
     const pop = (S.store.popups || []).find((p) => p.id === chosenPopup);

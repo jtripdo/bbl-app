@@ -82,8 +82,8 @@ function showAccount(a) {
     ${a.credit > 0 ? `<p style="margin:10px 0 0"><b style="font-size:22px">$${(a.credit / 100).toFixed(2)}</b> BBL credit <span class="muted small">· ${a.creditExpires ? "next expires " + new Date(a.creditExpires).toLocaleDateString() : ""}</span></p>` : ""}
     <div class="rw-gift">
       <div class="rw-gift-top"><span>🎁 Gift card balance</span><b>${$$(a.gifts && a.gifts.balance)}</b></div>
-      ${(a.gifts && a.gifts.cards.length) ? `<div class="small muted">${a.gifts.cards.map((g) => `Card ••••${esc(g.code.slice(-4))}: ${$$(g.balance)}${g.from ? ` (from ${esc(g.from)})` : ""}`).join("<br>")}</div>
-        <p class="small" style="margin:6px 0 0">At checkout online or at the kiosk, verify your rewards and pick <b>Pay with my gift card balance</b>.</p>` : `<p class="small muted" style="margin:4px 0 0">Got a BBL gift card? Save it here and pay with your phone number. <a href="giftcards.html">Buy one</a></p>`}
+      ${(a.gifts && a.gifts.cards.length) ? `<div class="small muted">${a.gifts.cards.map((g) => `<span style="font-family:ui-monospace,monospace">${esc(g.code)}</span>: ${$$(g.balance)}${g.from ? ` (from ${esc(g.from)})` : ""}`).join("<br>")}</div>
+        <p class="small" style="margin:6px 0 0">At checkout online or at the kiosk, verify your rewards and pick <b>Pay with my gift card balance</b>. If it's not enough, pay the rest by card. At the counter or a pop-up, show the code above.</p>` : `<p class="small muted" style="margin:4px 0 0">Got a BBL gift card? Save it here and pay with your phone number. <a href="giftcards.html">Buy one</a></p>`}
       <div class="row2"><input id="gAdd" placeholder="GIFT-XXXX-XXXX" maxlength="16" style="text-transform:uppercase" value="${esc(giftParam)}"><button class="btn paper" id="gAddBtn">Save card</button></div>
       ${(a.gifts && a.gifts.balance > 0) ? `<details id="gSendBox"><summary>Send gift card money to someone</summary>
         <div class="stack" style="gap:8px;margin-top:8px">
