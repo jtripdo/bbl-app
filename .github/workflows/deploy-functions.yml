@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - "functions/**"
+      - "brand.json"
+      - ".github/scripts/brand.js"
       - "firebase.json"
       - ".github/workflows/deploy-functions.yml"
 
@@ -22,6 +24,9 @@ jobs:
       - name: Install function packages
         working-directory: functions
         run: npm install
+
+      - name: Fill in business details from brand.json
+        run: node .github/scripts/brand.js functions
 
       - name: Write settings file from secrets
         env:

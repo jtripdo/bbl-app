@@ -87,7 +87,7 @@ form.addEventListener("submit", async (e) => {
   ].join("\n");
 
   // Save it in the team app (and alert the team), and email it. Either one working counts as sent.
-  const saved = fetch("https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth", {
+  const saved = fetch("https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "inquiry", ...data }),
   }).then((r) => r.ok).catch(() => false);
   try {
@@ -105,7 +105,7 @@ form.addEventListener("submit", async (e) => {
     showSent();
   } catch (err) {
     if (await saved) { showSent(); return; }
-    $("formError").innerHTML = `Sorry, that didn't send. Please call <a href="tel:8139065681">813.906.5681</a> or email <a href="mailto:info@buttermilkbiscuitlab.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}">info@buttermilkbiscuitlab.com</a>.`;
+    $("formError").innerHTML = `Sorry, that didn't send. Please call <a href="tel:{{brand.phoneDigits}}">{{brand.phone}}</a> or email <a href="mailto:{{brand.email}}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}">{{brand.email}}</a>.`;
   } finally {
     btn.disabled = false;
     btn.textContent = "Send inquiry";

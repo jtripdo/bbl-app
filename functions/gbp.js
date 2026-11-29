@@ -5,10 +5,10 @@ const crypto = require("crypto");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 
-const TZ = "America/New_York";
-const FN = "https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth";
+const TZ = "{{brand.timezone}}";
+const FN = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth";
 const REDIRECT = `${FN}?action=gbpCallback`;
-const SITE = "https://buttermilkbiscuitlab.com";
+const SITE = "https://{{brand.domain}}";
 const SCOPE = "https://www.googleapis.com/auth/business.manage";
 const db = () => getFirestore();
 const cfg = () => db().collection("private").doc("google");
@@ -99,7 +99,7 @@ function postBody(id, e) {
   return {
     languageCode: "en-US",
     topicType: "EVENT",
-    summary: `Buttermilk Biscuit Lab is popping up${e.location ? " at " + e.location : ""}! ${pre ? "Pre-order online and skip the line." : "Come hungry."} BBL Rewards members earn double points at pop-ups.`.slice(0, 1400),
+    summary: `{{brand.name}} is popping up${e.location ? " at " + e.location : ""}! ${pre ? "Pre-order online and skip the line." : "Come hungry."} BBL Rewards members earn double points at pop-ups.`.slice(0, 1400),
     event: { title: String(e.title || "BBL Pop-up").slice(0, 58), schedule: { startDate: st.date, startTime: st.time || { hours: 9, minutes: 0 }, endDate: st.date, endTime } },
     callToAction: pre ? { actionType: "ORDER", url: `${SITE}/order.html?loc=popups&date=${e.date}` } : { actionType: "LEARN_MORE", url: `${SITE}/popups.html?date=${e.date}` },
   };

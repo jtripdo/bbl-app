@@ -19,7 +19,7 @@ export function showQuotes(){
     $('#qList').innerHTML=list.length?list.map(q=>`<div class="card"><div class="ih"><b>${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</b><span class="q-st ${q.status==='paid'?'paid':''}">${q.status==='paid'?'PAID':'Waiting'}</span></div>
       <div class="mut small">${esc(q.date)} ${esc(q.time)} · ${q.people} people · ${q.method==='delivery'?'Delivery':'Pickup'} · <b>${money(q.total)}</b></div>
       <div class="mut small">${(q.lines||[]).map(l=>`${l.qty}× ${esc(l.name)}`).join(', ')}</div>
-      ${q.status!=='paid'?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(`Hi ${q.name.split(' ')[0]}, here's your Buttermilk Biscuit Lab catering quote (${money(q.total)}). Review & pay here: ${q.url}`)}">Text link</a>`:''}<button class="btn ghost sm" data-copy="${esc(q.url)}">Copy link</button></div>`:''}
+      ${q.status!=='paid'?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(`Hi ${q.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(q.total)}). Review & pay here: ${q.url}`)}">Text link</a>`:''}<button class="btn ghost sm" data-copy="${esc(q.url)}">Copy link</button></div>`:''}
       <p style="margin:8px 0 0"><button class="link" data-del="${q.id}" style="color:#ef8a6f">Delete quote</button></p>
       ${q.emailError?`<div class="small bad">Email didn't send: ${esc(q.emailError)}</div>`:''}</div>`).join(''):'<p class="mut small">No quotes yet.</p>';
   }));
@@ -61,7 +61,7 @@ async function newQuote(){
     const b={name:$('#qn').value,company:$('#qco').value,email:$('#qe').value,phone:$('#qp').value,date:$('#qd').value,time:$('#qt').value,people:$('#qppl').value,method:$('#qm').value,address:$('#qa').value,deliveryFee:$('#qf').value,notes:$('#qnotes').value,discount:$('#qdisc').value,discountName:$('#qdn').value,items,sendEmail:$('#qmail').checked};
     $('#qGo').disabled=true;$('#qMsg').textContent='Creating…';
     try{const r=await growthApi('quoteCreate',b);
-      $('#qMsg').innerHTML=`<span class="good">Quote created: ${money(r.total)} with tax.${r.emailed?' Emailed to the customer.':''}</span>${r.emailError?`<br><span class="bad">Email didn't send: ${esc(r.emailError)}</span>`:''}<br><a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Open pay link</a> ${b.phone?`<a class="btn ghost sm" href="sms:${esc(b.phone)}&body=${encodeURIComponent(`Hi ${b.name.split(' ')[0]}, here's your Buttermilk Biscuit Lab catering quote (${money(r.total)}). Review & pay here: ${r.url}`)}">Text it</a>`:''} <button class="link" data-go="boquote">Back to quotes</button>`;}
+      $('#qMsg').innerHTML=`<span class="good">Quote created: ${money(r.total)} with tax.${r.emailed?' Emailed to the customer.':''}</span>${r.emailError?`<br><span class="bad">Email didn't send: ${esc(r.emailError)}</span>`:''}<br><a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Open pay link</a> ${b.phone?`<a class="btn ghost sm" href="sms:${esc(b.phone)}&body=${encodeURIComponent(`Hi ${b.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(r.total)}). Review & pay here: ${r.url}`)}">Text it</a>`:''} <button class="link" data-go="boquote">Back to quotes</button>`;}
     catch(e){$('#qMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;$('#qGo').disabled=false;}
   };
 }

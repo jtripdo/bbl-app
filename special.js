@@ -61,8 +61,8 @@ export async function renderInstagram(el) {
   let posts = [];
   try { const s = await getDoc(doc(db(), "site", "instagram")); posts = (s.exists() && s.data().posts) || []; } catch (e) {}
   if (!posts.length) return;
-  el.innerHTML = `<div class="pk-head"><div><div class="eyebrow">@welovebbl</div><h2 class="h2">Fresh from the lab.</h2></div>
-    <a class="btn paper" href="https://instagram.com/welovebbl" target="_blank" rel="noopener">Follow us</a></div>
+  el.innerHTML = `<div class="pk-head"><div><div class="eyebrow">@{{brand.instagram}}</div><h2 class="h2">Fresh from the lab.</h2></div>
+    <a class="btn paper" href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener">Follow us</a></div>
     <div class="ig-row">${posts.map((u) => `<blockquote class="instagram-media" data-instgrm-permalink="${esc(u)}" data-instgrm-version="14" style="margin:0;min-width:280px;max-width:340px;width:100%"><a href="${esc(u)}">View on Instagram</a></blockquote>`).join("")}</div>`;
   if (!document.getElementById("ig-style")) {
     const st = document.createElement("style");
@@ -77,10 +77,10 @@ export async function renderInstagram(el) {
 }
 
 function renderFeed(el, items) {
-  el.innerHTML = `<div class="pk-head"><div><div class="eyebrow">@welovebbl · #weloveBBL</div><h2 class="h2">Fresh from the lab.</h2></div>
-    <a class="btn paper" href="https://instagram.com/welovebbl" target="_blank" rel="noopener">Follow us</a></div>
+  el.innerHTML = `<div class="pk-head"><div><div class="eyebrow">@{{brand.instagram}} · #{{brand.tagline}}</div><h2 class="h2">Fresh from the lab.</h2></div>
+    <a class="btn paper" href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener">Follow us</a></div>
     <div class="ig-grid">${items.map((m) => `<a class="ig-tile" href="${esc(m.link)}" target="_blank" rel="noopener" aria-label="${esc((m.cap || "Instagram post").slice(0, 90))}">
-      <img src="${esc(m.img)}" alt="${esc((m.cap || "Buttermilk Biscuit Lab on Instagram").slice(0, 120))}" loading="lazy" onerror="this.closest('a').remove()">${m.video ? '<span class="ig-play">▶</span>' : ""}</a>`).join("")}</div>`;
+      <img src="${esc(m.img)}" alt="${esc((m.cap || "{{brand.name}} on Instagram").slice(0, 120))}" loading="lazy" onerror="this.closest('a').remove()">${m.video ? '<span class="ig-play">▶</span>' : ""}</a>`).join("")}</div>`;
   if (!document.getElementById("ig-grid-style")) {
     const st = document.createElement("style");
     st.id = "ig-grid-style";

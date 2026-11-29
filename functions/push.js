@@ -5,7 +5,7 @@ const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const logger = require("firebase-functions/logger");
 
-const SITE = "https://buttermilkbiscuitlab.com";
+const SITE = "https://{{brand.domain}}";
 const db = () => getFirestore();
 // Kinds of alerts. managers: only owners/managers can get these.
 const KINDS = {

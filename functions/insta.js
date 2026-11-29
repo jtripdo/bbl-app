@@ -6,17 +6,17 @@ const crypto = require("crypto");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 
-const BASE = "https://us-central1-bbl-app-d58e6.cloudfunctions.net";
+const BASE = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net";
 const REDIRECT = `${BASE}/igAuth`;
 const GRAPH = "https://graph.instagram.com";
 const GRAPH_IG = GRAPH;
 const SCOPE = "instagram_business_basic,instagram_business_content_publish";
-const TZ = "America/New_York";
+const TZ = "{{brand.timezone}}";
 const db = () => getFirestore();
 const cfg = () => db().collection("private").doc("instagram");
 class IgError extends Error {}
 const ready = () => !!(process.env.IG_APP_ID && process.env.IG_APP_SECRET);
-// Second way in: Facebook Login through the Facebook Page linked to @welovebbl.
+// Second way in: Facebook Login through the Facebook Page linked to @{{brand.instagram}}.
 // Uses the Meta app's own App ID / secret (FB_APP_ID, FB_APP_SECRET). No Instagram tester invite needed.
 const FB = "https://graph.facebook.com/v21.0";
 const FB_SCOPE = "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management";
@@ -53,8 +53,8 @@ async function callbackFb(code, by) {
   const long = await getJson(`${FB}/oauth/access_token?` + new URLSearchParams({ grant_type: "fb_exchange_token", client_id: id, client_secret: secret, fb_exchange_token: short.access_token }));
   const pages = await getJson(`${FB}/me/accounts?` + new URLSearchParams({ fields: "name,access_token,instagram_business_account{id,username}", limit: "100", access_token: long.access_token }));
   const list = (pages.data || []).filter((p) => p.instagram_business_account);
-  const pick = list.find((p) => /welovebbl/i.test(p.instagram_business_account.username || "")) || list[0];
-  if (!pick) throw new IgError((pages.data || []).length ? "None of your Facebook Pages has Instagram linked. Link @welovebbl to the Page, then try again." : "No Facebook Page was shared. Tap Connect again and pick the BBL Page and @welovebbl.");
+  const pick = list.find((p) => /{{brand.instagram}}/i.test(p.instagram_business_account.username || "")) || list[0];
+  if (!pick) throw new IgError((pages.data || []).length ? "None of your Facebook Pages has Instagram linked. Link @{{brand.instagram}} to the Page, then try again." : "No Facebook Page was shared. Tap Connect again and pick the BBL Page and @{{brand.instagram}}.");
   const ig = pick.instagram_business_account;
   await cfg().set({ via: "fb", token: pick.access_token, userId: String(ig.id), username: ig.username || "", page: pick.name || "", expiresAt: 0, by, at: FieldValue.serverTimestamp(), lastError: "" });
 }
@@ -198,7 +198,7 @@ async function feed(force) {
     id: String(m.id), link: m.permalink || "", img: m.media_type === "VIDEO" ? m.thumbnail_url || "" : m.media_url || "",
     video: m.media_type === "VIDEO", cap: clean(m.caption, 300), t: m.timestamp ? Date.parse(m.timestamp) || 0 : 0,
   })).filter((m) => m.img && m.link).slice(0, 9);
-  await ref.set({ items, username: c.username || "welovebbl", atMs: Date.now() });
+  await ref.set({ items, username: c.username || "{{brand.instagram}}", atMs: Date.now() });
   return { items: items.length };
 }
 

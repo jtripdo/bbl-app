@@ -3,7 +3,7 @@
 // Square sales and menu come from the backOffice server function.
 import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,serverTimestamp,query,where,orderBy,limit,growthApi,setDoc} from './core.js';
 
-const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/backOffice';
+const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/backOffice';
 async function boApi(action,body={}){
   const h={'Content-Type':'application/json'};
   if(auth.currentUser)h.Authorization='Bearer '+(await auth.currentUser.getIdToken());
@@ -378,7 +378,7 @@ export function showOrderGuide(){
       const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,need=Math.max(0,Math.ceil((par-h)*100)/100);return {p,h,par,need};});
       const order=rows.filter(r=>r.need>0);
       const total=order.reduce((a,r)=>a+r.need*(r.p.lastPrice||0),0);
-      const text=`${v} order from Buttermilk Biscuit Lab:\n`+order.map(r=>`- ${r.p.name}: ${r.need} ${r.p.unit||''}`.trim()).join('\n');
+      const text=`${v} order from {{brand.name}}:\n`+order.map(r=>`- ${r.p.name}: ${r.need} ${r.p.unit||''}`.trim()).join('\n');
       return `<div class="sec">${esc(v)}</div><div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Par</th><th class="r">Have</th><th class="r">Order</th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<div class="mut small">${esc(r.p.unit||'')}</div></td><td class="r"><button class="link" data-par="${r.p.id}">${r.par||'set'}</button></td><td class="r">${r.h}</td><td class="r"><b class="${r.need?'':'mut'}">${r.need||'—'}</b></td></tr>`).join('')}</table>
         ${order.length?`<div class="ih" style="margin-top:8px"><span class="mut small">About ${money(total)} at last prices</span><span><button class="btn ghost sm" data-copy="${esc(encodeURIComponent(text))}">Copy</button> <button class="btn sm" data-send="${esc(v)}">Email order</button></span></div>`:'<p class="mut small">Nothing to order.</p>'}
         ${v!=='No vendor'?`<p class="mut small" style="margin:6px 0 0">Vendor email: ${vendors[vkey(v)]?.email?esc(vendors[vkey(v)].email):'not set'} · <button class="link" data-vmail="${esc(v)}">${vendors[vkey(v)]?.email?'change':'add'}</button>${vendors[vkey(v)]?.lastSent?` · last emailed ${new Date(vendors[vkey(v)].lastSent).toLocaleDateString()}`:''}</p>`:''}</div>`;
@@ -415,11 +415,11 @@ export function showCateringCustomers(){
   const ST={new:['Open','warn'],booked:['Booked','good'],lost:['Not booked','mut']};
   sub(onSnapshot(collection(db,'inquiries'),s=>{
     const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,40);
-    $('#inq').innerHTML=list.length?list.map(q=>{const st=ST[q.status]||ST.new;const ask=`Hi ${(q.name||'').split(' ')[0]}, it's Joe from Buttermilk Biscuit Lab about your ${q.type||'event'}${q.date?' on '+dlabel(q.date):''}.`;return `<div class="card"><div class="ih"><b>${esc(q.name)}</b><span class="small ${st[1]}">${st[0]}</span></div>
+    $('#inq').innerHTML=list.length?list.map(q=>{const st=ST[q.status]||ST.new;const ask=`Hi ${(q.name||'').split(' ')[0]}, it's Joe from {{brand.name}} about your ${q.type||'event'}${q.date?' on '+dlabel(q.date):''}.`;return `<div class="card"><div class="ih"><b>${esc(q.name)}</b><span class="small ${st[1]}">${st[0]}</span></div>
       <div class="mut small">${q.date?esc(dlabel(q.date))+' · ':''}${q.guests?q.guests+' guests · ':''}${esc(q.type||'')}${q.location?' · '+esc(q.location):''}${q.package&&q.package!=='Not sure yet'?' · '+esc(q.package):''}</div>
       ${q.message?`<div class="small" style="margin-top:6px;white-space:pre-wrap">${esc(q.message)}</div>`:''}
       <div class="mut small" style="margin-top:4px">Asked ${new Date(q.atMs||Date.now()).toLocaleDateString()}${q.followupSent?' · follow-up sent':''}</div>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(ask)}">Text</a><a class="btn ghost sm" href="tel:${esc(q.phone)}">Call</a>`:''}<a class="btn ghost sm" href="mailto:${esc(q.email)}?subject=${encodeURIComponent('Your Buttermilk Biscuit Lab catering quote')}&body=${encodeURIComponent(ask)}">Email</a>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(ask)}">Text</a><a class="btn ghost sm" href="tel:${esc(q.phone)}">Call</a>`:''}<a class="btn ghost sm" href="mailto:${esc(q.email)}?subject=${encodeURIComponent('Your {{brand.name}} catering quote')}&body=${encodeURIComponent(ask)}">Email</a>
       ${q.status!=='booked'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="booked">Booked</button>`:''}${q.status==='new'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="lost">Not booked</button>`:''}</div></div>`;}).join(''):'<p class="mut small">No quote requests yet.</p>';
   }));
   $('#inq').onclick=e=>{const b=e.target.closest('[data-iq]');if(b)updateDoc(doc(db,'inquiries',b.dataset.iq),{status:b.dataset.s});};
@@ -443,12 +443,12 @@ export function showCateringCustomers(){
     });
     const days=d=>d?Math.floor((Date.now()-new Date(d+'T12:00').getTime())/86400000):9999;
     const list=Object.values(by).sort((a,b)=>(a.next?1:0)-(b.next?1:0)||days(b.last||b.lastQuote)-days(a.last||a.lastQuote));
-    const msg=c=>c.orders?`Hi ${c.name.split(' ')[0]}, it's Joe from Buttermilk Biscuit Lab! Thanks again for having us cater${c.company?' for '+c.company:''}. Got another event coming up? We'd love to feed your crew again: https://buttermilkbiscuitlab.com/cater.html`
-      :`Hi ${c.name.split(' ')[0]}, it's Joe from Buttermilk Biscuit Lab. Just checking in on the catering quote I sent. Happy to adjust anything, or you can book here: https://buttermilkbiscuitlab.com/cater.html`;
+    const msg=c=>c.orders?`Hi ${c.name.split(' ')[0]}, it's Joe from {{brand.name}}! Thanks again for having us cater${c.company?' for '+c.company:''}. Got another event coming up? We'd love to feed your crew again: https://{{brand.domain}}/cater.html`
+      :`Hi ${c.name.split(' ')[0]}, it's Joe from {{brand.name}}. Just checking in on the catering quote I sent. Happy to adjust anything, or you can book here: https://{{brand.domain}}/cater.html`;
     $('#cc').innerHTML=list.length?list.map(c=>{const d=days(c.last),due=c.orders&&!c.next&&d>=30;return `<div class="card" style="${due?'box-shadow:inset 4px 0 0 var(--acc),var(--shadow)':''}"><div class="ih"><b>${esc(c.name)}${c.company?` <span class="mut small">· ${esc(c.company)}</span>`:''}</b><b>${c.orders?money(c.spent):'<span class="mut small">quote only</span>'}</b></div>
       <div class="mut small">${c.orders?`${c.orders} order${c.orders>1?'s':''} · `:''}${c.next?`<span style="color:var(--ok)">booked ${esc(dlabel(c.next))}</span>`:c.last?`last event ${esc(dlabel(c.last))} (${d} days ago)`:''}${c.quotes?`${c.orders?' · ':''}${c.quotes} quote${c.quotes>1?'s':''}, last ${esc(dlabel(c.lastQuote))} (${money(c.quoteTotal)})`:''}${due?' · <span class="warn">time to follow up</span>':''}</div>
       <div class="mut small">${[c.phone,c.email].filter(Boolean).map(esc).join(' · ')}</div>
-      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${c.phone?`<a class="btn sm" href="sms:${esc(c.phone)}&body=${encodeURIComponent(msg(c))}">Text</a><a class="btn ghost sm" href="tel:${esc(c.phone)}">Call</a>`:''}${c.email?`<a class="btn ghost sm" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Catering from Buttermilk Biscuit Lab')}&body=${encodeURIComponent(msg(c))}">Email</a>`:''}</div></div>`;}).join('')
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${c.phone?`<a class="btn sm" href="sms:${esc(c.phone)}&body=${encodeURIComponent(msg(c))}">Text</a><a class="btn ghost sm" href="tel:${esc(c.phone)}">Call</a>`:''}${c.email?`<a class="btn ghost sm" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Catering from {{brand.name}}')}&body=${encodeURIComponent(msg(c))}">Email</a>`:''}</div></div>`;}).join('')
       :'<p class="mut">No catering customers yet. People show up here after they order catering or you send them a quote.</p>';
   };
   sub(onSnapshot(query(collection(db,'events'),where('catering','==',true)),s=>{evs=s.docs.map(dd);drawCC();}));
@@ -582,7 +582,7 @@ export function showFeedback(){
     const email=prompt('Their email (leave blank to just get the code and text it):','');if(email===null)return;
     const note=prompt('Add a personal note? (optional)','')||'';
     try{const r=await growthApi('voucherCreate',{name,email:email.trim(),note});
-      const sms=`Hi${name?' '+name.split(' ')[0]:''}, it's Joe from Buttermilk Biscuit Lab. Here's a free biscuit sandwich on us (no tax, no tip): ${r.code}. Order it here: ${r.link}`;
+      const sms=`Hi${name?' '+name.split(' ')[0]:''}, it's Joe from {{brand.name}}. Here's a free biscuit sandwich on us (no tax, no tip): ${r.code}. Order it here: ${r.link}`;
       $('#vcMsg').innerHTML=`<span class="good">🎁 Code <b>${esc(r.code)}</b> ${r.emailed?'emailed.':r.emailError?'created, but the email didn\'t send: '+esc(r.emailError):'created.'}</span> <a class="btn sm" href="sms:&body=${encodeURIComponent(sms)}">Text it</a> <a class="btn ghost sm" href="${esc(r.link)}" target="_blank" rel="noopener">Open redeem page</a>`;
       document.querySelector('details.add').open=true;}
     catch(x){alert(x.message);}
@@ -609,7 +609,7 @@ export function showFeedback(){
     const note=prompt('Add a personal note? (optional)','')||'';
     g.disabled=true;g.textContent='Sending…';
     try{const r=await growthApi('voucherCreate',{feedbackId:f.id,name:f.name||'',email:email.trim(),note});
-      const sms=`Hi${f.name?' '+f.name.split(' ')[0]:''}, it's Joe from Buttermilk Biscuit Lab. Sorry we missed the mark. Here's a free biscuit sandwich on us (no tax, no tip): ${r.code}. Order it here: ${r.link}`;
+      const sms=`Hi${f.name?' '+f.name.split(' ')[0]:''}, it's Joe from {{brand.name}}. Sorry we missed the mark. Here's a free biscuit sandwich on us (no tax, no tip): ${r.code}. Order it here: ${r.link}`;
       g.outerHTML=`<span class="small good">🎁 Code <b>${esc(r.code)}</b> ${r.emailed?'emailed.':r.emailError?'created, but the email didn\'t send: '+esc(r.emailError):'created.'}</span> <a class="btn sm" href="sms:${esc(guessPhone)}&body=${encodeURIComponent(sms)}">Text it</a>`;}
     catch(x){alert(x.message);g.disabled=false;g.textContent='🎁 Send a free sandwich';}
   };

@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="BBL Order">
   <meta name="theme-color" content="#FBF8F2">
-  <title>Order | Buttermilk Biscuit Lab</title>
+  <title>Order | {{brand.name}}</title>
 <meta name="robots" content="noindex, nofollow">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,9 +31,9 @@
 
   <!-- Start screen -->
   <section id="attract" class="screen center hide">
-    <img id="attractLogo" class="attract-logo" alt="Buttermilk Biscuit Lab">
+    <img id="attractLogo" class="attract-logo" alt="{{brand.name}}">
     <h1 class="attract-title">Order here.<br><span class="hl">Grab it hot.</span></h1>
-    <p class="attract-tag" style="font-weight:800;font-size:22px;letter-spacing:.04em;margin:6px 0 0">#weloveBBL</p>
+    <p class="attract-tag" style="font-weight:800;font-size:22px;letter-spacing:.04em;margin:6px 0 0">#{{brand.tagline}}</p>
     <div id="kSpecial" class="hide" style="width:min(560px,90vw);text-align:left"></div>
     <button id="startOrder" class="primary huge">Tap to start</button>
     <p id="attractMsg" class="muted"></p>

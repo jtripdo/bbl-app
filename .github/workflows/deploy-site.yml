@@ -21,7 +21,7 @@ jobs:
       - name: Build site folder
         run: |
           mkdir _site
-          find . -maxdepth 1 -type f ! -name '.*' ! -name '*.md' ! -name 'firebase.json' -exec cp {} _site/ \;
+          find . -maxdepth 1 -type f ! -name '.*' ! -name '*.md' ! -name 'firebase.json' ! -name 'brand.json' -exec cp {} _site/ \;
           node .github/scripts/stamp.js _site "${GITHUB_SHA::8}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

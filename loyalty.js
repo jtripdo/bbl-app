@@ -1,7 +1,7 @@
 // Team app: BBL Rewards — look up members, add register sales, redeem, adjust, email the list.
 import {auth,S,$,esc,setView,topbar} from './core.js';
 
-const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/loyaltyAdmin';
+const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/loyaltyAdmin';
 async function api(action,body={}){
   const h={'Content-Type':'application/json'};
   if(auth.currentUser)h.Authorization='Bearer '+(await auth.currentUser.getIdToken());

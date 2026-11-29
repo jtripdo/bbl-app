@@ -1,7 +1,7 @@
 // Self-order kiosk settings.
 
 // Firebase functions (same project as the kitchen screen).
-export const functionsBase = "https://us-central1-bbl-app-d58e6.cloudfunctions.net";
+export const functionsBase = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net";
 
 // Square > developer.squareup.com > BBL Kitchen > Production > Credentials >
 // "Application ID" (starts with sq0idp-). This ID is public, so it's safe here.

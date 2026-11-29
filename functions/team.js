@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
-const EMAIL_DOMAIN = "staff.buttermilkbiscuitlab.com"; // sign-in IDs only, no mail is sent
+const EMAIL_DOMAIN = "staff.{{brand.domain}}"; // sign-in IDs only, no mail is sent
 const INVITE_DAYS = 7;
 const USERNAME_RE = /^[a-z0-9._-]{3,20}$/;
 

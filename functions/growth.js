@@ -5,21 +5,21 @@ const logger = require("firebase-functions/logger");
 const mail = require("./mail");
 const push = require("./push");
 
-const TZ = "America/New_York";
+const TZ = "{{brand.timezone}}";
 const db = () => getFirestore();
 const todayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
 const addDays = (k, n) => { const [y, m, d] = k.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const dayLong = (k) => new Date(k + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, n);
 const emailOk = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(e || "").trim());
-const REVIEW_URL = process.env.REVIEW_URL || "https://maps.app.goo.gl/GqngMTFsYsLZFCTK8";
+const REVIEW_URL = process.env.REVIEW_URL || "{{brand.mapsUrl}}";
 const FOLLOW_UP_DAYS = 2;
 class GrowthError extends Error {}
 
 // ---------- "How was it?" feedback ----------
 // Emails carry 1–5 links. 4–5 go straight to Google reviews; 1–3 open a private note to us.
 const crypto = require("crypto");
-const FN = "https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth";
+const FN = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth";
 const sig = (id) => crypto.createHmac("sha256", process.env.SQUARE_WEBHOOK_SIGNATURE_KEY || "bbl").update("fb:" + id).digest("base64url").slice(0, 16);
 function ratingBlock(orderId, kind = "order") {
   const id = String(orderId || "").slice(0, 64);
@@ -37,7 +37,7 @@ async function rate(q) {
 }
 async function feedbackNote(b) {
   const id = String(b.o || "").slice(0, 64);
-  if (!id || b.t !== sig(id)) throw new GrowthError("This link expired. Please email info@buttermilkbiscuitlab.com.");
+  if (!id || b.t !== sig(id)) throw new GrowthError("This link expired. Please email {{brand.email}}.");
   const note = clean(b.note, 1500);
   if (!note) throw new GrowthError("Tell us what happened.");
   const ref = db().collection("feedback").doc(id.replace(/[^A-Za-z0-9_-]/g, ""));
@@ -86,10 +86,10 @@ async function inquiryFollowups() {
     const first = (q.name || "there").split(" ")[0];
     try {
       await mail.send({ email: q.email, name: q.name }, `Still planning${q.date ? " for " + dayLong(q.date) : ""}?`,
-        mail.layout("still hungry?", `<p>Hi ${mail.esc(first)}, it's Joe from Buttermilk Biscuit Lab. Thanks again for reaching out about your ${mail.esc((q.type || "event").toLowerCase())}${q.date ? ` on <b>${mail.esc(dayLong(q.date))}</b>` : ""}${q.guests ? ` for ${q.guests} guests` : ""}.</p>
+        mail.layout("still hungry?", `<p>Hi ${mail.esc(first)}, it's Joe from {{brand.name}}. Thanks again for reaching out about your ${mail.esc((q.type || "event").toLowerCase())}${q.date ? ` on <b>${mail.esc(dayLong(q.date))}</b>` : ""}${q.guests ? ` for ${q.guests} guests` : ""}.</p>
         <p>If you're ready, you can book and pay online in a couple of minutes, or just reply to this email with any questions and we'll build a menu around your crowd.</p>
         ${mail.button(`${mail.SITE}/cater.html`, "Book catering online")}
-        <p style="margin-top:16px;font-size:14px;color:#7A7064">Orders of $150+ earn 15% back in BBL credit. Prefer to talk? Call 813.906.5681.</p>`));
+        <p style="margin-top:16px;font-size:14px;color:#7A7064">Orders of $150+ earn 15% back in BBL credit. Prefer to talk? Call {{brand.phone}}.</p>`));
       await d.ref.update({ followupSent: true, followupAt: FieldValue.serverTimestamp() });
       sent++;
     } catch (e) {
@@ -112,7 +112,7 @@ async function cateringThanks() {
     const credit = Number(e.total) >= 150;
     try {
       await mail.send({ email: e.contactEmail, name: e.contactName }, "Thanks for having us!",
-        mail.layout("thanks for having us", `<p>Hi ${mail.esc(first)}, thank you for letting Buttermilk Biscuit Lab feed your crew${e.company ? " at " + mail.esc(e.company) : ""}. We hope everyone went back for seconds.</p>
+        mail.layout("thanks for having us", `<p>Hi ${mail.esc(first)}, thank you for letting {{brand.name}} feed your crew${e.company ? " at " + mail.esc(e.company) : ""}. We hope everyone went back for seconds.</p>
         ${ratingBlock(e.squareOrderId || d.id, "catering")}
         ${credit ? `<p style="margin-top:18px">Your <b>15% catering credit</b> is now ready to use in store or at our pop-ups.</p>${mail.button(`${mail.SITE}/rewards.html`, "See my credit")}` : ""}`));
       await d.ref.update({ thanksSent: true });
@@ -164,7 +164,7 @@ function weeklyHtml(r) {
   ${r.top.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Top sellers</h3><p style="margin:0">${r.top.map((i) => `${i.qty}× ${mail.esc(i.name)}`).join("<br>")}</p>` : ""}
   <h3 style="margin:18px 0 6px;font-size:15px">Coming up this week</h3>
   <p style="margin:0">${r.coming.length ? r.coming.map((e) => `${short(e.date)} · <b>${mail.esc(e.title)}</b>${e.catering && e.total ? ` · ${$(Number(e.total) * 100)}` : ""}`).join("<br>") : "Nothing on the calendar yet."}</p>
-  ${mail.button("https://buttermilkbiscuitlab.com/app.html", "Open the team app")}`;
+  ${mail.button("https://{{brand.domain}}/app.html", "Open the team app")}`;
 }
 async function weeklySend(test = false) {
   const report = require("./report");
@@ -208,8 +208,8 @@ async function vendorOrder(b, who) {
   const html = mail.layout("order from bbl", `<p>Hi ${mail.esc(vendor)} team, here's our next order:</p>
     <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:15px">${lines.map((l) => `<tr><td style="padding:7px 0;border-top:1px solid #E4DCCB">${mail.esc(l.name)}</td><td style="padding:7px 0;border-top:1px solid #E4DCCB;text-align:right;font-weight:700">${l.qty} ${mail.esc(l.unit)}</td></tr>`).join("")}</table>
     ${note ? `<p style="margin-top:14px"><b>Note:</b> ${mail.esc(note)}</p>` : ""}
-    <p style="margin-top:14px">Please reply to confirm and let us know the delivery day. Thank you!<br>${mail.esc(who.name || "Joe")}, Buttermilk Biscuit Lab · 813.906.5681</p>`);
-  await mail.send([{ email: to, name: vendor }, { email: "info@buttermilkbiscuitlab.com", name: "BBL (copy)" }], `Order from Buttermilk Biscuit Lab · ${new Date().toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric" })}`, html, "internal");
+    <p style="margin-top:14px">Please reply to confirm and let us know the delivery day. Thank you!<br>${mail.esc(who.name || "Joe")}, {{brand.name}} · {{brand.phone}}</p>`);
+  await mail.send([{ email: to, name: vendor }, { email: "{{brand.email}}", name: "BBL (copy)" }], `Order from {{brand.name}} · ${new Date().toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric" })}`, html, "internal");
   await db().collection("boOrders").add({ vendor, email: to, lines, note, by: who.name || "", atMs: Date.now(), at: FieldValue.serverTimestamp() });
   return { sent: true };
 }

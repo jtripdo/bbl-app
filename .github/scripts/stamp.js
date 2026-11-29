@@ -1,6 +1,9 @@
 // Stamps every local script/stylesheet link with the commit id so browsers always load the newest files.
 const fs = require('fs'), path = require('path');
 const dir = process.argv[2], v = process.argv[3];
+// Fill in this business's details from brand.json first.
+const brand = require('./brand.js');
+console.log(`brand: filled ${brand.fillDir(dir, brand.load())} files`);
 const local = (p) => !/^(https?:)?\/\//.test(p);
 for (const f of fs.readdirSync(dir)) {
   const p = path.join(dir, f);

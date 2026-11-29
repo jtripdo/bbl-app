@@ -83,7 +83,7 @@ async function loadMenu() {
 function drawMenu() {
   if (!S.menu) return;
   if (!S.menu.items.length) {
-    $("items").innerHTML = `<p class="muted">The online catering menu isn't up yet. <a href="catering.html#inquire">Request a quote</a> or call 813.906.5681.</p>`;
+    $("items").innerHTML = `<p class="muted">The online catering menu isn't up yet. <a href="catering.html#inquire">Request a quote</a> or call {{brand.phone}}.</p>`;
   } else ui.renderItems($("items"), S.menu.items);
   drawCartBar();
 }
@@ -249,14 +249,14 @@ async function showPaid() {
         $("doneTitle").textContent = st.name ? `Thanks, ${st.name}!` : "Thank you!";
         $("doneOrder").textContent = `Order #${st.orderNumber}`;
         $("doneWhen").textContent = `${st.method === "delivery" ? "Delivery" : "Pickup"} ${st.when}${st.people ? ` · ${st.people} people` : ""}`;
-        $("doneWhere").textContent = st.method === "delivery" ? `To ${last.address}` : "We'll text you if anything changes. Questions? 813.906.5681";
+        $("doneWhere").textContent = st.method === "delivery" ? `To ${last.address}` : "We'll text you if anything changes. Questions? {{brand.phone}}";
         return;
       }
     } catch (e) { /* retry */ }
     await new Promise((r) => setTimeout(r, 2000));
   }
   $("doneTitle").textContent = "We couldn't confirm your payment";
-  $("doneWhen").textContent = "If you were charged, your order is in. Call us at 813-906-5681 with any questions.";
+  $("doneWhen").textContent = "If you were charged, your order is in. Call us at {{brand.phoneDash}} with any questions.";
 }
 
 // ---------- boot ----------

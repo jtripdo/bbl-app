@@ -2,7 +2,7 @@
 import {signInWithEmailAndPassword,signOut as fbSignOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {auth,teamApi,$,esc,setView} from './core.js';
 
-const EMAIL_DOMAIN='staff.buttermilkbiscuitlab.com';
+const EMAIL_DOMAIN='staff.{{brand.domain}}';
 const emailFor=u=>`${String(u).trim().toLowerCase()}@${EMAIL_DOMAIN}`;
 
 export const inviteCode=()=>new URLSearchParams(location.search).get('invite');

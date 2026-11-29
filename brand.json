@@ -1,0 +1,24 @@
+{
+  "_about": "One file with everything that makes this app this business's. Change these values to set it up for another business. They are filled into every page and server file when the site or functions are published (see NEW-CLIENT.md).",
+  "name": "Buttermilk Biscuit Lab",
+  "tagline": "weloveBBL",
+  "instagram": "welovebbl",
+  "domain": "buttermilkbiscuitlab.com",
+  "email": "info@buttermilkbiscuitlab.com",
+  "phone": "813.906.5681",
+  "phoneDash": "813-906-5681",
+  "phoneIntl": "+1-813-906-5681",
+  "phoneDigits": "8139065681",
+  "street": "4334 S Manhattan Ave",
+  "zip": "33611",
+  "mapsUrl": "https://maps.app.goo.gl/GqngMTFsYsLZFCTK8",
+  "timezone": "America/New_York",
+  "colors": { "ink": "#1F1A14", "butter": "#F4B931", "page": "#EDE3CC" },
+  "firebase": {
+    "projectId": "bbl-app-d58e6",
+    "apiKey": "AIzaSyCV4nlJD5Uq6pS-P_sabpzHUjgi2kf_6Uk",
+    "senderId": "159270496914",
+    "appId": "1:159270496914:web:8076c4dda73557bc2f544b"
+  },
+  "square": { "popupsLocation": "LQZQVWG5RTABM", "counterLocation": "LTRDX64JHBHYM" }
+}
