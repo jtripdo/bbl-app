@@ -21,6 +21,7 @@ function fulfillmentsDone(order) {
 
 function shouldShow(order) {
   if (!order || !(order.line_items || []).length) return false;
+  if (order.metadata && order.metadata.giftcard) return false; // gift card purchases aren't food
   if (order.state === "CANCELED" || order.state === "DRAFT") return false;
   const ageHours = (Date.now() - Date.parse(order.created_at)) / 3600000;
   if (!(ageHours <= MAX_AGE_HOURS)) return false;

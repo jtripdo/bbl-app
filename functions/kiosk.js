@@ -249,8 +249,8 @@ async function quote(locationId, cart, rewards) {
 }
 
 // Creates the order in Square and charges the card.
-async function checkout({ locationId, name, cart, sourceId, tip, key, rewards }) {
-  if (typeof sourceId !== "string" || !sourceId) throw new UserError("Card details are missing.");
+async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, giftCode }) {
+  if (!giftCode && (typeof sourceId !== "string" || !sourceId)) throw new UserError("Card details are missing.");
   if (typeof key !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(key)) throw new UserError("Please try again.");
   const menu = await getMenu(locationId);
   const lineItems = buildLineItems(menu, cart);
@@ -264,6 +264,16 @@ async function checkout({ locationId, name, cart, sourceId, tip, key, rewards })
   const order = created.order;
   const total = money(order.total_money);
   const tipCents = Math.max(0, Math.min(Math.round(Number(tip) || 0), total));
+
+  if (giftCode) {
+    try {
+      const r = await require("./giftcards").payOrderKiosk({ order, code: giftCode, sourceId, tip: tipCents, key, locationId });
+      return { orderNumber: order.id.slice(-4).toUpperCase(), name: who, total: total + tipCents, giftPaid: r.giftPaid, giftLeft: r.left };
+    } catch (err) {
+      if (/CARD_DECLINED|INSUFFICIENT_FUNDS|GENERIC_DECLINE|CVV|EXPIRATION|INVALID_CARD|ADDRESS_VERIFICATION|VERIFY|INVALID_POSTAL_CODE|CARD_EXPIRED/i.test(String(err.message || ""))) throw new UserError("Your card was declined. Please try another card.");
+      throw err;
+    }
+  }
 
   try {
     const payment = {
