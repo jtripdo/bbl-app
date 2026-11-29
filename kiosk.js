@@ -71,15 +71,35 @@ $("setupStart").addEventListener("click", () => {
 });
 
 // Staff: press and hold the start-screen logo for 2 seconds to open the staff menu.
-// Uses touch events with iPhone's image menu turned off, so the hold isn't interrupted.
-let holdTimer;
+// A ring fills while you hold. Only lifting or sliding your finger stops it: iPads can send
+// "touchcancel" partway through a long press, so that is ignored.
 const logoEl = $("attractLogo");
 logoEl.draggable = false;
-const holdStart = (e) => { clearTimeout(holdTimer); holdTimer = setTimeout(async () => { const { openDevMenu } = await import("./devmenu.js"); openDevMenu({ current: "kiosk", onLocation: () => { loadLocations(); show("setup"); } }); }, 2000); };
-const holdEnd = () => clearTimeout(holdTimer);
+let holdTimer = 0, held = false, sx = 0, sy = 0;
+const ring = document.createElement("div");
+ring.className = "hold-ring";
+logoEl.insertAdjacentElement("afterend", ring);
+const pos = (e) => (e.touches && e.touches[0]) || e;
+const holdStop = () => { clearTimeout(holdTimer); holdTimer = 0; ring.classList.remove("on"); };
+const holdStart = (e) => {
+  const p = pos(e); sx = p.clientX; sy = p.clientY; held = false; clearTimeout(holdTimer);
+  const r = logoEl.getBoundingClientRect();
+  ring.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
+  ring.classList.remove("on"); void ring.offsetWidth; ring.classList.add("on");
+  holdTimer = setTimeout(async () => {
+    held = true; holdStop();
+    const { openDevMenu } = await import("./devmenu.js");
+    openDevMenu({ current: "kiosk", onLocation: () => { loadLocations(); show("setup"); } });
+  }, 2000);
+};
+const holdMove = (e) => { if (!holdTimer) return; const p = pos(e); if (Math.hypot(p.clientX - sx, p.clientY - sy) > 30) holdStop(); };
+const holdEnd = (e) => { holdStop(); if (held && e && e.cancelable) e.preventDefault(); held = false; };
 logoEl.addEventListener("touchstart", holdStart, { passive: true });
+logoEl.addEventListener("touchmove", holdMove, { passive: true });
+logoEl.addEventListener("touchend", holdEnd, { passive: false });
 logoEl.addEventListener("mousedown", holdStart);
-["touchend", "touchcancel", "mouseup", "mouseleave"].forEach((ev) => logoEl.addEventListener(ev, holdEnd));
+logoEl.addEventListener("mousemove", holdMove);
+["mouseup", "mouseleave"].forEach((ev) => logoEl.addEventListener(ev, holdEnd));
 logoEl.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- start screen ----------

@@ -38,10 +38,13 @@ export function openDevMenu(opts = {}) {
     <div class="dm-sub">Use this device as</div>
     ${MODES.filter((m) => m[0] !== "team").map((m) => `<button class="dm-b ${m[0] === opts.current ? "on" : ""}" data-go="${m[0]}">${m[1]} ${m[0] === opts.current ? "<span>this screen</span>" : ""}</button>`).join("")}
   </div>`;
+  const opened = Date.now();
   const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey, true); };
   const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
   document.addEventListener("keydown", onKey, true);
   wrap.addEventListener("click", (e) => {
+    // Lifting the finger after a press-and-hold sends a tap: ignore taps in the first moment.
+    if (Date.now() - opened < 700) return;
     if (e.target === wrap || e.target.closest(".dm-x")) return close();
     const go = e.target.closest("[data-go]");
     if (go) {
