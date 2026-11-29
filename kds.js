@@ -242,6 +242,10 @@ function showLocation() {
 }
 
 $("locBtn").addEventListener("click", () => $("start").classList.remove("hide"));
+$("menuBtn").addEventListener("click", async () => {
+  const { openDevMenu } = await import("./devmenu.js");
+  openDevMenu({ current: "kds", locationName: state.location && state.location.name, onLocation: () => $("start").classList.remove("hide") });
+});
 
 $("startBtn").addEventListener("click", () => {
   const sel = $("locSelect");

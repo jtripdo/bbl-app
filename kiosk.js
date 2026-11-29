@@ -70,12 +70,12 @@ $("setupStart").addEventListener("click", () => {
   goAttract();
 });
 
-// Press and hold the start-screen logo for 3 seconds to get back to setup.
+// Staff: press and hold the start-screen logo for 2 seconds to open the staff menu.
 // Uses touch events with iPhone's image menu turned off, so the hold isn't interrupted.
 let holdTimer;
 const logoEl = $("attractLogo");
 logoEl.draggable = false;
-const holdStart = (e) => { clearTimeout(holdTimer); holdTimer = setTimeout(() => { loadLocations(); show("setup"); }, 3000); };
+const holdStart = (e) => { clearTimeout(holdTimer); holdTimer = setTimeout(async () => { const { openDevMenu } = await import("./devmenu.js"); openDevMenu({ current: "kiosk", onLocation: () => { loadLocations(); show("setup"); } }); }, 2000); };
 const holdEnd = () => clearTimeout(holdTimer);
 logoEl.addEventListener("touchstart", holdStart, { passive: true });
 logoEl.addEventListener("mousedown", holdStart);

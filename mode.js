@@ -6,9 +6,9 @@ import {ic} from './mealprep.js';
 export const MODE_KEY='bblMode';
 const MODES=[
   ['team','users','Team app','Checklists, par sheets, prep, chat and events.'],
-  ['kds','monitor','Kitchen display','Live order tickets for one location. Good for the kitchen iPad.'],
-  ['kiosk','tablet','Customer kiosk','Self-order screen for customers. To get back here, hold the logo on its start screen for 3 seconds.'],
-  ['board','monitor','Menu board (TV)','Shows the live Square menu, prices and weekly special. Sold-out (86) items update by themselves. Open on a smart TV or a tablet hooked to a TV.']
+  ['kds','monitor','Kitchen display','Live order tickets for one location. Staff menu: the Menu button, top right.'],
+  ['kiosk','tablet','Customer kiosk','Self-order screen for customers. Staff menu: hold the logo on its start screen for 2 seconds.'],
+  ['board','monitor','Menu board (TV)','Live Square menu with your Instagram photos. Sold-out items update by themselves. Staff menu: tap the screen (or press OK on a remote), then Menu.']
 ];
 
 export function currentMode(){try{return localStorage.getItem(MODE_KEY)||'team';}catch(e){return 'team';}}
