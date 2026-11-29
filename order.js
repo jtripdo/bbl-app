@@ -262,8 +262,9 @@ async function goCheckout() {
 let gift = null;
 import("./giftbox.js").then((m) => { gift = m.mountGift($("giftBox"), { onChange: () => S.quote && drawTotals(S.quote) }); }).catch(() => {});
 function giftState(q) {
-  const bal = gift ? gift.balance() : 0;
-  return { on: !!bal, covers: bal >= q.total, bal };
+  const typed = gift ? gift.balance() : 0;
+  const bal = typed || (rewards && rewards.giftUse ? rewards.giftUse() : 0);
+  return { on: !!bal, covers: bal >= q.total, bal, typed: !!typed };
 }
 function drawTotals(q) {
   const g = giftState(q);
@@ -316,9 +317,9 @@ $("payBtn").addEventListener("click", async () => {
       pickupAt: $("pickupTime").value, key: newKey(),
       popupId: S.store.id === POP_UPS ? chosenPopup : undefined,
       rewards: rewards.payload(),
-      giftCode: g.on ? gift.code() : undefined,
+      giftCode: g.on && g.typed ? gift.code() : undefined,
     });
-    if (g.on) gift.clear();
+    if (g.on && g.typed) gift.clear();
     const pop = (S.store.popups || []).find((p) => p.id === chosenPopup);
     save("bbl-last-order", { orderId: r.orderId, storeId: S.store.id, place: S.store.id === POP_UPS ? ((pop && pop.place) || S.store.address || "") : "" });
     window.location.href = r.url;

@@ -124,7 +124,8 @@ async function peek(phone) {
   if (!m) return { member: false, rewardPoints: REWARD_POINTS, joinBonus: JOIN_BONUS, rewardName: REWARD_NAME };
   const cr = await creditBalance(m.id);
   const sw = await mail.switches().catch(() => ({ codes: false }));
-  return { redeemOnline: !!(sw.codes && process.env.BREVO_API_KEY), member: true, points: m.points, credit: cr.cents, canRedeem: m.points >= REWARD_POINTS, rewardPoints: REWARD_POINTS, rewardName: REWARD_NAME, email: mask(m.email), name: m.name ? m.name.split(" ")[0] : "" };
+  const gift = await require("./giftcards").walletBalance(m.id).catch(() => 0);
+  return { redeemOnline: !!(sw.codes && process.env.BREVO_API_KEY), member: true, points: m.points, credit: cr.cents, gift, canRedeem: m.points >= REWARD_POINTS, rewardPoints: REWARD_POINTS, rewardName: REWARD_NAME, email: mask(m.email), name: m.name ? m.name.split(" ")[0] : "" };
 }
 
 // Email a 6-digit code to the member; the code proves it's them.
@@ -175,7 +176,8 @@ async function account(t) {
   const history = h.docs.map((d) => d.data()).sort((a, b) => (b.at?.toMillis?.() || 0) - (a.at?.toMillis?.() || 0)).slice(0, 25)
     .map((x) => ({ delta: x.delta, credit: x.credit || 0, reason: x.reason, at: x.at?.toMillis?.() || 0 }));
   const cr = await creditBalance(p);
-  return { credit: cr.cents, creditExpires: cr.nextExpiry, name: m.name, phone: pretty(p), email: m.email, points: m.points, lifetime: m.lifetime, visits: m.visits, refCode: m.refCode, birthday: m.birthday, rewardPoints: REWARD_POINTS, rewardName: REWARD_NAME, history };
+  const gifts = await require("./giftcards").wallet(p).catch(() => ({ balance: 0, cards: [] }));
+  return { gifts, credit: cr.cents, creditExpires: cr.nextExpiry, name: m.name, phone: pretty(p), email: m.email, points: m.points, lifetime: m.lifetime, visits: m.visits, refCode: m.refCode, birthday: m.birthday, rewardPoints: REWARD_POINTS, rewardName: REWARD_NAME, history };
 }
 
 // ---------- catering credits ----------
@@ -290,7 +292,8 @@ async function forCheckout(loyalty, menu, cart, dryRun) {
   const out = { metadata: { loyaltyPhone: p } };
   const wantsReward = loyalty.rewardToken && loyalty.useReward !== false;
   const wantsCredit = loyalty.rewardToken && loyalty.useCredit;
-  if (wantsReward || wantsCredit) {
+  const wantsGift = loyalty.rewardToken && loyalty.useGift;
+  if (wantsReward || wantsCredit || wantsGift) {
     if ((await tokenPhone(loyalty.rewardToken)) !== p) throw new RewardsError("Please verify your rewards code again.");
   }
   out.discounts = [];
@@ -313,6 +316,7 @@ async function forCheckout(loyalty, menu, cart, dryRun) {
     }
   }
   if (!out.discounts.length) delete out.discounts;
+  if (wantsGift) out.giftPhone = p; // pays with their saved gift cards (a payment, not a discount)
   return out;
 }
 function lineItem(menu, line) {
@@ -606,7 +610,7 @@ async function adminBroadcast(subject, message) {
 function withBirthMonth(data) { return data.birthday ? { ...data, birthMonth: data.birthday.slice(0, 2) } : data; }
 
 module.exports = {
-  RewardsError, phone10, join, peek, sendCode, verifyCode, account, subscribe, unsubscribe,
+  RewardsError, phone10, join, peek, sendCode, verifyCode, tokenPhone, account, subscribe, unsubscribe,
   orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
   adminSearch, adminMember, adminAdjust, adminSale, adminRedeem, adminStats, adminBroadcast, withBirthMonth,
   REWARD_POINTS, REWARD_NAME, JOIN_BONUS,
