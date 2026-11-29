@@ -21,8 +21,8 @@ export async function showWebsite(){
     <button class="btn full" id="sv">Save special</button><p id="msg" class="small"></p>
   </div>
   <div class="sec">Saved specials</div><div id="lib"><p class="mut small">Specials you save show up here so you can run them again.</p></div>
-  <div class="sec">Instagram on the home page</div>
-  <div class="card"><p class="mut small">Paste links to up to 6 Instagram posts or reels from @welovebbl (Share → Copy link). They show as a row on the home page.</p>
+  <div class="sec">Instagram on the home page (backup)</div>
+  <div class="card"><p class="mut small"><b>Only used if Instagram isn't connected</b>, since your latest posts now show automatically. Paste links to up to 6 Instagram posts or reels from @welovebbl (Share → Copy link). They show as a row on the home page.</p>
     <textarea id="ig" rows="6" placeholder="https://www.instagram.com/p/…"></textarea>
     <button class="btn full" id="igs">Save posts</button><p id="igm" class="small"></p></div>`);
   googleCard();instaCard();
@@ -108,6 +108,7 @@ function instaCard(){
     const W={eve:'The night before at 7 PM',morning:'The morning of at 7 AM','2days':'2 days before at noon',week:'1 week before at noon'};
     el.innerHTML=note+(g.connected?`<div class="ih"><b>Connected: @${esc(g.username)}</b><span class="good small">ON</span></div>
       <p class="mut small">Post or schedule from any event's <b>📸 Instagram post</b> button. You can swap in your own photo there.</p>
+      <p class="mut small">Your latest posts show on the home page automatically and refresh every 30 minutes. <button class="link" id="igFeedGo">Refresh now</button> <span id="igFeedMsg" class="small"></span></p>
       ${owner?`<label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="igAuto" style="width:auto" ${g.auto.on?'checked':''}> Auto-post every pop-up shown on the website</label>
       <select id="igWhen">${Object.entries(W).map(([k,v])=>`<option value="${k}" ${g.auto.when===k?'selected':''}>${v}</option>`).join('')}</select>
       <p class="mut small">Auto-posts use the BBL design and show as "Scheduled (auto)" on the event, so you can change the photo or caption, or cancel, before it goes out.</p>`:''}
@@ -119,6 +120,7 @@ function instaCard(){
     go($('#igOn'),'ig');go($('#igFb'),'fb');
     const off=$('#igOff');if(off)off.onclick=async()=>{if(confirm('Disconnect Instagram? Scheduled posts won\'t go out.')){await growthApi('igDisconnect');instaCard();}};
     const save=async()=>{try{await growthApi('igAutoSet',{on:$('#igAuto').checked,when:$('#igWhen').value});}catch(e){alert(e.message);}};
+    const fr=$('#igFeedGo');if(fr)fr.onclick=async()=>{fr.disabled=true;try{const r=await growthApi('igFeed');$('#igFeedMsg').innerHTML=`<span class="good">Updated: ${r.items} posts.</span>`;}catch(e){$('#igFeedMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}fr.disabled=false;};
     if($('#igAuto')){$('#igAuto').onchange=save;$('#igWhen').onchange=save;}
   }).catch(e=>{el.innerHTML=note+`<p class="mut small">${esc(e.message)}</p>`;});
 }

@@ -163,6 +163,7 @@ async function publish(id) {
     const info = await getJson(`${GRAPH}/${pub.id}?` + new URLSearchParams({ fields: "permalink", access_token: c.token })).catch(() => ({}));
     await ref.update({ status: "posted", mediaId: pub.id, permalink: info.permalink || "", postedAt: Date.now(), error: "" });
     await cfg().update({ lastError: "" }).catch(() => {});
+    await feed(true).catch(() => {});
     return { id, status: "posted", permalink: info.permalink || "" };
   } catch (e) {
     await ref.update({ status: "failed", error: e.message });
@@ -183,10 +184,28 @@ async function runDue() {
   return { posted: n };
 }
 
+// Latest posts for the website ("site/igFeed"). Instagram's image links expire after a while,
+// so this refreshes every 30 minutes and right after we post.
+async function feed(force) {
+  const c = (await cfg().get()).data();
+  if (!c || !c.token) return { items: 0 };
+  const ref = db().collection("site").doc("igFeed");
+  const cur = await ref.get();
+  if (!force && cur.exists && Date.now() - (cur.data().atMs || 0) < 30 * 60000) return { items: (cur.data().items || []).length, cached: true };
+  const G = c.via === "fb" ? FB : GRAPH_IG;
+  const d = await getJson(`${G}/${c.userId}/media?` + new URLSearchParams({ fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp", limit: "12", access_token: c.token }));
+  const items = (d.data || []).map((m) => ({
+    id: String(m.id), link: m.permalink || "", img: m.media_type === "VIDEO" ? m.thumbnail_url || "" : m.media_url || "",
+    video: m.media_type === "VIDEO", cap: clean(m.caption, 300), t: m.timestamp ? Date.parse(m.timestamp) || 0 : 0,
+  })).filter((m) => m.img && m.link).slice(0, 9);
+  await ref.set({ items, username: c.username || "welovebbl", atMs: Date.now() });
+  return { items: items.length };
+}
+
 async function setAuto(on, when) {
   const w = ["eve", "morning", "2days", "week"].includes(when) ? when : "eve";
   await db().collection("settings").doc("igAuto").set({ on: !!on, when: w });
   return { on: !!on, when: w };
 }
 
-module.exports = { status, start, callback, disconnect, refresh, save, cancel, publish, runDue, setAuto, image, IgError, REDIRECT, TZ };
+module.exports = { feed, status, start, callback, disconnect, refresh, save, cancel, publish, runDue, setAuto, image, IgError, REDIRECT, TZ };

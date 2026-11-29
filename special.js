@@ -54,6 +54,10 @@ export async function renderSpecial(el, opts = {}) {
 
 export async function renderInstagram(el) {
   if (!el) return;
+  // Automatic feed (kept fresh by the server once Instagram is connected).
+  let items = [];
+  try { const f = await getDoc(doc(db(), "site", "igFeed")); items = (f.exists() && f.data().items) || []; } catch (e) {}
+  if (items.length >= 3) return renderFeed(el, items.slice(0, items.length >= 6 ? 6 : 3));
   let posts = [];
   try { const s = await getDoc(doc(db(), "site", "instagram")); posts = (s.exists() && s.data().posts) || []; } catch (e) {}
   if (!posts.length) return;
@@ -70,4 +74,18 @@ export async function renderInstagram(el) {
   const s = document.createElement("script");
   s.async = true; s.src = "https://www.instagram.com/embed.js";
   document.body.appendChild(s);
+}
+
+function renderFeed(el, items) {
+  el.innerHTML = `<div class="pk-head"><div><div class="eyebrow">@welovebbl · #weloveBBL</div><h2 class="h2">Fresh from the lab.</h2></div>
+    <a class="btn paper" href="https://instagram.com/welovebbl" target="_blank" rel="noopener">Follow us</a></div>
+    <div class="ig-grid">${items.map((m) => `<a class="ig-tile" href="${esc(m.link)}" target="_blank" rel="noopener" aria-label="${esc((m.cap || "Instagram post").slice(0, 90))}">
+      <img src="${esc(m.img)}" alt="${esc((m.cap || "Buttermilk Biscuit Lab on Instagram").slice(0, 120))}" loading="lazy" onerror="this.closest('a').remove()">${m.video ? '<span class="ig-play">▶</span>' : ""}</a>`).join("")}</div>`;
+  if (!document.getElementById("ig-grid-style")) {
+    const st = document.createElement("style");
+    st.id = "ig-grid-style";
+    st.textContent = `.ig-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ig-tile{position:relative;display:block;aspect-ratio:1;overflow:hidden;border-radius:14px;background:#0001}.ig-tile img{width:100%;height:100%;object-fit:cover;transition:transform .3s}.ig-tile:hover img{transform:scale(1.04)}.ig-play{position:absolute;top:8px;right:10px;color:#fff;font-size:14px;text-shadow:0 1px 4px #0008}@media(min-width:800px){.ig-grid{gap:14px}}`;
+    document.head.appendChild(st);
+  }
+  el.classList.remove("hide");
 }

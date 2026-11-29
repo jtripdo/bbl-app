@@ -20,6 +20,7 @@ const push = require("./push");
 const gbp = require("./gbp");
 const groups = require("./groups");
 const insta = require("./insta");
+const ai = require("./ai");
 const vouchers = require("./vouchers");
 
 initializeApp();
@@ -332,6 +333,7 @@ exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSecond
   }
   // Scheduled Instagram posts that are due.
   await insta.runDue().catch((e) => logger.error("Instagram posts failed", { err: e.message }));
+  await insta.feed().catch((e) => logger.warn("Instagram feed refresh failed", { err: e.message }));
   // Post website pop-ups to the Google Business Profile (once connected and approved).
   await gbp.sync().catch((e) => logger.error("Google post sync failed", { err: e.message }));
 });
@@ -393,6 +395,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "voucherCreate") return res.json(await vouchers.create(b, who));
     if (b.action === "voucherUse") return res.json(await vouchers.useInPerson(b, who));
     if (b.action === "igStatus") return res.json(await insta.status());
+    if (b.action === "aiCaption") return res.json(await ai.caption(b));
     if (b.action === "igSave") return res.json(await insta.save(b, who));
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
@@ -417,13 +420,14 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (who.role !== "owner") return res.status(403).json({ error: "Only owners can connect Google." });
     if (b.action === "igStart") return res.json(await insta.start(who, b.via));
     if (b.action === "igDisconnect") return res.json(await insta.disconnect());
+    if (b.action === "igFeed") return res.json(await insta.feed(true));
     if (b.action === "igAutoSet") return res.json(await insta.setAuto(b.on, b.when));
     if (b.action === "gbpStart") return res.json(await gbp.start(who));
     if (b.action === "gbpDisconnect") return res.json(await gbp.disconnect());
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof vouchers.VoucherError || err instanceof insta.IgError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof vouchers.VoucherError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
@@ -431,7 +435,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
 
 // 19) Instagram: sign-in return page, and the post images Instagram downloads.
 exports.igAuth = onRequest(async (req, res) => {
-  try { await insta.callback(req.query); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?ig=connected"); }
+  try { await insta.callback(req.query); await insta.feed(true).catch(() => {}); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?ig=connected"); }
   catch (e) { logger.warn("Instagram connect failed", { err: e.message }); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?ig=" + encodeURIComponent(String(e.message).slice(0, 160))); }
 });
 exports.igImage = onRequest(async (req, res) => {
