@@ -6,6 +6,7 @@ const sunday=()=>{const d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));r
 
 export async function showWebsite(){
   setView(topbar('Website')+`<p class="mut small">What shows on {{brand.domain}}, the kiosk and online ordering. Changes go live right away.</p>
+  <div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Menu board</b><div class="mut small">Hero item, tags, upsell cards, morning and lunch menus, QR code.</div></div><button class="btn sm" data-go="boardset">Open</button></div>
   <div class="sec">Instagram</div><div class="card" id="igc"><p class="mut small">Checking…</p></div>
   <div class="sec">Google page</div><div class="card" id="gbp"><p class="mut small">Checking…</p></div>
   <div class="sec">Weekly special</div>

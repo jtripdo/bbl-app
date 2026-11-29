@@ -89,3 +89,11 @@ function renderFeed(el, items) {
   }
   el.classList.remove("hide");
 }
+
+// Menu board settings (team app → Website → Menu board).
+export async function getBoard() {
+  try {
+    const [c, h] = await Promise.all([getDoc(doc(db(), "site", "board")), getDoc(doc(db(), "site", "boardHero"))]);
+    return { cfg: c.exists() ? c.data() : {}, heroImg: (h.exists() && h.data().img) || "" };
+  } catch (e) { return { cfg: {}, heroImg: "" }; }
+}
