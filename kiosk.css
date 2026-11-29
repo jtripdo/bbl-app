@@ -132,3 +132,10 @@ a.ghost { text-decoration: none; }
 
 /* Long-press on the logo opens staff setup; stop iPhone's save-image menu from interrupting it */
 .attract-logo { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; touch-action: manipulation; }
+
+/* Staff hold on the start-screen logo: a ring fills over 2 seconds. */
+.hold-ring { position: fixed; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; pointer-events: none; z-index: 50; opacity: 0;
+  background: conic-gradient(rgba(244,185,49,.9) var(--p, 0%), transparent 0); -webkit-mask: radial-gradient(circle, transparent 50px, #000 51px); mask: radial-gradient(circle, transparent 50px, #000 51px); }
+.hold-ring.on { opacity: 1; animation: holdfill 2s linear forwards; }
+@property --p { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@keyframes holdfill { to { --p: 100%; } }
