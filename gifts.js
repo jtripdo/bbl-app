@@ -94,12 +94,14 @@ function drawPromo(p){
   el.innerHTML=`<label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="gbOn" ${p.on?'checked':''} style="width:auto;margin:0"> Give a bonus card with every gift card bought</label>
     <p class="mut small">${p.live?'<span class="good">Live now</span> on the website and at the counter.':p.on?'On, but the offer end date has passed.':'Off.'}</p>
     <label class="small">Bonus (% of the gift card)</label><input id="gbPct" type="number" min="1" max="100" value="${p.pct||20}">
-    <label class="small">Offer ends (last day to buy)</label><input id="gbEnd" type="date" value="${esc(p.endsOn||'')}">
-    <div class="two"><div><label class="small">Bonus works from</label><input id="gbFrom" type="date" value="${esc(p.useFrom||'')}"></div><div><label class="small">Bonus works until</label><input id="gbTo" type="date" value="${esc(p.useTo||'')}"></div></div>
-    <p class="mut small">Leave "works from" blank so people can use it right away.</p>
+    <label class="small">Offer ends (last day to buy)</label><input id="gbEnd" type="date" value="${esc(p.endsOn||'')}" style="width:100%;box-sizing:border-box">
+    <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="gbNow" ${p.useFrom?'':'checked'} style="width:auto;margin:0"> Bonus can be used right away</label>
+    <div id="gbFromRow" ${p.useFrom?'':'hidden'}><label class="small">Bonus works starting</label><input id="gbFrom" type="date" value="${esc(p.useFrom||'')}" style="width:100%;box-sizing:border-box"></div>
+    <label class="small">Bonus works until</label><input id="gbTo" type="date" value="${esc(p.useTo||'')}" style="width:100%;box-sizing:border-box">
     <button class="btn full" id="gbSave">Save</button><div id="gbMsg" class="small"></div>`;
+  $('#gbNow').onchange=()=>{$('#gbFromRow').hidden=$('#gbNow').checked;};
   $('#gbSave').onclick=async()=>{const b=$('#gbSave');b.disabled=true;
-    try{const r=await growthApi('giftPromoSet',{on:$('#gbOn').checked,pct:+$('#gbPct').value,endsOn:$('#gbEnd').value,useFrom:$('#gbFrom').value,useTo:$('#gbTo').value});
+    try{const r=await growthApi('giftPromoSet',{on:$('#gbOn').checked,pct:+$('#gbPct').value,endsOn:$('#gbEnd').value,useFrom:$('#gbNow').checked?'':$('#gbFrom').value,useTo:$('#gbTo').value});
       drawPromo(r);$('#gbMsg').innerHTML=`<span class="good">Saved.</span>`;const row=$('#gsBonusRow');if(row)row.hidden=!r.live;}
     catch(e){$('#gbMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;b.disabled=false;}};
 }
