@@ -25,15 +25,15 @@ export async function showBoardSettings(){
   const draw=()=>{
     $('#bs').innerHTML=`
     <div class="sec">Hero item</div>
-    <div class="card"><p class="mut small">One big featured item at the top of the menu. Use a close-up photo: it's what sells it.</p>
+    <div class="card"><p class="mut small">A featured item that rotates in on the photo side, full-size with its name and price. Use a close-up photo: it's what sells it.</p>
       <select id="hi"><option value="">No hero item</option>${items.map(i=>`<option value="${esc(i.id)}" ${i.id===c.hero.itemId?'selected':''}>${esc(i.name)}</option>`).join('')}</select>
       <input id="hl" maxlength="24" placeholder="Tag (e.g. Lab favorite)" value="${esc(c.hero.label)}">
       <div style="display:flex;gap:10px;align-items:center;margin:8px 0">${heroImg?`<img src="${heroImg}" style="width:72px;height:72px;object-fit:cover;border-radius:12px">`:''}
         <button class="btn ghost sm" id="hp">${heroImg?'Change photo':'Add photo'}</button>${heroImg?'<button class="btn ghost sm" id="hx">Remove photo</button>':''}</div>
-      <p class="mut small">No photo? It uses the item's photo from Square, or a big text version.</p></div>
+      <p class="mut small">No photo? It uses the item's photo from Square, or a big yellow text card.</p></div>
 
     <div class="sec">Item tags</div>
-    <div class="card"><p class="mut small">Tap to add a tag to an item on the board.</p>
+    <div class="card"><p class="mut small">Tap to add a tag. It shows as a small yellow line under the item.</p>
       ${items.length?items.map(i=>`<div style="padding:10px 0;border-top:1px solid var(--line,#eee)"><b>${esc(i.name)}</b> <span class="mut small">${esc(catName(i.categoryId))}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${TAGS.map(([k,l])=>{const on=(c.tags[i.id]||[]).includes(k);return `<button class="btn sm ${on?'':'ghost'}" data-tag="${k}" data-it="${esc(i.id)}">${on?'✓ ':''}${l}</button>`;}).join('')}</div></div>`).join(''):'<p class="mut small">Couldn\'t load the menu from Square.</p>'}
     </div>
@@ -49,7 +49,7 @@ export async function showBoardSettings(){
       ${menu.categories.filter(x=>items.some(i=>i.categoryId===x.id)).map(x=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="flex:1">${esc(x.name)}</span><select data-dp="${esc(x.id)}" style="width:auto;margin:0">${[['all','All day'],['am','Morning only'],['pm','Lunch only']].map(([v,l])=>`<option value="${v}" ${(c.dayparts.cats[x.id]||'all')===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')}</div></div>
 
     <div class="sec">QR code</div>
-    <div class="card"><p class="mut small">A code people in line can scan with their phone camera.</p>
+    <div class="card"><p class="mut small">A card in the photo rotation with a code people in line can scan.</p>
       <select id="qr">${[['order','Order ahead online'],['rewards','Join BBL Rewards'],['off','No QR code']].map(([v,l])=>`<option value="${v}" ${c.qr===v?'selected':''}>${l}</option>`).join('')}</select></div>
 
     <div class="sec">Live extras</div>
