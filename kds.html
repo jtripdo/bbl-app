@@ -21,6 +21,7 @@
     <button id="later" class="later hide" type="button"></button>
     <div class="spacer"></div>
     <span id="conn" class="conn"></span>
+    <button id="adBtn" class="btn ghost ad-btn" type="button" aria-pressed="false">All Day <b id="adN">0</b></button>
     <button id="recallBtn" class="btn ghost" disabled>Recall</button>
     <button id="soundBtn" class="btn ghost">Sound on</button>
     <span id="clock" class="clock"></span>
@@ -28,6 +29,11 @@
   <div id="e86" class="e86 hide"></div>
 
   <main id="board" class="board"></main>
+  <aside id="allday" class="allday hide" aria-label="All Day counts">
+    <div class="ad-head"><h2>All Day</h2><span class="muted">Everything on open tickets. Tap an item to find it.</span></div>
+    <ol id="adList" class="ad-list"></ol>
+    <p id="adLater" class="ad-later"></p>
+  </aside>
 
   <section id="upcoming" class="up-panel hide" aria-label="Upcoming pre-orders">
     <div class="up-head">

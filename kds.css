@@ -48,6 +48,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tmeta { padding: 8px 12px 0; color: var(--muted); font-size: 14px; }
 .tnote { margin: 8px 12px 0; padding: 8px; border-radius: 8px; background: #3a2f12;
   color: var(--accent); font-size: 15px; }
+/* All Day panel */
+.ad-btn { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.ad-btn b { background: var(--line); border-radius: 999px; padding: 1px 9px; font-size: 14px; }
+.ad-btn[aria-pressed="true"] { background: var(--accent); color: #111; border-color: var(--accent); }
+.ad-btn[aria-pressed="true"] b { background: #111; color: var(--accent); }
+.allday { position: fixed; right: 0; top: 56px; bottom: 0; width: 320px; background: #141416; border-left: 1px solid var(--line);
+  overflow-y: auto; padding: 12px 12px calc(env(safe-area-inset-bottom) + 16px); z-index: 4; }
+body.ad-on .board, body.ad-on .empty { margin-right: 320px; }
+.ad-head h2 { margin: 0; font-size: 22px; }
+.ad-head .muted { color: var(--muted); font-size: 13px; }
+.ad-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ad-row { width: 100%; display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: start; text-align: left;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; min-height: 56px; }
+.ad-row.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.ad-q { font-size: 30px; font-weight: 800; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ad-n { font-size: 18px; font-weight: 600; display: flex; flex-direction: column; gap: 2px; }
+.ad-m { color: var(--muted); font-size: 14px; font-weight: 500; }
+.ad-t { color: var(--muted); font-size: 12px; white-space: nowrap; padding-top: 4px; }
+.ad-none { color: var(--muted); padding: 12px 4px; }
+.ad-later { color: var(--muted); font-size: 13px; margin: 12px 4px 0; }
+.item.hl { background: rgba(242,193,78,.16); box-shadow: inset 4px 0 0 var(--accent); }
+@media (max-width: 760px) { .allday { width: 100%; top: auto; height: 46vh; border-left: 0; border-top: 1px solid var(--line); }
+  body.ad-on .board, body.ad-on .empty { margin-right: 0; margin-bottom: 46vh; } }
+
 .items { list-style: none; margin: 0; padding: 6px 0; }
 .item { display: flex; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .item:last-child { border-bottom: 0; }

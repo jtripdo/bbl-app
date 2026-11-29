@@ -20,11 +20,38 @@ function dueText(iso) {
   return "Due " + (sameDay ? time : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) + " " + time);
 }
 
+export const itemKey = (it) => (it.name || "") + (it.variation ? " · " + it.variation : "");
+
+// "All Day": how many of each item are on the open tickets, not counting crossed-off lines.
+export function allDay(tickets, struckMap) {
+  const m = new Map();
+  for (const t of tickets) {
+    const s = struckMap[t.id] || [];
+    (t.items || []).forEach((it, i) => {
+      if (s.includes(i)) return;
+      const q = Number(it.qty) || 1, key = itemKey(it);
+      const row = m.get(key) || { key, name: it.name || "", variation: it.variation || "", qty: 0, tickets: 0, mods: new Map() };
+      row.qty += q; row.tickets += 1;
+      for (const mod of it.modifiers || []) row.mods.set(mod, (row.mods.get(mod) || 0) + q);
+      m.set(key, row);
+    });
+  }
+  return [...m.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name));
+}
+
+export function renderAllDay(el, rows, picked) {
+  el.innerHTML = rows.length ? rows.map((r) => `<li><button type="button" class="ad-row${r.key === picked ? " on" : ""}" data-key="${esc(r.key)}">
+    <span class="ad-q">${r.qty}</span><span class="ad-n">${esc(r.name)}${r.variation ? ` <span class="var">${esc(r.variation)}</span>` : ""}
+    ${[...r.mods].sort((a, b) => b[1] - a[1]).map(([mod, n]) => `<span class="ad-m">${n} × ${esc(mod)}</span>`).join("")}</span>
+    <span class="ad-t">${r.tickets} tkt</span></button></li>`).join("")
+    : `<li class="ad-none">Nothing to make right now.</li>`;
+}
+
 function itemHtml(t, it, i, struck) {
   const mods = (it.modifiers || []).map((m) => `<div class="mod">${esc(m)}</div>`).join("");
   const variation = it.variation ? ` <span class="var">${esc(it.variation)}</span>` : "";
   const note = it.note ? `<div class="inote">${esc(it.note)}</div>` : "";
-  return `<li class="item${struck.includes(i) ? " struck" : ""}" data-id="${esc(t.id)}" data-item="${i}">
+  return `<li class="item${struck.includes(i) ? " struck" : ""}" data-id="${esc(t.id)}" data-item="${i}" data-key="${esc(itemKey(it))}">
     <span class="qty">${esc(it.qty)}x</span>
     <div><div class="name">${esc(it.name)}${variation}</div>${mods}${note}</div>
   </li>`;

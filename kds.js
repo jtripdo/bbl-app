@@ -3,7 +3,7 @@ import {
   getFirestore, collection, query, where, onSnapshot,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import * as cfg from "./kds-config.js?v=20261125h";
-import { renderBoard, renderUpcoming, tickTimers, startMs } from "./kds-render.js?v=20261125h";
+import { renderBoard, renderUpcoming, tickTimers, startMs, allDay, renderAllDay } from "./kds-render.js?v=20261125h";
 
 const db = getFirestore(initializeApp(cfg.firebaseConfig));
 const $ = (id) => document.getElementById(id);
@@ -75,9 +75,36 @@ function draw() {
   if (!$("upcoming").classList.contains("hide")) renderUpcoming($("upList"), laterList, SHOW_BEFORE_MIN);
   renderBoard(board, shown, struck);
   tickTimers(board, cfg.yellowAfterMin, cfg.redAfterMin);
+  drawAllDay(shown, laterList);
   $("count").textContent = shown.length;
   $("empty").classList.toggle("show", shown.length === 0);
 }
+
+// ---------- All Day ----------
+let adOpen = read("kds-allday", false), adPick = "", adLast = { shown: [], later: [] };
+function drawAllDay(shown = adLast.shown, later = adLast.later) {
+  adLast = { shown, later };
+  const rows = allDay(shown, struck);
+  $("adN").textContent = rows.reduce((n, r) => n + r.qty, 0);
+  $("adBtn").setAttribute("aria-pressed", adOpen ? "true" : "false");
+  $("allday").classList.toggle("hide", !adOpen);
+  document.body.classList.toggle("ad-on", adOpen);
+  if (adPick && !rows.some((r) => r.key === adPick)) adPick = "";
+  if (adOpen) {
+    renderAllDay($("adList"), rows, adPick);
+    const up = allDay(later, {}).reduce((n, r) => n + r.qty, 0);
+    $("adLater").textContent = up ? `+${up} more in upcoming pre-orders (not counted).` : "";
+  }
+  board.querySelectorAll(".item").forEach((li) => li.classList.toggle("hl", !!adPick && li.dataset.key === adPick));
+}
+$("adBtn").addEventListener("click", () => { adOpen = !adOpen; store("kds-allday", adOpen); if (!adOpen) adPick = ""; drawAllDay(); });
+$("adList").addEventListener("click", (e) => {
+  const b = e.target.closest(".ad-row"); if (!b) return;
+  adPick = adPick === b.dataset.key ? "" : b.dataset.key;
+  drawAllDay();
+  const first = adPick && board.querySelector(`.item.hl`);
+  if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+});
 
 // ---------- bump / recall ----------
 async function act(orderId, action) {
@@ -126,6 +153,7 @@ board.addEventListener("click", (e) => {
     struck[id] = list.includes(i) ? list.filter((x) => x !== i) : [...list, i];
     store("kds-struck", struck);
     item.classList.toggle("struck");
+    drawAllDay();
   }
 });
 $("recallBtn").addEventListener("click", recall);
