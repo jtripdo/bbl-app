@@ -50,8 +50,8 @@ function unusable(g) {
   return "";
 }
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-// Defaults until the owner saves: 20%, sold through Dec 31, bonus works Jan 1 to Mar 31.
-const PROMO_DEFAULT = () => { const y = Number(today().slice(0, 4)); return { on: false, pct: 20, endsOn: `${y}-12-31`, useFrom: `${y + 1}-01-01`, useTo: `${y + 1}-03-31` }; };
+// Defaults until the owner saves: 20%, sold through Dec 31, bonus usable right away through Mar 31.
+const PROMO_DEFAULT = () => { const y = Number(today().slice(0, 4)); return { on: false, pct: 20, endsOn: `${y}-12-31`, useFrom: "", useTo: `${y + 1}-03-31` }; };
 let promoCache = null, promoAt = 0;
 async function promo() {
   if (promoCache && Date.now() - promoAt < 60000) return promoCache;
