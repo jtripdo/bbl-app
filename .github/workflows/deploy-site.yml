@@ -22,6 +22,8 @@ jobs:
         run: |
           mkdir _site
           find . -maxdepth 1 -type f ! -name '.*' ! -name '*.md' ! -name 'firebase.json' ! -name 'brand.json' -exec cp {} _site/ \;
+          # Apple Pay domain file from Square (Developer Console > Apple Pay), if it's been added
+          if [ -d .well-known ]; then cp -r .well-known _site/; fi
           node .github/scripts/stamp.js _site "${GITHUB_SHA::8}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -279,19 +279,50 @@ function loadSquareSdk() {
   if (window.Square) return Promise.resolve();
   return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = "https://web.squarecdn.com/v1/square.js"; s.onload = ok; s.onerror = () => bad(new Error("Card payments couldn't load. Check your connection.")); document.head.appendChild(s); });
 }
+// Apple Pay / Google Pay for the rest. Apple Pay only shows on iPhone/Safari once the domain is registered with Square.
+let wallet = { req: null, apple: null, google: null };
+function walletTotal() {
+  const q = S.quote, g = q ? giftState(q) : { on: false };
+  const rest = g.on && !g.covers ? q.total - g.bal + tipCents(q) : 0;
+  return { amount: (Math.max(rest, 1) / 100).toFixed(2), label: "Buttermilk Biscuit Lab" };
+}
 async function syncCard(need) {
   $("splitPay").hidden = !need;
+  if (wallet.req && need) { try { wallet.req.update({ total: walletTotal() }); } catch (e) {} }
   const loc = S.store && S.store.id;
   if (!need || cardFor === loc) return;
   try {
     if (card) { try { card.destroy(); } catch (e) {} card = null; }
+    if (wallet.google) { try { wallet.google.destroy(); } catch (e) {} }
+    wallet = { req: null, apple: null, google: null };
+    $("apple-pay-button").hidden = true; $("gpayBox").hidden = true; $("gpayBox").innerHTML = ""; $("orCard").hidden = true;
     cardFor = loc;
     await loadSquareSdk();
-    card = await window.Square.payments(squareApplicationId, loc).card();
+    const payments = window.Square.payments(squareApplicationId, loc);
+    card = await payments.card();
     $("cardBox").innerHTML = "";
     await card.attach("#cardBox");
+    wallet.req = payments.paymentRequest({ countryCode: "US", currencyCode: "USD", total: walletTotal() });
+    try { wallet.apple = await payments.applePay(wallet.req); $("apple-pay-button").hidden = false; } catch (e) { wallet.apple = null; }
+    try { wallet.google = await payments.googlePay(wallet.req); await wallet.google.attach("#gpayBox", { buttonColor: "black", buttonSizeMode: "fill", buttonType: "pay" }); $("gpayBox").hidden = false; } catch (e) { wallet.google = null; }
+    $("orCard").hidden = !(wallet.apple || wallet.google);
   } catch (e) { cardFor = ""; $("payError").textContent = e.message || "Card payments couldn't load."; }
 }
+// Wallet buttons: check the form, then ask Apple/Google for the payment right away (no waiting first).
+function walletPay(method) {
+  return (ev) => {
+    ev.preventDefault();
+    const ctx = checkForm();
+    if (!ctx || !method) return;
+    const p = method.tokenize();
+    p.then((t) => {
+      if (t.status !== "OK") { if (t.status !== "Cancel") $("payError").textContent = (t.errors && t.errors[0] && t.errors[0].message) || "That didn't go through. Try your card instead."; return; }
+      placeOrder(ctx, t.token, tipCents(S.quote));
+    }).catch((e) => { $("payError").textContent = e.message; });
+  };
+}
+$("apple-pay-button").addEventListener("click", (e) => walletPay(wallet.apple)(e));
+$("gpayBox").addEventListener("click", (e) => walletPay(wallet.google)(e));
 function drawTotals(q) {
   const g = giftState(q);
   const rest = g.on && !g.covers ? q.total - g.bal : 0, tip = rest ? tipCents(q) : 0;
@@ -327,13 +358,18 @@ function fillPopupTimes() {
   $("pickupTime").innerHTML = opts.join("");
 }
 
-$("payBtn").addEventListener("click", async () => {
+function checkForm() {
   const name = $("custName").value.trim();
   const phone = $("custPhone").value.trim();
-  if (!name) { $("payError").textContent = "Please enter your name."; return $("custName").focus(); }
-  if (phone.replace(/\D/g, "").length < 10) { $("payError").textContent = "Please enter your phone number."; return $("custPhone").focus(); }
-  if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
-  const g = S.quote ? giftState(S.quote) : { on: false };
+  if (!name) { $("payError").textContent = "Please enter your name."; $("custName").focus(); return null; }
+  if (phone.replace(/\D/g, "").length < 10) { $("payError").textContent = "Please enter your phone number."; $("custPhone").focus(); return null; }
+  if (rewards.problem()) { $("payError").textContent = rewards.problem(); return null; }
+  return { name, phone, g: S.quote ? giftState(S.quote) : { on: false } };
+}
+$("payBtn").addEventListener("click", async () => {
+  const ctx = checkForm();
+  if (!ctx) return;
+  const g = ctx.g;
   let sourceId, tip = 0;
   if (g.on && !g.covers) {
     if (!card) { $("payError").textContent = "The card box is still loading. One sec."; return; }
@@ -343,6 +379,9 @@ $("payBtn").addEventListener("click", async () => {
     if (t.status !== "OK") { $("payError").textContent = (t.errors && t.errors[0] && t.errors[0].message) || "Please check your card details."; return; }
     sourceId = t.token; tip = tipCents(S.quote);
   }
+  placeOrder(ctx, sourceId, tip);
+});
+async function placeOrder({ name, phone, g }, sourceId, tip) {
   save("bbl-customer", { name, phone });
   $("payBtn").disabled = true;
   $("payBtn").textContent = g.on ? "Placing your order…" : "Opening secure checkout…";
@@ -365,7 +404,7 @@ $("payBtn").addEventListener("click", async () => {
     $("payBtn").disabled = false;
     if (S.quote) drawTotals(S.quote); else $("payBtn").textContent = "Continue to payment";
   }
-});
+}
 
 // ---------- after paying on Square ----------
 async function showPaid() {
