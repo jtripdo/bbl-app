@@ -1,6 +1,6 @@
 // Weekly special + Instagram posts for the public site (from Firestore "site").
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
+import { getFirestore, doc, getDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { firebaseConfig } from "./kds-config.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -88,4 +88,26 @@ function renderFeed(el, items) {
     document.head.appendChild(st);
   }
   el.classList.remove("hide");
+}
+
+// Latest Instagram posts (kept fresh by the server). Used by the menu board too.
+export async function getFeed() {
+  try { const f = await getDoc(doc(db(), "site", "igFeed")); return (f.exists() && f.data().items) || []; } catch (e) { return []; }
+}
+
+// Next pop-up shown on the website calendar (today or later).
+export async function getNextPopup() {
+  try {
+    const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const snap = await getDocs(query(collection(db(), "events"), where("popup", "==", true)));
+    return snap.docs.map((x) => x.data()).filter((e) => e.date >= key).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0] || null;
+  } catch (e) { return null; }
+}
+
+// Menu board settings (team app → Website → Menu board).
+export async function getBoard() {
+  try {
+    const [c, h] = await Promise.all([getDoc(doc(db(), "site", "board")), getDoc(doc(db(), "site", "boardHero"))]);
+    return { cfg: c.exists() ? c.data() : {}, heroImg: (h.exists() && h.data().img) || "" };
+  } catch (e) { return { cfg: {}, heroImg: "" }; }
 }

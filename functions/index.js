@@ -149,6 +149,19 @@ exports.kioskMenu = onRequest({ cors: true }, async (req, res) => {
   }
 });
 
+// Menu board extras: stock left and today's best sellers.
+exports.boardInfo = onRequest({ cors: true }, async (req, res) => {
+  try {
+    const loc = String(req.query.loc || "");
+    if (!(await checkLocation(loc))) return res.status(400).json({ error: "Unknown location" });
+    res.set("Cache-Control", "no-store");
+    res.json(await require("./board").info(loc));
+  } catch (err) {
+    logger.error("Board info failed", { err: err.message });
+    res.json({ left: {}, popular: [] });
+  }
+});
+
 // 6) Kiosk: price check (with tax) and payment.
 exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });

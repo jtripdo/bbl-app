@@ -196,7 +196,7 @@ async function feed(force) {
   const d = await getJson(`${G}/${c.userId}/media?` + new URLSearchParams({ fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp", limit: "12", access_token: c.token }));
   const items = (d.data || []).map((m) => ({
     id: String(m.id), link: m.permalink || "", img: m.media_type === "VIDEO" ? m.thumbnail_url || "" : m.media_url || "",
-    video: m.media_type === "VIDEO", cap: clean(m.caption, 300), t: m.timestamp ? Date.parse(m.timestamp) || 0 : 0,
+    video: m.media_type === "VIDEO", vid: m.media_type === "VIDEO" ? m.media_url || "" : "", cap: clean(m.caption, 300), t: m.timestamp ? Date.parse(m.timestamp) || 0 : 0,
   })).filter((m) => m.img && m.link).slice(0, 9);
   await ref.set({ items, username: c.username || "{{brand.instagram}}", atMs: Date.now() });
   return { items: items.length };

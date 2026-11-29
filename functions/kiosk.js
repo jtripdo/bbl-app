@@ -24,6 +24,13 @@ function soldOut(variation, locationId) {
   return !!(o && o.sold_out);
 }
 
+// True when Square is counting stock for this variation (so the menu board can say "only 4 left").
+function tracked(variation, locationId) {
+  const d = variation.item_variation_data || {};
+  const o = (d.location_overrides || []).find((x) => x.location_id === locationId);
+  return !!((o && typeof o.track_inventory === "boolean") ? o.track_inventory : d.track_inventory);
+}
+
 function priceAt(variation, locationId) {
   const d = variation.item_variation_data || {};
   const o = (d.location_overrides || []).find((x) => x.location_id === locationId);
@@ -60,6 +67,7 @@ function buildMenu(objects, locationId) {
         name: (v.item_variation_data || {}).name || "Regular",
         price: priceAt(v, locationId),
         soldOut: soldOut(v, locationId),
+        tracked: tracked(v, locationId),
       }))
       .filter((v) => v.price !== null);
     if (!variations.length) continue;
