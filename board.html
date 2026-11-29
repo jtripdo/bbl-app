@@ -32,6 +32,23 @@ body{background:var(--ink);color:var(--paper);font-family:Inter,system-ui,sans-s
 .it.has-img .d{grid-column:2/-1}
 .it.out{opacity:.38}.it.out b{text-decoration:line-through}.it.out .p::after{content:" SOLD OUT";color:#EF8A6F;font-size:.6em;margin-left:.3em;letter-spacing:.05em}
 .empty{font:700 3vw Antonio,sans-serif;color:var(--mut);text-transform:lowercase}
+.hero{display:flex;gap:1.6vw;align-items:center;background:var(--ink2);border-radius:1.4vw;padding:1.2vw;flex:none}
+.hero img{width:14vw;height:10.5vw;object-fit:cover;border-radius:1vw;flex:none}
+.hero .hx{display:flex;flex-direction:column;gap:.35vw;min-width:0}
+.hero .hl{align-self:flex-start;background:var(--butter);color:var(--ink);font:700 1.15vw Antonio,sans-serif;padding:.2vw .8vw;border-radius:99px;text-transform:lowercase}
+.hero h2{font:700 3.2vw/1 Antonio,sans-serif;margin:0;text-transform:lowercase}
+.hero p{margin:0;color:var(--mut);font-size:1.1vw;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hero .hp{margin-left:auto;font:700 3.6vw Antonio,sans-serif;color:var(--butter);animation:pulse 2.6s ease-in-out infinite;padding-right:.6vw;align-self:center}
+.hero.noimg{padding:1.2vw 1.6vw}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.chips{grid-column:1/-1;display:flex;gap:.4em;flex-wrap:wrap}
+.it.has-img .chips{grid-column:2/-1}
+.chip{font:700 .95em/1 Antonio,sans-serif;padding:.25em .6em;border-radius:99px;text-transform:lowercase;background:rgba(244,185,49,.16);color:var(--butter)}
+.chip.new{background:var(--butter);color:var(--ink)}.chip.spicy{background:#C8553D;color:var(--paper)}.chip.low{background:var(--paper);color:var(--ink)}.chip.pop{background:transparent;border:1.5px solid var(--butter)}
+.slide video{width:100%;height:100%;object-fit:cover}
+.qr{position:absolute;left:1.4vw;top:1.4vw;z-index:4;background:var(--paper);color:var(--ink);border-radius:1vw;padding:.7vw;display:flex;flex-direction:column;align-items:center;gap:.4vw;width:10vw}
+.qr img{width:100%;display:block}
+.qr span{font:700 1vw/1.05 Antonio,sans-serif;text-transform:lowercase;text-align:center}
 /* ---------- photo wall ---------- */
 .wall{position:relative;overflow:hidden;background:var(--ink2)}
 .slide{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
@@ -63,6 +80,8 @@ body{background:var(--ink);color:var(--paper);font-family:Inter,system-ui,sans-s
 .pick button{font:600 20px Inter,sans-serif;padding:16px 26px;border-radius:999px;border:0;background:var(--butter);color:var(--ink);min-width:280px}
 .err{position:fixed;bottom:4vw;left:12px;font-size:12px;color:var(--mut);z-index:5}
 @media (orientation:portrait){
+  .hero img{width:24vw;height:18vw}.hero h2{font-size:5.4vw}.hero p{font-size:1.9vw}.hero .hp{font-size:6vw}.hero .hl{font-size:2vw}
+  .qr{width:16vw}.qr span{font-size:1.7vw}
   .wrap{grid-template-columns:1fr;grid-template-rows:1fr 34vh auto}
   .ticker{grid-column:1}
   .head img{height:9vw}.head h1{font-size:7vw}.tag{font-size:2.6vw}
@@ -74,7 +93,7 @@ body{background:var(--ink);color:var(--paper);font-family:Inter,system-ui,sans-s
 </style><meta name="bbl-version" content="dev"><script src="update.js"></script></head>
 <body>
 <div class="wrap">
-  <section class="menu"><div class="head"><img src="logo-dark.png" alt="{{brand.name}}" id="logo"><h1>menu</h1><span class="tag">#{{brand.tagline}}</span></div><div class="cats" id="cats"></div></section>
+  <section class="menu"><div class="head"><img src="logo-dark.png" alt="{{brand.name}}" id="logo"><h1>menu</h1><span class="tag">#{{brand.tagline}}</span></div><div id="hero"></div><div class="cats" id="cats"></div></section>
   <aside class="wall" id="wall" aria-label="Photos and news"></aside>
   <div class="ticker" aria-hidden="true"><div class="run" id="run"></div></div>
 </div>
@@ -92,29 +111,60 @@ const site=import('./special.js').catch(()=>null);
 async function pick(){
   const d=document.createElement('div');d.className='pick';d.innerHTML='<p>Which location is this screen at?</p>';document.body.appendChild(d);
   try{const r=await(await fetch(FN+'/kdsLocations')).json();
-    (r.locations||[]).forEach(l=>{const b=document.createElement('button');b.textContent=l.name;b.onclick=()=>{try{localStorage.setItem('bbl-board-loc',l.id)}catch(e){};loc=l.id;d.remove();loadMenu();loadWall();};d.appendChild(b);});
+    (r.locations||[]).forEach(l=>{const b=document.createElement('button');b.textContent=l.name;b.onclick=()=>{try{localStorage.setItem('bbl-board-loc',l.id)}catch(e){};loc=l.id;d.remove();loadMenu().then(loadWall);};d.appendChild(b);});
   }catch(e){d.innerHTML+='<p>Couldn\'t load locations. Check the internet and reload.</p>';}
 }
 
 // ---------- menu: shrinks to always fit the screen ----------
-function fit(){
-  const el=$('cats');let k=1.8;
-  el.style.setProperty('--k',k);
+// Try each column count and keep the one that allows the biggest text.
+function fitWith(el,cols){
+  el.style.columns=cols;let k=1.8;el.style.setProperty('--k',k);
   while(k>0.5&&(el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)){k-=0.04;el.style.setProperty('--k',k.toFixed(2));}
+  return k;
+}
+function fit(){
+  const el=$('cats');const opts=innerWidth>innerHeight?[2,3]:[1,2];
+  let best=opts[0],bk=0;for(const c of opts){const k=fitWith(el,c);if(k>bk+0.03){bk=k;best=c;}}
+  fitWith(el,best);
+}
+let CFG={},HERO='';
+const TAGN={new:'new',fav:'lab favorite',spicy:'spicy',popup:'pop-ups only'};
+const priceOf=i=>{const pr=i.variations.map(v=>v.price);const lo=Math.min(...pr),hi=Math.max(...pr);return lo===hi?money(lo):money(lo)+'+';};
+function dayOk(catId){
+  const d=CFG.dayparts;if(!d||!d.on)return true;const mode=(d.cats||{})[catId]||'all';if(mode==='all')return true;
+  const [h,mi]=(d.switch||'11:00').split(':').map(Number);const n=new Date();const lunch=n.getHours()*60+n.getMinutes()>=h*60+(mi||0);
+  return mode==='pm'?lunch:!lunch;
 }
 async function loadMenu(){
   try{
-    const m=await(await fetch(`${FN}/kioskMenu?loc=${encodeURIComponent(loc)}`)).json();
+    const mod=await site;
+    const [m,b,x]=await Promise.all([
+      fetch(`${FN}/kioskMenu?loc=${encodeURIComponent(loc)}`).then(r=>r.json()),
+      mod?mod.getBoard():{cfg:{},heroImg:''},
+      fetch(`${FN}/boardInfo?loc=${encodeURIComponent(loc)}`).then(r=>r.json()).catch(()=>({left:{},popular:[]}))]);
     if(m.error)throw new Error(m.error);
+    CFG=b.cfg||{};HERO=b.heroImg||'';
+    const low=CFG.low||{on:true,at:5},pop=CFG.popular||{on:true,min:5},tags=CFG.tags||{};
+    const sold=Object.fromEntries((x.popular||[]).map(p=>[p.name,p.count]));
+    const chips=i=>{const out=i.variations.every(v=>v.soldOut);if(out)return '';const c=(tags[i.id]||[]).map(t=>`<span class="chip ${t==='new'?'new':t==='spicy'?'spicy':''}">${TAGN[t]||t}</span>`);
+      const counts=i.variations.map(v=>x.left&&x.left[v.id]).filter(v=>typeof v==='number');
+      if(low.on&&counts.length){const n=counts.reduce((a,b)=>a+b,0);if(n>0&&n<=low.at)c.push(`<span class="chip low">only ${n} left</span>`);}
+      if(pop.on&&(sold[i.name]||0)>=pop.min)c.push(`<span class="chip pop">popular today · ${sold[i.name]} sold</span>`);
+      return c.length?`<span class="chips">${c.join('')}</span>`:'';};
+    const shown=m.items.filter(i=>!/cater/i.test((i.categoryNames||[]).join(' '))&&dayOk(i.categoryId));
+    const hero=CFG.hero&&CFG.hero.itemId&&shown.find(i=>i.id===CFG.hero.itemId&&!i.variations.every(v=>v.soldOut));
+    const himg=hero?(HERO||hero.image):'';
+    $('hero').innerHTML=hero?`<div class="hero ${himg?'':'noimg'}">${himg?`<img src="${esc(himg)}" alt="">`:''}<div class="hx"><span class="hl">${esc(CFG.hero.label||'lab favorite')}</span><h2>${esc(hero.name)}</h2>${hero.description?`<p>${esc(hero.description)}</p>`:''}</div><span class="hp">${priceOf(hero)}</span></div>`:'';
     let count=0;
-    const html=m.categories.map(c=>{const its=m.items.filter(i=>i.categoryId===c.id&&!/cater/i.test((i.categoryNames||[]).join(' ')));if(!its.length)return '';count+=its.length;
-      return `<div class="cat"><h2>${esc(c.name)}</h2>${its.map(i=>{const pr=i.variations.map(v=>v.price);const lo=Math.min(...pr),hi=Math.max(...pr);const out=i.variations.every(v=>v.soldOut);
-        return `<div class="it ${out?'out':''} ${i.image?'has-img':''}">${i.image?`<img class="th" src="${esc(i.image)}" alt="">`:''}<b>${esc(i.name)}</b>${i.image?'':'<span class="dots"></span>'}<span class="p">${lo===hi?money(lo):money(lo)+'+'}</span>${i.description?`<span class="d">${esc(i.description)}</span>`:''}</div>`;}).join('')}</div>`;}).join('');
-    $('cats').className='cats'+(count>16&&innerWidth>innerHeight?' three':'');
+    const html=m.categories.map(c=>{const its=shown.filter(i=>i.categoryId===c.id&&(!hero||i.id!==hero.id));if(!its.length)return '';count+=its.length;
+      return `<div class="cat"><h2>${esc(c.name)}</h2>${its.map(i=>{const out=i.variations.every(v=>v.soldOut);
+        return `<div class="it ${out?'out':''} ${i.image?'has-img':''}">${i.image?`<img class="th" src="${esc(i.image)}" alt="">`:''}<b>${esc(i.name)}</b>${i.image?'':'<span class="dots"></span>'}<span class="p">${priceOf(i)}</span>${chips(i)}${i.description?`<span class="d">${esc(i.description)}</span>`:''}</div>`;}).join('')}</div>`;}).join('');
+    $('cats').className='cats';
     $('cats').innerHTML=html||'<p class="empty">menu coming soon.</p>';
     $('err').textContent='';
     requestAnimationFrame(fit);
     document.fonts&&document.fonts.ready.then(fit);
+    drawQR();
   }catch(e){$('err').textContent='Menu update failed, retrying… ('+e.message+')';}
 }
 
@@ -129,8 +179,10 @@ async function loadWall(){
   if(sp)cards.push(`<div class="card butter"><div class="k">This week only</div><h3>${esc(sp.title)}</h3>${sp.img?`<img class="sp" src="${esc(sp.img)}" alt="">`:''}${sp.desc?`<div class="s">${esc(sp.desc)}</div>`:''}${sp.price?`<div class="big">${esc(sp.price)}</div>`:''}</div>`);
   if(next)cards.push(`<div class="card dark"><div class="k" style="color:var(--butter)">Next pop-up</div><h3>${esc(next.title&&next.title!=='Pop-up'?next.title:'find the lab')}</h3><div class="big" style="color:var(--butter)">${esc(day(next.date))}${next.time?' · '+esc(t12(next.time)):''}</div>${next.location?`<div class="s">${esc(next.location)}</div>`:''}<span class="pill">pre-order at {{brand.domain}}</span></div>`);
   cards.push(`<div class="card khaki"><div class="k">BBL Rewards</div><h3>eat biscuits. earn biscuits.</h3><div class="s">1 point per $1, double at pop-ups. 100 points = a free biscuit sandwich.</div><span class="pill">ask us or join at {{brand.domain}}</span></div>`);
+  (CFG.upsells||[]).filter(u=>u.title).forEach((u,k)=>cards.push(`<div class="card ${k%2?'khaki':'butter'}"><div class="k">Add it on</div><h3>${esc(u.title)}</h3>${u.text?`<div class="s">${esc(u.text)}</div>`:''}${u.price?`<div class="big">${esc(u.price)}</div>`:''}<span class="pill">just ask at the counter</span></div>`));
   cards.push(`<div class="card dark"><div class="k" style="color:var(--butter)">Catering</div><h3>we bring the biscuits.</h3><div class="s">No minimum · 24 hours notice · pickup or delivery</div><span class="pill">book at {{brand.domain}}</span></div>`);
-  const photos=feed.filter(p=>p.img&&!p.video).slice(0,9).map(p=>`<img src="${esc(p.img)}" alt="" onerror="this.closest('.slide').dataset.bad=1"><div class="cap"><span class="h">@{{brand.instagram}}</span><span class="t">${esc((p.cap||'').split('\n')[0])}</span></div>`);
+  const reels=CFG.reels!==false;
+  const photos=feed.filter(p=>p.img&&(!p.video||(reels&&p.vid))).slice(0,9).map(p=>`${p.video?`<video src="${esc(p.vid)}" poster="${esc(p.img)}" muted loop playsinline preload="metadata" onerror="this.closest('.slide').dataset.bad=1"></video>`:`<img src="${esc(p.img)}" alt="" onerror="this.closest('.slide').dataset.bad=1">`}<div class="cap"><span class="h">@{{brand.instagram}}</span><span class="t">${esc((p.cap||'').split('\n')[0])}</span></div>`);
   // two photos, then a card, repeating
   const list=[];let c=0;
   if(!photos.length)list.push(...cards);
@@ -138,7 +190,7 @@ async function loadWall(){
   const s=JSON.stringify(list);if(s===sig)return;sig=s;
   const wall=$('wall');
   wall.innerHTML=list.map(h=>`<div class="slide">${h}</div>`).join('')+`<div class="dotsnav">${list.map(()=>'<i></i>').join('')}</div>`;
-  slides=[...wall.querySelectorAll('.slide')];idx=-1;clearTimeout(timer);next_();
+  slides=[...wall.querySelectorAll('.slide')];idx=-1;clearTimeout(timer);next_();drawQR();
   // ticker
   const bits=[`order ahead at {{brand.domain}}`,`earn a free biscuit sandwich with BBL Rewards`,`catering for any size crowd, no minimum`];
   if(next)bits.splice(1,0,`next pop-up: ${day(next.date).toLowerCase()}${next.location?' · '+next.location:''}`);
@@ -151,12 +203,20 @@ function next_(){
   let tries=0;do{idx=(idx+1)%slides.length;tries++;}while(slides[idx].dataset.bad&&tries<slides.length);
   slides.forEach((el,i)=>el.classList.toggle('on',i===idx));
   document.querySelectorAll('.dotsnav i').forEach((d,i)=>d.classList.toggle('on',i===idx));
-  const isCard=!!slides[idx].querySelector('.card');
-  timer=setTimeout(next_,isCard?9000:7000);
+  document.querySelectorAll('.slide video').forEach(v=>{if(v.closest('.slide')===slides[idx]){try{v.currentTime=0;v.play().catch(()=>{});}catch(e){}}else v.pause();});
+  const isCard=!!slides[idx].querySelector('.card'),isVid=!!slides[idx].querySelector('video');
+  timer=setTimeout(next_,isCard?9000:isVid?12000:7000);
 }
 
+function drawQR(){
+  let q=document.querySelector('.qr');const to=CFG.qr||'order';
+  if(to==='off'){if(q)q.remove();return;}
+  if(!q){q=document.createElement('div');q.className='qr';$('wall').appendChild(q);}
+  const html=to==='rewards'?'<img src="qr-rewards.png" alt="QR code to join BBL Rewards"><span>scan to join rewards</span>':'<img src="qr-order.png" alt="QR code to order ahead"><span>scan to order ahead</span>';
+  if(q.innerHTML!==html)q.innerHTML=html;
+}
 addEventListener('resize',()=>requestAnimationFrame(fit));
-if(loc){loadMenu();loadWall();}else pick();
+if(loc){loadMenu().then(loadWall);}else pick();
 setInterval(()=>{if(loc)loadMenu();},60000);       // prices, 86s and new items stay current
 setInterval(()=>{if(loc)loadWall();},10*60000);    // new Instagram posts, special and pop-ups
 // Leave the board: tap the logo 5 times quickly (or press L on a keyboard).

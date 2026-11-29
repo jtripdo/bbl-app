@@ -102,6 +102,8 @@ export async function getNextPopup() {
     const snap = await getDocs(query(collection(db(), "events"), where("popup", "==", true)));
     return snap.docs.map((x) => x.data()).filter((e) => e.date >= key).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0] || null;
   } catch (e) { return null; }
+}
+
 // Menu board settings (team app → Website → Menu board).
 export async function getBoard() {
   try {

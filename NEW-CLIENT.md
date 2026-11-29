@@ -14,7 +14,7 @@ Pages and server files hold placeholders like `{{brand.name}}`. They're filled i
    - `counterLocation`: their main counter.
    - `popupsLocation`: their pop-up / events location.
 4. **Business details.** Fill in the rest of `brand.json`, including the phone number in all four formats, `mapsUrl` (their Google Maps share link) and `timezone` (for example `America/Chicago`).
-5. **Logos and images.** Replace `logo.png`, `logo-ink.png`, `logo-dark.png`, `og.png` and the icons, keeping the same file names.
+5. **Logos and images.** Replace `logo.png`, `logo-ink.png`, `logo-dark.png`, `og.png` and the icons, keeping the same file names. Also remake `qr-order.png` and `qr-rewards.png` (menu board QR codes) so they point to the new domain's `order.html` and `rewards.html`.
 6. **GitHub secrets** (repo Settings → Secrets → Actions):
    - Firebase: `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`
    - Square: `SQUARE_ACCESS_TOKEN`, `SQUARE_WEBHOOK_SIGNATURE_KEY`, `SQUARE_WEBHOOK_URL`
