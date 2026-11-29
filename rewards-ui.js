@@ -12,7 +12,7 @@ async function api(body) {
 const digits = (v) => String(v || "").replace(/\D/g, "").slice(-10);
 
 export function mountRewards(el, opts) {
-  const st = { phone: "", info: null, join: false, email: "", token: "", codeSent: false, err: "", useReward: true, useCredit: true };
+  const st = { phone: "", info: null, join: false, email: "", token: "", codeSent: false, err: "", useReward: true, useCredit: true, useGift: true };
   const $$ = (c) => "$" + ((c || 0) / 100).toFixed(2);
   const changed = () => opts.onChange && opts.onChange();
   el.classList.add("rw-box");
@@ -41,15 +41,17 @@ export function mountRewards(el, opts) {
     const online = i.redeemOnline !== false;
     const hasReward = opts.allowRedeem && online && i.canRedeem;
     const hasCredit = opts.allowRedeem && online && i.credit > 0;
-    if (opts.allowRedeem && !online && (i.canRedeem || i.credit > 0)) redeemNote = `<div class="small" style="margin-top:6px">To use your reward or credit, ask our team at the counter.</div>`;
-    if (hasReward || hasCredit) {
+    const hasGift = opts.allowRedeem && online && i.gift > 0 && !opts.catering;
+    if (opts.allowRedeem && !online && (i.canRedeem || i.credit > 0 || i.gift > 0)) redeemNote = `<div class="small" style="margin-top:6px">To use your reward or credit, ask our team at the counter.</div>`;
+    if (hasReward || hasCredit || hasGift) {
       if (st.token) {
         redeem = `${hasReward ? `<label class="ck" style="margin-top:8px"><input type="checkbox" data-usereward ${st.useReward ? "checked" : ""}><span>Use my ${esc(i.rewardName)} (−${i.rewardPoints} points)</span></label>` : ""}
-          ${hasCredit ? `<label class="ck" style="margin-top:8px"><input type="checkbox" data-usecredit ${st.useCredit ? "checked" : ""}><span>Use my BBL credit <span class="small">(${$$(i.credit)} available · up to $20 or half the order)</span></span></label>` : ""}`;
+          ${hasCredit ? `<label class="ck" style="margin-top:8px"><input type="checkbox" data-usecredit ${st.useCredit ? "checked" : ""}><span>Use my BBL credit <span class="small">(${$$(i.credit)} available · up to $20 or half the order)</span></span></label>` : ""}
+          ${hasGift ? `<label class="ck" style="margin-top:8px"><input type="checkbox" data-usegift ${st.useGift ? "checked" : ""}><span>Pay with my gift card balance <span class="small">(${$$(i.gift)})</span></span></label>` : ""}`;
       } else if (st.codeSent) redeem = `<div class="small" style="margin-top:8px">We emailed a code to ${esc(i.email)}.</div><div class="row"><input inputmode="numeric" maxlength="6" data-code placeholder="6-digit code" autocomplete="one-time-code"><button type="button" class="btn butter" data-verify>Apply</button></div>`;
-      else redeem = `<div class="row"><button type="button" class="btn butter" data-send>Use my ${hasReward && hasCredit ? "rewards" : hasReward ? "free biscuit sandwich" : "credit"}</button></div>`;
+      else redeem = `<div class="row"><button type="button" class="btn butter" data-send>${hasGift && !hasReward && !hasCredit ? `Pay with my gift card (${$$(i.gift)})` : `Use my ${hasReward && hasCredit ? "rewards" : hasReward ? "free biscuit sandwich" : hasCredit ? "credit" : "rewards"}${hasGift ? " or gift card" : ""}`}</button></div>`;
     }
-    const creditLine = i.credit > 0 ? ` · ${$$(i.credit)} credit` : "";
+    const creditLine = (i.credit > 0 ? ` · ${$$(i.credit)} credit` : "") + (i.gift > 0 ? ` · ${$$(i.gift)} gift card` : "");
     const earn = opts.catering
       ? `Catering orders of $150+ earn <b>15% back</b> as BBL credit for the kiosk, online and pop-ups.`
       : `You'll earn points on this order.`;
@@ -72,6 +74,7 @@ export function mountRewards(el, opts) {
     if (e.target.dataset.join !== undefined) { st.join = e.target.checked; draw(); }
     if (e.target.dataset.usereward !== undefined) { st.useReward = e.target.checked; changed(); }
     if (e.target.dataset.usecredit !== undefined) { st.useCredit = e.target.checked; changed(); }
+    if (e.target.dataset.usegift !== undefined) { st.useGift = e.target.checked; changed(); }
   });
   el.addEventListener("input", (e) => { if (e.target.dataset.email !== undefined) st.email = e.target.value.trim(); });
   el.addEventListener("click", async (e) => {
@@ -102,11 +105,14 @@ export function mountRewards(el, opts) {
         out.rewardToken = st.token;
         out.useReward = !!(st.info && st.info.canRedeem && st.useReward);
         out.useCredit = !!(st.info && st.info.credit > 0 && st.useCredit);
+        out.useGift = !!(st.info && st.info.gift > 0 && st.useGift && !opts.catering);
       }
       return out;
     },
     // Problems to fix before paying (e.g. join checked but no email).
     problem() { return st.info && !st.info.member && st.join && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(st.email) ? "Enter your email to join BBL Rewards (or uncheck it)." : ""; },
-    reset() { Object.assign(st, { phone: "", info: null, join: false, email: "", token: "", codeSent: false, err: "", useReward: true, useCredit: true }); draw(); },
+    reset() { Object.assign(st, { phone: "", info: null, join: false, email: "", token: "", codeSent: false, err: "", useReward: true, useCredit: true, useGift: true }); draw(); },
+    // Gift card money from their rewards account that will pay for this order (after they verify).
+    giftUse() { return st.token && st.useGift && st.info && st.info.gift > 0 && !opts.catering ? st.info.gift : 0; },
   };
 }

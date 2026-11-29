@@ -31,6 +31,11 @@
   <link rel="stylesheet" href="order.css?v=20261125h">
   <link rel="stylesheet" href="theme.css?v=20261125h">
 <meta name="bbl-version" content="dev">
+<style>.split-pay{border:1.5px solid var(--line,#ddd);border-radius:16px;padding:14px 16px;margin-top:12px;background:#fff}
+.split-pay .tips{display:flex;gap:8px;margin:10px 0}.split-pay .tips button{flex:1;padding:10px 0;border-radius:999px;border:1.5px solid #1F1A14;background:#fff;font-weight:700;font:inherit;font-weight:700}
+.split-pay .tips button.on{background:#1F1A14;color:#F4B931}#cardBox{min-height:90px}
+.wallets{display:grid;gap:10px}#apple-pay-button{-webkit-appearance:-apple-pay-button;-apple-pay-button-type:plain;-apple-pay-button-style:black;height:48px;width:100%;border-radius:12px;cursor:pointer}
+#gpayBox{min-height:48px}.or-card{text-align:center;font-size:13px;color:#7a6f60;margin:10px 0 2px}</style>
 </head>
 <body>
   <header class="site-head">
@@ -110,6 +115,13 @@
         <div id="rewardsBox"></div>
         <div id="totals" class="totals"></div>
         <div id="giftBox"></div>
+        <div id="splitPay" class="split-pay" hidden>
+          <b>Pay the rest by card</b>
+          <div class="tips" id="tipRow" role="group" aria-label="Tip"><button type="button" data-t="0" class="on">No tip</button><button type="button" data-t="10">10%</button><button type="button" data-t="15">15%</button><button type="button" data-t="20">20%</button></div>
+          <div class="wallets"><div id="apple-pay-button" hidden role="button" aria-label="Pay with Apple Pay"></div><div id="gpayBox" hidden></div></div>
+          <div class="or-card" id="orCard" hidden>or pay with card</div>
+          <div id="cardBox"></div>
+        </div>
         <p class="muted small" id="payNote">Next you'll pay on Square's secure checkout: Apple Pay, Google Pay, Cash App or card. You can add a tip there.</p>
         <p id="payError" class="error" role="alert"></p>
       </div>

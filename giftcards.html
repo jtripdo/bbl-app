@@ -97,11 +97,17 @@ section.gc-hero{padding-bottom:24px}
           </div>
           <label>Or another amount ($5 to $500)<input id="amtOther" type="number" inputmode="decimal" min="5" max="500" step="1" placeholder="e.g. 40"></label>
           <div class="gc-sub">Who's it for?</div>
+          <div class="gc-amts gc-for" id="forWho" role="group" aria-label="Who's it for"><button type="button" data-f="them" class="on">Someone else</button><button type="button" data-f="me">Me (save to my Rewards)</button></div>
+          <div id="themFields">
           <div class="gc-two"><label>Their name<input id="toName" maxlength="60" autocomplete="off"></label><label>Their email<input id="toEmail" type="email" maxlength="120" autocomplete="off" placeholder="Leave blank to send it to you"></label></div>
           <label>Message (optional)<textarea id="msg" rows="3" maxlength="240" placeholder="Happy birthday! Breakfast is on me."></textarea></label>
+          <label>Their phone (optional)<input id="toPhone" type="tel" maxlength="16" autocomplete="off" placeholder="If they're in BBL Rewards, it's saved to their account"></label>
           <label>Send it on<input id="sendOn" type="date"></label>
+          </div>
           <div class="gc-sub">From</div>
           <div class="gc-two"><label>Your name<input id="fromName" maxlength="60" autocomplete="name"></label><label>Your email (for the receipt)<input id="fromEmail" type="email" maxlength="120" autocomplete="email"></label></div>
+          <label id="mePhoneRow" hidden>Your phone (your BBL Rewards number)<input id="fromPhone" type="tel" maxlength="16" autocomplete="tel" placeholder="(813) 555-0123"></label>
+          <p class="gc-fine" id="meNote" hidden>It's saved to your BBL Rewards, so you pay with your phone number at checkout. Not a member yet? We'll sign you up free, with 25 bonus points.</p>
           <p class="gc-err" id="gcErr" role="alert"></p>
           <button class="btn butter big-cta" id="buyBtn" type="submit">Buy gift card · $50</button>
           <p class="gc-fine">Secure checkout by Square. No expiration and no fees. Not redeemable for cash except where the law requires.</p>
@@ -117,6 +123,8 @@ section.gc-hero{padding-bottom:24px}
     </section>
   </main>
 <script type="module">
+let forMe=false;
+document.getElementById('forWho').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;forMe=b.dataset.f==='me';document.querySelectorAll('#forWho button').forEach(x=>x.classList.toggle('on',x===b));document.getElementById('themFields').hidden=forMe;document.getElementById('mePhoneRow').hidden=!forMe;document.getElementById('meNote').hidden=!forMe;});
 const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -143,7 +151,7 @@ $('gcForm').onsubmit=async e=>{
   if(!$('fromName').value.trim())return $('gcErr').textContent='Please add your name.';
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('fromEmail').value.trim()))return $('gcErr').textContent='Please add your email for the receipt.';
   const b=$('buyBtn');b.disabled=true;b.textContent='Opening secure checkout…';
-  try{const r=await call('giftBuy',{amount:amt,toName:$('toName').value,toEmail:$('toEmail').value,fromName:$('fromName').value,fromEmail:$('fromEmail').value,message:$('msg').value,sendOn:$('sendOn').value===today?'':$('sendOn').value});location.href=r.url;}
+  try{const r=await call('giftBuy',{amount:amt,toName:$('toName').value,toEmail:$('toEmail').value,toPhone:$('toPhone').value,forMe:forMe,fromPhone:$('fromPhone').value,fromName:$('fromName').value,fromEmail:$('fromEmail').value,message:$('msg').value,sendOn:$('sendOn').value===today?'':$('sendOn').value});location.href=r.url;}
   catch(err){$('gcErr').textContent=err.message;b.disabled=false;preview();}
 };
 $('balBtn').onclick=async()=>{
@@ -158,7 +166,7 @@ if(done){
   history.replaceState(null,'',location.pathname);
   (async()=>{for(let i=0;i<15;i++){try{const s=await call('giftStatus',{id:done},true);
     if(s.status==='issued'){const later=s.sendOn&&s.sendOn>today;
-      document.querySelector('.gc-done').innerHTML=`<h2 class="h2" style="margin:0 0 8px">thank you!</h2><p class="lede" style="margin:0">Your ${money(s.amount)} gift card ${later?`will be emailed to ${esc(s.toName||s.toEmail)} on ${new Date(s.sendOn+'T12:00:00').toLocaleDateString([], {month:'long',day:'numeric'})}`:`is on its way to ${esc(s.toName||s.toEmail)}`}. We emailed you a receipt with the code too.</p><p style="margin-top:18px"><a class="btn" href="giftcards.html">Send another</a> <a class="btn butter" href="order.html">Order biscuits</a></p>`;return;}}catch(e){}
+      document.querySelector('.gc-done').innerHTML=`<h2 class="h2" style="margin:0 0 8px">thank you!</h2><p class="lede" style="margin:0">Your ${money(s.amount)} gift card ${s.forMe?'is saved to your BBL Rewards. Pay with it by verifying your rewards at checkout, or use the code we emailed you':later?`will be emailed to ${esc(s.toName||s.toEmail)} on ${new Date(s.sendOn+'T12:00:00').toLocaleDateString([], {month:'long',day:'numeric'})}`:`is on its way to ${esc(s.toName||s.toEmail)}`}. We emailed you a receipt with the code too.</p><p style="margin-top:18px"><a class="btn" href="giftcards.html">Send another</a> <a class="btn butter" href="order.html">Order biscuits</a></p>`;return;}}catch(e){}
     await new Promise(r=>setTimeout(r,2000));}
     $('dMsg').textContent="It's taking a little longer than usual. If you were charged, the gift card is coming. Call us at {{brand.phone}} with any questions.";})();
 }

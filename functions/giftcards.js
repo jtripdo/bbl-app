@@ -57,7 +57,8 @@ async function sendCard(ref, code, g) {
   const body = `<p>Hi ${mail.esc(first)}! ${g.from && g.from.name ? `<b>${mail.esc(g.from.name)}</b> sent you` : "You've got"} a Buttermilk Biscuit Lab gift card.</p>
     ${g.message ? `<p style="font-size:17px;font-style:italic;border-left:3px solid #F4B931;padding-left:12px">“${mail.esc(g.message)}”</p>` : ""}
     ${cardHtml(g, code)}
-    <p><b>How to use it:</b> enter the code when you order online or at our kiosk, or show this email at the counter at Pasta Packs or any pop-up.</p>
+    <p><b>How to use it:</b> ${g.ownerPhone ? "it's already saved to your BBL Rewards, so at checkout just verify your rewards and pick <b>Pay with my gift card balance</b>. Or" : "save it to your free BBL Rewards account and pay with your balance at checkout (you'll earn points too). Or"} enter the code when you order online or at our kiosk, or show this email at the counter at Pasta Packs or any pop-up.</p>
+    ${g.ownerPhone ? "" : mail.button(`${SITE}/rewards.html?gift=${encodeURIComponent(code)}`, "Save it to BBL Rewards")}
     ${mail.button(`${SITE}/order.html`, "Order now")}
     <p style="font-size:13px;color:#7A7064">No expiration and no fees. Check your balance anytime at ${SITE.replace("https://", "")}/giftcards.html. #{{brand.tagline}}</p>`;
   await mail.send({ email: g.to.email, name: g.to.name || "" }, `${g.from && g.from.name ? g.from.name + " sent you" : "You've got"} a {{brand.name}} gift card`, mail.layout("a gift for you", body), "internal");
@@ -68,22 +69,27 @@ async function sendCard(ref, code, g) {
 async function sendReceipt(g, code) {
   if (!g.from || !emailOk(g.from.email || "")) return;
   const when = g.sendOn && g.sendOn > today() ? `on ${new Date(g.sendOn + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" })}` : "just now";
-  const body = `<p>Thanks for the gift! Your ${money(g.initial)} gift card ${g.to && g.to.email ? `will be emailed to <b>${mail.esc(g.to.name || g.to.email)}</b> ${when}` : "is ready"}.</p>
+  const mine = g.ownerPhone && g.to && g.from && g.to.email === g.from.email;
+  const lead = mine
+    ? `Your ${money(g.initial)} gift card is saved to your <b>BBL Rewards</b>. At checkout, verify your rewards and pick <b>Pay with my gift card balance</b>, or show the code below at the counter.`
+    : `Thanks for the gift! Your ${money(g.initial)} gift card ${g.to && g.to.email ? `will be emailed to <b>${mail.esc(g.to.name || g.to.email)}</b> ${when}` : "is ready"}${g.ownerPhone ? ", and it's already saved to their BBL Rewards" : ""}.`;
+  const body = `<p>${lead}</p>
     ${cardHtml(g, code)}
     <p style="font-size:13px;color:#7A7064">Keep this email: the code above is the gift card. No expiration and no fees.</p>`;
   await mail.send({ email: g.from.email, name: g.from.name || "" }, `Your {{brand.name}} gift card (${money(g.initial)})`, mail.layout("gift card sent", body), "internal").catch(() => {});
 }
 
 // ---------- issuing ----------
-async function issue({ amount, to, from, message, sendOn, source, orderId, by }) {
+async function issue({ amount, to, from, message, sendOn, source, orderId, by, ownerPhone }) {
   let code = fmtCode(newRaw());
   for (let i = 0; i < 4 && (await db().collection("giftcards").doc(code).get()).exists; i++) code = fmtCode(newRaw());
   const g = {
-    code, initial: amount, balance: amount, status: "active", source, orderId: orderId || "",
+    code, initial: amount, balance: amount, status: "active", source, orderId: orderId || "", ownerPhone: "",
     to: to || {}, from: from || {}, message: message || "", sendOn: sendOn || "", sentAt: 0,
     createdMs: Date.now(), at: FieldValue.serverTimestamp(),
     history: [{ at: Date.now(), amt: amount, kind: "issue", by: by || source, orderId: orderId || "" }],
   };
+  if (ownerPhone) g.ownerPhone = phone10(ownerPhone);
   const ref = db().collection("giftcards").doc(code);
   await ref.set(g);
   return { ref, code, g };
@@ -98,7 +104,12 @@ async function buy(b) {
   if (!from.name) throw new GiftError("Please add your name.");
   if (!emailOk(from.email)) throw new GiftError("Please add your email for the receipt.");
   if (to.email && !emailOk(to.email)) throw new GiftError("That recipient email doesn't look right.");
+  const forMe = !!b.forMe;
+  const myPhone = phone10(b.fromPhone);
+  if (forMe && !myPhone) throw new GiftError("Add your phone number to save it to your BBL Rewards.");
+  if (forMe) { to.email = from.email; to.name = from.name; }
   if (!to.email) { to.email = from.email; if (!to.name) to.name = from.name; }
+  const toPhone = forMe ? myPhone : phone10(b.toPhone);
   let sendOn = String(b.sendOn || "");
   if (sendOn && (!/^\d{4}-\d{2}-\d{2}$/.test(sendOn) || sendOn < today())) sendOn = "";
   const message = clean(b.message, 240);
@@ -115,7 +126,7 @@ async function buy(b) {
     pre_populated_data: { buyer_email: from.email },
     payment_note: `BBL Gift Card ${money(amount)}`,
   });
-  await db().collection("giftOrders").doc(id).set({ amount, to, from, message, sendOn, orderId: data.payment_link.order_id, status: "pending", atMs: Date.now() });
+  await db().collection("giftOrders").doc(id).set({ amount, to, from, message, sendOn, forMe, toPhone, joinRewards: forMe ? { phone: myPhone, name: from.name, email: from.email } : null, orderId: data.payment_link.order_id, status: "pending", atMs: Date.now() });
   return { url: data.payment_link.url };
 }
 
@@ -133,9 +144,16 @@ async function onOrder(order) {
     return s.data();
   });
   if (!claimed) return;
-  const { ref: gref, code, g } = await issue({ amount: claimed.amount, to: claimed.to, from: claimed.from, message: claimed.message, sendOn: claimed.sendOn, source: "online", orderId: order.id });
-  await ref.update({ status: "issued", code });
-  if (!g.sendOn || g.sendOn <= today()) await sendCard(gref, code, g).catch(() => {});
+  // Saved to a rewards account: the buyer's own ("for me", joining them if needed), or the recipient's if they're already a member.
+  let owner = "";
+  const loyalty = require("./loyalty");
+  if (claimed.forMe && claimed.joinRewards) {
+    await loyalty.join({ ...claimed.joinRewards, source: "giftcard" }).catch(() => {});
+    owner = claimed.joinRewards.phone;
+  } else if (claimed.toPhone && (await loyalty.peek(claimed.toPhone).catch(() => ({}))).member) owner = claimed.toPhone;
+  const { ref: gref, code, g } = await issue({ amount: claimed.amount, to: claimed.to, from: claimed.from, message: claimed.message, sendOn: claimed.forMe ? "" : claimed.sendOn, source: "online", orderId: order.id, ownerPhone: owner });
+  await ref.update({ status: "issued", code, owner });
+  if (!claimed.forMe && (!g.sendOn || g.sendOn <= today())) await sendCard(gref, code, g).catch(() => {});
   await sendReceipt(g, code);
 }
 
@@ -156,7 +174,7 @@ async function purchaseStatus(id) {
   const s = await db().collection("giftOrders").doc(String(id || "").replace(/[^A-Za-z0-9_-]/g, "")).get();
   if (!s.exists) throw new GiftError("We couldn't find that purchase.");
   const o = s.data();
-  return { status: o.status === "issued" ? "issued" : "pending", amount: o.amount, toName: o.to.name || "", toEmail: o.to.email ? o.to.email.replace(/^(.).*(@.*)$/, "$1•••$2") : "", sendOn: o.sendOn || "" };
+  return { status: o.status === "issued" ? "issued" : "pending", amount: o.amount, toName: o.to.name || "", toEmail: o.to.email ? o.to.email.replace(/^(.).*(@.*)$/, "$1•••$2") : "", sendOn: o.sendOn || "", forMe: !!o.forMe };
 }
 async function balance(code) {
   const { code: c, g } = await card(code);
@@ -184,55 +202,99 @@ async function giveBack(code, amt, why) {
   await ref.update({ balance: FieldValue.increment(amt), history: FieldValue.arrayUnion({ at: Date.now(), amt, kind: "refund", by: why || "failed payment" }) });
 }
 
+// ---------- wallet: gift cards saved to a BBL Rewards member (by phone) ----------
+const phone10 = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 10 ? d.slice(-10) : ""; };
+async function walletCards(phone) {
+  const p = phone10(phone);
+  if (!p) return [];
+  const snap = await db().collection("giftcards").where("ownerPhone", "==", p).get();
+  return snap.docs.map((d) => ({ ref: d.ref, code: d.id, ...d.data() })).filter((g) => g.status === "active" && g.balance > 0).sort((a, b) => a.createdMs - b.createdMs);
+}
+async function walletBalance(phone) { return (await walletCards(phone)).reduce((a, g) => a + g.balance, 0); }
+async function wallet(phone) {
+  const cards = await walletCards(phone);
+  return { balance: cards.reduce((a, g) => a + g.balance, 0), cards: cards.map((g) => ({ code: g.code, full: g.code, balance: g.balance, initial: g.initial, from: (g.from && g.from.name) || "", createdMs: g.createdMs })) };
+}
+// A "source" is either { code } or { phone } (wallet).
+async function srcBalance(src) { return src.phone ? walletBalance(src.phone) : (await card(src.code)).g.balance; }
+async function srcTake(src, want, kind, orderId) {
+  if (!src.phone) { const r = await take(src.code, want, kind, orderId); return { amt: r.amt, parts: [{ code: parseCode(src.code), amt: r.amt }] }; }
+  const cards = await walletCards(src.phone);
+  return db().runTransaction(async (tx) => {
+    const snaps = await Promise.all(cards.map((c) => tx.get(c.ref)));
+    let left = Math.round(want); const parts = [];
+    snaps.forEach((s, i) => {
+      const g = s.data();
+      if (left <= 0 || g.status !== "active" || g.balance <= 0 || g.ownerPhone !== phone10(src.phone)) return;
+      const amt = Math.min(g.balance, left); left -= amt;
+      tx.update(cards[i].ref, { balance: g.balance - amt, history: FieldValue.arrayUnion({ at: Date.now(), amt: -amt, kind, by: kind, orderId: orderId || "" }) });
+      parts.push({ code: cards[i].code, amt });
+    });
+    const amt = parts.reduce((a, x) => a + x.amt, 0);
+    if (!amt) throw new GiftError("Your gift card balance is empty.");
+    return { amt, parts };
+  });
+}
+async function srcGiveBack(parts, why) { for (const x of parts || []) await giveBack(x.code, x.amt, why); }
+const srcLabel = (src) => (src.phone ? "BBL Gift Card (Rewards)" : `BBL Gift Card ${parseCode(src.code).slice(-4)}`);
+
 // Records the gift card in Square as an external payment on the order.
-async function externalPayment(orderId, locationId, code, amt, tip, key, autocomplete) {
+async function externalPayment(orderId, locationId, label, parts, amt, tip, key, autocomplete) {
   const p = {
     idempotency_key: key, source_id: "EXTERNAL", order_id: orderId, location_id: locationId, autocomplete,
     amount_money: { amount: amt, currency: "USD" },
-    external_details: { type: "OTHER_GIFT_CARD", source: `BBL Gift Card ${code.slice(-4)}`, source_id: code },
+    external_details: { type: "OTHER_GIFT_CARD", source: label, source_id: parts.map((x) => x.code).join(",").slice(0, 255) },
   };
   if (tip) p.tip_money = { amount: tip, currency: "USD" };
   return (await square("POST", "/payments", p)).payment;
 }
 
-// Online checkout: pay the whole order with the gift card (Square's checkout page can't split).
-async function payOrderOnline(order, code, key) {
-  const c = parseCode(code);
+// Online checkout with gift card money. If the balance is short, a card (sourceId from the
+// card box on the order page) pays the rest, same as the kiosk. src: { code } or { phone }.
+async function payOrderOnline(order, src, key, sourceId, tip) {
+  if (typeof src === "string") src = { code: src };
+  if (src.code) src.code = parseCode(src.code);
   const calc = (await square("POST", "/orders/calculate", { order })).order;
   const total = Number(calc.total_money.amount);
-  const { g } = await card(c);
-  if (g.balance < total) throw new GiftError(`Your gift card has ${money(g.balance)}, not quite enough for this ${money(total)} order. You can use it at the kiosk (a card pays the rest) or at the counter.`);
+  const bal = await srcBalance(src);
+  if (bal <= 0) throw new GiftError("Your gift card balance is empty.");
+  if (bal < total) {
+    if (!sourceId) throw new GiftError(`Your gift card covers ${money(bal)}. Add a card below for the other ${money(total - bal)}.`);
+    const made = (await square("POST", "/orders", { idempotency_key: `${key}-g`, order })).order;
+    const r = await payOrderKiosk({ order: made, code: src.code, phone: src.phone, sourceId, tip: Math.max(0, Math.round(Number(tip) || 0)), key, locationId: made.location_id, kind: "online" });
+    return { orderId: made.id, paidWithGift: r.giftPaid, paidWithCard: r.cardPaid };
+  }
   const created = (await square("POST", "/orders", { idempotency_key: `${key}-g`, order })).order;
-  const { amt } = await take(c, Number(created.total_money.amount), "online", created.id);
+  const { amt, parts } = await srcTake(src, Number(created.total_money.amount), "online", created.id);
   let pid = "";
   try {
-    pid = (await externalPayment(created.id, created.location_id, c, amt, 0, `${key}-gp`, false)).id;
+    pid = (await externalPayment(created.id, created.location_id, srcLabel(src), parts, amt, 0, `${key}-gp`, false)).id;
     await square("POST", `/orders/${encodeURIComponent(created.id)}/pay`, { idempotency_key: `${key}-go`, payment_ids: [pid] });
   } catch (e) {
     if (pid) await square("POST", `/payments/${encodeURIComponent(pid)}/cancel`, {}).catch(() => {});
-    await giveBack(c, amt, "online payment failed");
+    await srcGiveBack(parts, "online payment failed");
     throw e;
   }
   return { orderId: created.id, paidWithGift: amt };
 }
 
-// Kiosk: gift card first, a card pays any rest. tip goes on the card, or on the gift card if no card is needed.
-async function payOrderKiosk({ order, code, sourceId, tip, key, locationId }) {
-  const c = parseCode(code);
+// Kiosk: gift card money first, a card pays any rest. Tip goes on the card, or on the gift card if no card is needed.
+async function payOrderKiosk({ order, code, phone, sourceId, tip, key, locationId, kind }) {
+  const src = phone ? { phone } : { code: parseCode(code) };
   const total = Number(order.total_money.amount);
-  const { g } = await card(c);
-  const giftPart = Math.min(g.balance, total);
+  const bal = await srcBalance(src);
+  const giftPart = Math.min(bal, total);
   const cardPart = total - giftPart;
   let giftTip = 0, cardTip = tip;
   if (cardPart === 0 && tip) {
-    if (g.balance - giftPart >= tip) { giftTip = tip; cardTip = 0; }
+    if (bal - giftPart >= tip) { giftTip = tip; cardTip = 0; }
     else throw new GiftError("Your gift card covers the order but not the tip. Pick a smaller tip or No tip.");
   }
   if (cardPart > 0 && !sourceId) throw new GiftError(`Your gift card covers ${money(giftPart)}. Please add a card for the other ${money(cardPart)}.`);
-  const { amt } = await take(c, giftPart + giftTip, "kiosk", order.id);
+  const { amt, parts } = await srcTake(src, giftPart + giftTip, kind || "kiosk", order.id);
   const ids = [];
   try {
-    const gp = await externalPayment(order.id, locationId, c, amt - giftTip, giftTip, `${key}-gp`, false);
+    const gp = await externalPayment(order.id, locationId, srcLabel(src), parts, amt - giftTip, giftTip, `${key}-gp`, false);
     ids.push(gp.id);
     if (cardPart > 0) {
       const cp = { idempotency_key: `${key}-cp`, source_id: sourceId, order_id: order.id, location_id: locationId, autocomplete: false, amount_money: { amount: cardPart, currency: "USD" } };
@@ -242,10 +304,39 @@ async function payOrderKiosk({ order, code, sourceId, tip, key, locationId }) {
     await square("POST", `/orders/${encodeURIComponent(order.id)}/pay`, { idempotency_key: `${key}-po`, payment_ids: ids });
   } catch (e) {
     for (const id of ids) await square("POST", `/payments/${encodeURIComponent(id)}/cancel`, {}).catch(() => {});
-    await giveBack(c, amt, "kiosk payment failed");
+    await srcGiveBack(parts, `${kind || "kiosk"} payment failed`);
     throw e;
   }
-  return { giftPaid: amt, cardPaid: cardPart + cardTip, left: g.balance - amt };
+  return { giftPaid: amt, cardPaid: cardPart + cardTip, left: bal - amt };
+}
+
+// ---------- members: add to wallet, send to someone ----------
+async function addToWallet(phone, code) {
+  const p = phone10(phone);
+  if (!p) throw new GiftError("Please sign in to BBL Rewards first.");
+  const { ref, code: c, g } = await card(code);
+  if (g.ownerPhone && g.ownerPhone !== p) throw new GiftError("This gift card is already saved to another BBL Rewards account.");
+  if (g.balance <= 0) throw new GiftError("This gift card has no balance left.");
+  await ref.update({ ownerPhone: p, history: FieldValue.arrayUnion({ at: Date.now(), amt: 0, kind: "saved", by: "rewards" }) });
+  return { code: c, balance: g.balance };
+}
+// Send some (or all) of a wallet card to someone by email: a new card is made for them.
+async function sendFromWallet(phone, b, sender) {
+  const p = phone10(phone);
+  const amount = Math.round(Number(b.amount) * 100);
+  const to = { name: clean(b.toName, 60), email: clean(b.toEmail, 120).toLowerCase() };
+  if (!emailOk(to.email)) throw new GiftError("Add their email so we can send it.");
+  if (!(amount >= 100)) throw new GiftError("Send at least $1.");
+  if (amount > (await walletBalance(p))) throw new GiftError("That's more than your gift card balance.");
+  const { parts } = await srcTake({ phone: p }, amount, "sent", "");
+  try {
+    const { ref, code, g } = await issue({ amount, to, from: { name: sender || "" }, message: clean(b.message, 240), source: "sent", by: "rewards", sendOn: "" });
+    await sendCard(ref, code, g);
+    return { sent: true, code: code.slice(-4) };
+  } catch (e) {
+    await srcGiveBack(parts, "send failed");
+    throw e;
+  }
 }
 
 // ---------- team app ----------
@@ -301,4 +392,4 @@ async function summary() {
   return { outstanding: out, sold, count, recent };
 }
 
-module.exports = { GiftError, buy, onOrder, sendDue, purchaseStatus, balance, payOrderOnline, payOrderKiosk, lookup, useAtCounter, sellAtCounter, adjust, resend, summary };
+module.exports = { GiftError, buy, onOrder, sendDue, purchaseStatus, balance, payOrderOnline, payOrderKiosk, wallet, walletBalance, addToWallet, sendFromWallet, lookup, useAtCounter, sellAtCounter, adjust, resend, summary };

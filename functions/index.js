@@ -286,6 +286,8 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
       case "sendCode": return res.json(await loyalty.sendCode(b.phone));
       case "verify": return res.json(await loyalty.verifyCode(b.phone, b.code));
       case "account": return res.json(await loyalty.account(b.token));
+      case "giftAdd": { const p = await loyalty.tokenPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await giftcards.addToWallet(p, b.code)); }
+      case "giftSend": { const p = await loyalty.tokenPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); const a = await loyalty.account(b.token); return res.json(await giftcards.sendFromWallet(p, b, a.name)); }
       case "subscribe": return res.json(await loyalty.subscribe(b.email, b.name, "popups"));
       default: return res.status(400).json({ error: "Unknown action." });
     }

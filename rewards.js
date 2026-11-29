@@ -16,6 +16,7 @@ $("jMon").innerHTML += MONTHS.map((m, i) => `<option value="${String(i + 1).padS
 $("jDay").innerHTML += Array.from({ length: 31 }, (_, i) => `<option value="${String(i + 1).padStart(2, "0")}">${i + 1}</option>`).join("");
 const ref = new URLSearchParams(location.search).get("ref");
 if (ref) $("jRef").value = ref.toUpperCase();
+if (new URLSearchParams(location.search).get("gift")) { const h = document.createElement("p"); h.className = "rw-ok"; h.textContent = "🎁 Sign in below (or join first) to save your gift card to BBL Rewards."; $("signIn").prepend(h); }
 
 // join
 $("jBtn").addEventListener("click", async () => {
@@ -33,6 +34,9 @@ $("jBtn").addEventListener("click", async () => {
 
 // sign in with code
 let codeSent = false;
+let TOKEN = "";
+const giftParam = new URLSearchParams(location.search).get("gift") || "";
+const $$ = (c) => "$" + ((c || 0) / 100).toFixed(2);
 $("sBtn").addEventListener("click", async () => {
   const b = $("sBtn");
   $("sErr").textContent = "";
@@ -63,6 +67,7 @@ $("sBtn").addEventListener("click", async () => {
   busy(b, true, "Checking…");
   try {
     const { token } = await api({ action: "verify", phone: $("sPhone").value, code: $("sCode").value });
+    TOKEN = token;
     showAccount(await api({ action: "account", token }));
   } catch (e) { $("sErr").textContent = e.message; busy(b, false, "See my points"); }
 });
@@ -75,6 +80,18 @@ function showAccount(a) {
     <p class="muted small">Hi ${esc(a.name || "there")} · ${esc(a.phone)}</p>
     <div class="rw-pts">${a.points}</div><div class="muted">points</div>
     ${a.credit > 0 ? `<p style="margin:10px 0 0"><b style="font-size:22px">$${(a.credit / 100).toFixed(2)}</b> BBL credit <span class="muted small">· ${a.creditExpires ? "next expires " + new Date(a.creditExpires).toLocaleDateString() : ""}</span></p>` : ""}
+    <div class="rw-gift">
+      <div class="rw-gift-top"><span>🎁 Gift card balance</span><b>${$$(a.gifts && a.gifts.balance)}</b></div>
+      ${(a.gifts && a.gifts.cards.length) ? `<div class="small muted">${a.gifts.cards.map((g) => `<span style="font-family:ui-monospace,monospace">${esc(g.code)}</span>: ${$$(g.balance)}${g.from ? ` (from ${esc(g.from)})` : ""}`).join("<br>")}</div>
+        <p class="small" style="margin:6px 0 0">At checkout online or at the kiosk, verify your rewards and pick <b>Pay with my gift card balance</b>. If it's not enough, pay the rest by card. At the counter or a pop-up, show the code above.</p>` : `<p class="small muted" style="margin:4px 0 0">Got a BBL gift card? Save it here and pay with your phone number. <a href="giftcards.html">Buy one</a></p>`}
+      <div class="row2"><input id="gAdd" placeholder="GIFT-XXXX-XXXX" maxlength="16" style="text-transform:uppercase" value="${esc(giftParam)}"><button class="btn paper" id="gAddBtn">Save card</button></div>
+      ${(a.gifts && a.gifts.balance > 0) ? `<details id="gSendBox"><summary>Send gift card money to someone</summary>
+        <div class="stack" style="gap:8px;margin-top:8px">
+          <input id="gsName" placeholder="Their name" maxlength="60"><input id="gsEmail" type="email" placeholder="Their email" maxlength="120">
+          <input id="gsAmt" inputmode="decimal" placeholder="Amount, like 10"><input id="gsMsg" placeholder="Message (optional)" maxlength="240">
+          <button class="btn butter" id="gSendBtn">Send it</button></div></details>` : ""}
+      <p id="gMsg" class="small" role="status"></p>
+    </div>
     <div class="rw-bar"><i style="width:${ready ? 100 : pct}%"></i></div>
     <p>${ready ? `<b class="rw-ok">You have ${ready} ${a.rewardName}${ready > 1 ? "s" : ""} ready!</b> Use it at the kiosk or when you order online.` : `${a.rewardPoints - a.points} more points to a ${esc(a.rewardName)}.`}</p>
     <p class="small muted">${a.visits} visits · ${a.lifetime} points earned all-time</p>
@@ -82,6 +99,19 @@ function showAccount(a) {
       <button class="btn paper" id="share">Share</button></div>
     <table class="rw-hist">${(a.history || []).map((h) => `<tr><td>${esc(h.reason)}<div class="muted small">${h.at ? new Date(h.at).toLocaleDateString() : ""}</div></td><td>${h.credit ? `${h.credit > 0 ? "+" : "−"}$${(Math.abs(h.credit) / 100).toFixed(2)}` : `${h.delta > 0 ? "+" : ""}${h.delta}`}</td></tr>`).join("")}</table>`;
   $("acct").classList.remove("hide");
+  const refresh = async (msg) => { showAccount(await api({ action: "account", token: TOKEN })); $("gMsg").innerHTML = `<span class="rw-ok">${msg}</span>`; };
+  $("gAddBtn").addEventListener("click", async () => {
+    const b = $("gAddBtn"); busy(b, true, "Saving…");
+    try { const r = await api({ action: "giftAdd", token: TOKEN, code: $("gAdd").value }); history.replaceState(null, "", location.pathname); await refresh(`Saved! ${$$(r.balance)} added to your rewards.`); }
+    catch (e) { $("gMsg").innerHTML = `<span class="error">${esc(e.message)}</span>`; busy(b, false, "Save card"); }
+  });
+  if ($("gSendBtn")) $("gSendBtn").addEventListener("click", async () => {
+    const b = $("gSendBtn"); busy(b, true, "Sending…");
+    try {
+      await api({ action: "giftSend", token: TOKEN, toName: $("gsName").value, toEmail: $("gsEmail").value, amount: $("gsAmt").value.replace(/[^\d.]/g, ""), message: $("gsMsg").value });
+      await refresh(`Sent! We emailed ${esc($("gsName").value || "them")} their gift card.`);
+    } catch (e) { $("gMsg").innerHTML = `<span class="error">${esc(e.message)}</span>`; busy(b, false, "Send it"); }
+  });
   $("share").addEventListener("click", async () => {
     const text = `Join BBL Rewards with my code ${a.refCode} and we both get 50 points: ${link}`;
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $("share").textContent = "Copied!"; } } catch (e) {}

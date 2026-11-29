@@ -293,8 +293,8 @@ async function checkout(b) {
     ...(popupNote ? { note: popupNote.slice(0, 200) } : {}),
   };
 
-  if (b.giftCode) {
-    const r = await require("./giftcards").payOrderOnline(order, b.giftCode, b.key);
+  if (b.giftCode || extra.giftPhone) {
+    const r = await require("./giftcards").payOrderOnline(order, b.giftCode ? { code: b.giftCode } : { phone: extra.giftPhone }, b.key, typeof b.sourceId === "string" ? b.sourceId : "", b.tip);
     return { url: `${SITE}?paid=1`, orderId: r.orderId, paidWithGift: r.paidWithGift };
   }
 

@@ -294,7 +294,8 @@ function tipCents() { return S.quote ? Math.round(S.quote.total * S.tipPct / 100
 // Gift cards: the gift card pays first, a card pays any rest.
 import("./giftbox.js").then((m) => { gift = m.mountGift($("giftBox"), { onChange: () => { if (S.quote) drawTotals(); } }); }).catch(() => {});
 function giftSplit() {
-  const bal = gift ? gift.balance() : 0, due = S.quote ? S.quote.total + tipCents() : 0;
+  const typed = gift ? gift.balance() : 0;
+  const bal = typed || (rewards && rewards.giftUse ? rewards.giftUse() : 0), due = S.quote ? S.quote.total + tipCents() : 0;
   const use = Math.min(bal, due);
   return { on: !!bal, use, rest: due - use };
 }
@@ -385,7 +386,7 @@ $("payBtn").addEventListener("click", async () => {
       sourceId: tok.token,
       key: newKey(),
       rewards: rewards.payload(),
-      giftCode: g.on ? gift.code() : undefined,
+      giftCode: g.on && gift && gift.balance() ? gift.code() : undefined,
     });
     if (gift) gift.clear();
     showDone(r);
