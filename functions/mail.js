@@ -1,7 +1,7 @@
 // Sends email through Brevo (free plan: 300 emails/day). Needs BREVO_API_KEY.
-const FROM = { name: "Buttermilk Biscuit Lab", email: process.env.MAIL_FROM || "info@buttermilkbiscuitlab.com" };
-const ADDRESS = process.env.BUSINESS_ADDRESS || "Buttermilk Biscuit Lab · Tampa, FL";
-const SITE = "https://buttermilkbiscuitlab.com";
+const FROM = { name: "{{brand.name}}", email: process.env.MAIL_FROM || "{{brand.email}}" };
+const ADDRESS = process.env.BUSINESS_ADDRESS || "{{brand.name}} · Tampa, FL";
+const SITE = "https://{{brand.domain}}";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // Simple branded layout. `body` is HTML; `unsub` adds the unsubscribe footer (required for marketing emails).
@@ -9,10 +9,10 @@ function layout(title, body, unsub) {
   return `<!doctype html><html><body style="margin:0;background:#FBF8F2;font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1F1A14">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border:1px solid #E4DCCB;border-radius:18px">
-<tr><td style="padding:22px 24px 6px"><img src="${SITE}/logo-ink.png" alt="Buttermilk Biscuit Lab" height="56"></td></tr>
+<tr><td style="padding:22px 24px 6px"><img src="${SITE}/logo-ink.png" alt="{{brand.name}}" height="56"></td></tr>
 <tr><td style="padding:6px 24px 4px"><h1 style="margin:0;font-size:26px;line-height:1.1;text-transform:lowercase">${esc(title)}</h1></td></tr>
 <tr><td style="padding:8px 24px 22px;font-size:16px;line-height:1.5">${body}</td></tr></table>
-<p style="font-size:18px;font-weight:800;color:#1F1A14;max-width:520px;margin:16px auto 0"><a href="https://instagram.com/welovebbl" style="color:#1F1A14;text-decoration:none">#weloveBBL</a></p>
+<p style="font-size:18px;font-weight:800;color:#1F1A14;max-width:520px;margin:16px auto 0"><a href="https://instagram.com/{{brand.instagram}}" style="color:#1F1A14;text-decoration:none">#{{brand.tagline}}</a></p>
 <p style="font-size:12px;color:#7A7064;max-width:520px;margin:14px auto 0">${esc(ADDRESS)}${unsub ? ` · <a href="${unsub}" style="color:#7A7064">Unsubscribe</a>` : ""}</p>
 </td></tr></table></body></html>`;
 }

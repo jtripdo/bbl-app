@@ -31,8 +31,8 @@ const saveCart = () => S.store && save(`bbl-cart-${S.store.id}`, S.cart);
 // ---------- locations ----------
 // Pop-ups always order from the "BBL Pop Ups" Square location.
 // Links like order.html?loc=popups skip the location step entirely.
-const POP_UPS = "LQZQVWG5RTABM";
-const LOC_ALIASES = { popups: POP_UPS, popup: POP_UPS, "pop-ups": POP_UPS, pastapacks: "LTRDX64JHBHYM" };
+const POP_UPS = "{{brand.square.popupsLocation}}";
+const LOC_ALIASES = { popups: POP_UPS, popup: POP_UPS, "pop-ups": POP_UPS, pastapacks: "{{brand.square.counterLocation}}" };
 let wantLoc = (() => {
   const v = new URLSearchParams(location.search).get("loc");
   return v ? (LOC_ALIASES[v.toLowerCase()] || v) : null;
@@ -339,7 +339,7 @@ async function showPaid() {
     await new Promise((r) => setTimeout(r, 2000));
   }
   $("doneTitle").textContent = "We couldn't confirm your payment";
-  $("doneWhen").textContent = "If you were charged, your order is in. Call us at 813-906-5681 with any questions.";
+  $("doneWhen").textContent = "If you were charged, your order is in. Call us at {{brand.phoneDash}} with any questions.";
 }
 $("doneBtn").addEventListener("click", () => { $("tracker").innerHTML = ""; $("doneOrder").textContent = ""; $("doneWhen").textContent = ""; $("doneWhere").textContent = ""; loadStores(); });
 

@@ -3,7 +3,7 @@
 // Data: prepItems (label setup), prepLabels (one per printed label).
 import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,onSnapshot,query,where,serverTimestamp} from './core.js';
 
-const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/backOffice';
+const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/backOffice';
 async function boApi(action,body={}){
   const h={'Content-Type':'application/json'};
   if(auth.currentUser)h.Authorization='Bearer '+(await auth.currentUser.getIdToken());

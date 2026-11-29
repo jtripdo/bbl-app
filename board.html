@@ -29,11 +29,11 @@ body{background:var(--ink);color:var(--paper);font:1.4vw/1.3 Inter,system-ui,san
 @media (orientation:portrait){.wrap{grid-template-columns:1fr;grid-template-rows:1fr auto}.cats{columns:1}body{font-size:2.2vw}}
 </style><meta name="bbl-version" content="dev"><script src="update.js"></script></head>
 <body>
-<div class="wrap"><section class="menu"><div class="head"><img src="logo-dark.png" alt="Buttermilk Biscuit Lab"><h1>menu</h1><span class="tag">#weloveBBL</span></div><div class="cats" id="cats"></div></section>
-<aside class="side" id="side"><div class="k">Order at the counter or online</div><h3>scratch-made biscuits</h3><div class="foot"><b>buttermilkbiscuitlab.com</b>Order ahead · Pop-ups · Catering<br>BBL Rewards: earn a free biscuit sandwich</div></aside></div>
+<div class="wrap"><section class="menu"><div class="head"><img src="logo-dark.png" alt="{{brand.name}}"><h1>menu</h1><span class="tag">#{{brand.tagline}}</span></div><div class="cats" id="cats"></div></section>
+<aside class="side" id="side"><div class="k">Order at the counter or online</div><h3>scratch-made biscuits</h3><div class="foot"><b>{{brand.domain}}</b>Order ahead · Pop-ups · Catering<br>BBL Rewards: earn a free biscuit sandwich</div></aside></div>
 <div class="err" id="err"></div>
 <script type="module">
-const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net';
+const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'$'+(c/100).toFixed(c%100?2:0);
 window.bblSafeToReload=()=>true; // a menu board can refresh any time
@@ -58,7 +58,7 @@ async function load(){
   const sp=await import('./special.js').then(m=>m.getSpecial()).catch(()=>null);
   const side=document.getElementById('side');
   side.innerHTML=(sp?`<div class="k">This week only</div><h3>${esc(sp.title)}</h3>${sp.img?`<img class="sp" src="${sp.img}" alt="">`:''}${sp.desc?`<div class="sd">${esc(sp.desc)}</div>`:''}${sp.price?`<div class="sp-p">${esc(sp.price)}</div>`:''}`
-    :`<div class="k">Order at the counter or online</div><h3>scratch-made biscuits</h3>`)+`<div class="foot"><b>buttermilkbiscuitlab.com</b>Order ahead · Pop-ups · Catering<br>BBL Rewards: earn a free biscuit sandwich</div>`;
+    :`<div class="k">Order at the counter or online</div><h3>scratch-made biscuits</h3>`)+`<div class="foot"><b>{{brand.domain}}</b>Order ahead · Pop-ups · Catering<br>BBL Rewards: earn a free biscuit sandwich</div>`;
 }
 if(loc)load();else pick();
 setInterval(()=>{if(loc)load();},60000); // menu, prices, 86s and the special stay current

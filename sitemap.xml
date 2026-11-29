@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://buttermilkbiscuitlab.com/</loc></url>
-  <url><loc>https://buttermilkbiscuitlab.com/popups.html</loc></url>
-  <url><loc>https://buttermilkbiscuitlab.com/order.html</loc></url>
-  <url><loc>https://buttermilkbiscuitlab.com/catering.html</loc></url>
-  <url><loc>https://buttermilkbiscuitlab.com/catering-rewards.html</loc></url>
-  <url><loc>https://buttermilkbiscuitlab.com/cater.html</loc></url>
-  <url><loc>https://buttermilkbiscuitlab.com/rewards.html</loc></url>
-  <url><loc>https://buttermilkbiscuitlab.com/about.html</loc></url>
-  <url><loc>https://buttermilkbiscuitlab.com/group.html</loc></url>
+  <url><loc>https://{{brand.domain}}/</loc></url>
+  <url><loc>https://{{brand.domain}}/popups.html</loc></url>
+  <url><loc>https://{{brand.domain}}/order.html</loc></url>
+  <url><loc>https://{{brand.domain}}/catering.html</loc></url>
+  <url><loc>https://{{brand.domain}}/catering-rewards.html</loc></url>
+  <url><loc>https://{{brand.domain}}/cater.html</loc></url>
+  <url><loc>https://{{brand.domain}}/rewards.html</loc></url>
+  <url><loc>https://{{brand.domain}}/about.html</loc></url>
+  <url><loc>https://{{brand.domain}}/group.html</loc></url>
 </urlset>

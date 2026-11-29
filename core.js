@@ -4,12 +4,12 @@ import {getAuth} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.
 export {collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,query,where,orderBy,limit,serverTimestamp,arrayUnion};
 
 const firebaseConfig={
-  apiKey:"AIzaSyCV4nlJD5Uq6pS-P_sabpzHUjgi2kf_6Uk",
-  authDomain:"bbl-app-d58e6.firebaseapp.com",
-  projectId:"bbl-app-d58e6",
-  storageBucket:"bbl-app-d58e6.firebasestorage.app",
-  messagingSenderId:"159270496914",
-  appId:"1:159270496914:web:8076c4dda73557bc2f544b"
+  apiKey:"{{brand.firebase.apiKey}}",
+  authDomain:"{{brand.firebase.projectId}}.firebaseapp.com",
+  projectId:"{{brand.firebase.projectId}}",
+  storageBucket:"{{brand.firebase.projectId}}.firebasestorage.app",
+  messagingSenderId:"{{brand.firebase.senderId}}",
+  appId:"{{brand.firebase.appId}}"
 };
 const app=initializeApp(firebaseConfig);
 let _db;
@@ -19,9 +19,9 @@ export const db=_db;
 export const auth=getAuth(app);
 
 // Calls the team account server (invites, sign-up, resets). Sends the sign-in token when signed in.
-const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/teamAccount';
+const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/teamAccount';
 // Growth server: phone alerts, Google page, weekly summary test.
-const GFN='https://us-central1-bbl-app-d58e6.cloudfunctions.net/growth';
+const GFN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth';
 export async function growthApi(action,body={}){
   const h={'Content-Type':'application/json'};
   if(auth.currentUser)h.Authorization='Bearer '+(await auth.currentUser.getIdToken());

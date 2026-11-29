@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Group Order | Buttermilk Biscuit Lab</title>
-  <meta name="description" content="Start a Buttermilk Biscuit Lab group order: share one link, everyone picks their own biscuit sandwich, and you pay once. Pickup in Tampa.">
-  <link rel="canonical" href="https://buttermilkbiscuitlab.com/group.html">
-  <meta property="og:title" content="Join our Buttermilk Biscuit Lab group order">
+  <title>Group Order | {{brand.name}}</title>
+  <meta name="description" content="Start a {{brand.name}} group order: share one link, everyone picks their own biscuit sandwich, and you pay once. Pickup in Tampa.">
+  <link rel="canonical" href="https://{{brand.domain}}/group.html">
+  <meta property="og:title" content="Join our {{brand.name}} group order">
   <meta property="og:description" content="Pick your biscuit sandwich and add your name. One person pays for everyone.">
-  <meta property="og:image" content="https://buttermilkbiscuitlab.com/og.png">
+  <meta property="og:image" content="https://{{brand.domain}}/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,13 +37,13 @@
   <meta name="bbl-version" content="dev">
 </head>
 <body>
-  <header class="site-head"><div class="wrap head-row"><a class="brand" href="./"><img class="brand-logo" src="logo-ink.png" alt="Buttermilk Biscuit Lab home"></a>
+  <header class="site-head"><div class="wrap head-row"><a class="brand" href="./"><img class="brand-logo" src="logo-ink.png" alt="{{brand.name}} home"></a>
     <nav aria-label="Main" class="nav"><a class="nl" href="order.html">Order Online</a><a class="nl" href="catering.html">Catering</a><a class="nl" href="rewards.html">Rewards</a></nav></div></header>
   <main class="g-wrap" id="app"><p>Loading…</p></main>
-  <footer class="site-foot"><div class="wrap foot-row"><div><a class="foot-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><p class="foot-sub">Scratch-made biscuits. Tampa, FL.</p></div></div></footer>
+  <footer class="site-foot"><div class="wrap foot-row"><div><a class="foot-tag" href="https://instagram.com/{{brand.instagram}}">#{{brand.tagline}}</a><p class="foot-sub">Scratch-made biscuits. Tampa, FL.</p></div></div></footer>
 <script type="module">
 {
-const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net';
+const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=c=>'$'+(c/100).toFixed(2);
@@ -59,7 +59,7 @@ const app=$('app');
 
 // ---------- start a group ----------
 async function startScreen(){
-  app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>Group order.<br><span class="hl">One link.</span></h1>
+  app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/{{brand.instagram}}">#{{brand.tagline}}</a><h1>Group order.<br><span class="hl">One link.</span></h1>
   <p class="lede">Feeding the office or the crew? Start a group, share the link, and everyone picks their own biscuit sandwich. You pay once, and every item comes labeled with their name.</p>
   <div class="g-card"><h2>Start a group</h2>
     <input class="g-in" id="t" maxlength="60" placeholder="Group name (e.g. Acme Friday lunch)">
@@ -84,7 +84,7 @@ function draw(){
   const total=V.entries.reduce((a,e)=>a+e.subtotal,0);
   const cats=V.menu.categories.map(c=>({c,items:V.menu.items.filter(i=>i.categoryId===c.id)})).filter(x=>x.items.length);
   const myEdits=store('bbl-group-mine-'+G)||[];
-  app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>${esc(V.title)}</h1>
+  app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/{{brand.instagram}}">#{{brand.tagline}}</a><h1>${esc(V.title)}</h1>
   <p class="lede">Organized by ${esc(V.organizer)} · pickup at ${esc(V.locationName)}${V.deadline?` · <b>order by ${esc(V.deadline)}</b>`:''}</p>
   ${V.admin?`<div class="g-card"><h2>Share this link</h2><div class="g-link">${esc(shareUrl)}</div><div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn butter" id="sh">Share link</button><button class="btn paper" id="cp">Copy</button></div>
     <p class="muted small" style="margin-top:10px">Keep <b>this page</b> bookmarked: it's your organizer view, where you check out.</p></div>`:''}
@@ -107,7 +107,7 @@ function drawMine(){
   $('myList').innerHTML=mine.map((m,i)=>`<div class="g-ent"><div class="h"><span>${m.qty}× ${esc(m.label)}</span><span>${money(m.each*m.qty)} <button class="g-x" data-un="${i}">✕</button></span></div></div>`).join('');
 }
 function bind(shareUrl){
-  const sh=$('sh');if(sh)sh.onclick=async()=>{try{if(navigator.share)await navigator.share({title:V.title,text:`Add your Buttermilk Biscuit Lab order to "${V.title}"${V.deadline?' by '+V.deadline:''}:`,url:shareUrl});else{await navigator.clipboard.writeText(shareUrl);sh.textContent='Copied!';}}catch(e){}};
+  const sh=$('sh');if(sh)sh.onclick=async()=>{try{if(navigator.share)await navigator.share({title:V.title,text:`Add your {{brand.name}} order to "${V.title}"${V.deadline?' by '+V.deadline:''}:`,url:shareUrl});else{await navigator.clipboard.writeText(shareUrl);sh.textContent='Copied!';}}catch(e){}};
   const cp=$('cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl);cp.textContent='Copied!';}catch(e){prompt('Copy this link:',shareUrl);}};
   const ro=$('reopen');if(ro)ro.onclick=async()=>{await call('groupPaid',{g:G,a:A,reopen:1}).catch(()=>{});load();};
   app.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>pick(V.menu.items.find(i=>i.id===el.dataset.i)));
@@ -146,8 +146,8 @@ function pick(item){
 }
 async function paidScreen(){
   app.innerHTML='<h1>Confirming payment…</h1><div id="tracker"></div>';
-  for(let i=0;i<12;i++){try{const r=await call('groupPaid',{g:G,a:A});if(r.paid){app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/welovebbl">#weloveBBL</a><h1>Paid! 🎉</h1><p class="lede">Group order #${esc(r.orderNumber)} is headed to the kitchen. Every item is labeled with each person's name.</p><div id="tracker"></div><p><a href="group.html">Start another group order</a></p>`;import('./track.js').then(m=>m.mountTracker($('tracker'),r.orderId)).catch(()=>{});return;}}catch(e){}await new Promise(r=>setTimeout(r,2000));}
-  app.innerHTML='<h1>We couldn\'t confirm the payment yet</h1><p>If you were charged, your order is in. Questions? Call 813.906.5681.</p><p><a href="?g='+encodeURIComponent(G)+'&a='+encodeURIComponent(A||'')+'">Back to the group</a></p>';
+  for(let i=0;i<12;i++){try{const r=await call('groupPaid',{g:G,a:A});if(r.paid){app.innerHTML=`<a class="bbl-tag" href="https://instagram.com/{{brand.instagram}}">#{{brand.tagline}}</a><h1>Paid! 🎉</h1><p class="lede">Group order #${esc(r.orderNumber)} is headed to the kitchen. Every item is labeled with each person's name.</p><div id="tracker"></div><p><a href="group.html">Start another group order</a></p>`;import('./track.js').then(m=>m.mountTracker($('tracker'),r.orderId)).catch(()=>{});return;}}catch(e){}await new Promise(r=>setTimeout(r,2000));}
+  app.innerHTML='<h1>We couldn\'t confirm the payment yet</h1><p>If you were charged, your order is in. Questions? Call {{brand.phone}}.</p><p><a href="?g='+encodeURIComponent(G)+'&a='+encodeURIComponent(A||'')+'">Back to the group</a></p>';
 }
 if(!G)startScreen();
 else if(q.get('paid')&&A)paidScreen();

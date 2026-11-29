@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
 ));
-const PASTA_PACKS = "LTRDX64JHBHYM";
+const PASTA_PACKS = "{{brand.square.counterLocation}}";
 
 async function nextPopup() {
   try {

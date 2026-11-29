@@ -5,7 +5,7 @@ import {takePhoto} from './photo.js';
 const sunday=()=>{const d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.toLocaleDateString('en-CA');};
 
 export async function showWebsite(){
-  setView(topbar('Website')+`<p class="mut small">What shows on buttermilkbiscuitlab.com, the kiosk and online ordering. Changes go live right away.</p>
+  setView(topbar('Website')+`<p class="mut small">What shows on {{brand.domain}}, the kiosk and online ordering. Changes go live right away.</p>
   <div class="sec">Instagram</div><div class="card" id="igc"><p class="mut small">Checking…</p></div>
   <div class="sec">Google page</div><div class="card" id="gbp"><p class="mut small">Checking…</p></div>
   <div class="sec">Weekly special</div>
@@ -22,7 +22,7 @@ export async function showWebsite(){
   </div>
   <div class="sec">Saved specials</div><div id="lib"><p class="mut small">Specials you save show up here so you can run them again.</p></div>
   <div class="sec">Instagram on the home page (backup)</div>
-  <div class="card"><p class="mut small"><b>Only used if Instagram isn't connected</b>, since your latest posts now show automatically. Paste links to up to 6 Instagram posts or reels from @welovebbl (Share → Copy link). They show as a row on the home page.</p>
+  <div class="card"><p class="mut small"><b>Only used if Instagram isn't connected</b>, since your latest posts now show automatically. Paste links to up to 6 Instagram posts or reels from @{{brand.instagram}} (Share → Copy link). They show as a row on the home page.</p>
     <textarea id="ig" rows="6" placeholder="https://www.instagram.com/p/…"></textarea>
     <button class="btn full" id="igs">Save posts</button><p id="igm" class="small"></p></div>`);
   googleCard();instaCard();
@@ -113,8 +113,8 @@ function instaCard(){
       <select id="igWhen">${Object.entries(W).map(([k,v])=>`<option value="${k}" ${g.auto.when===k?'selected':''}>${v}</option>`).join('')}</select>
       <p class="mut small">Auto-posts use the BBL design and show as "Scheduled (auto)" on the event, so you can change the photo or caption, or cancel, before it goes out.</p>`:''}
       ${g.lastError?`<p class="small warn">Last problem: ${esc(g.lastError)}</p>`:''}${owner?'<p><button class="link" id="igOff">Disconnect</button></p>':''}`
-      :`<b>Post to Instagram from the app</b><p class="mut small">Post or schedule pop-up announcements straight to @welovebbl, or have them go out automatically.</p>
-      ${!g.ready?'<p class="small warn">Waiting on setup: the Instagram app keys need to be added. Ask Claude for the steps.</p>':owner?`${g.fbReady?'<button class="btn" id="igFb">Connect with Facebook</button> ':''}${g.igReady?`<button class="btn${g.fbReady?' ghost':''}" id="igOn">Connect with Instagram</button>`:''}${g.fbReady?'<p class="mut small">Facebook way: sign in as Joe and pick the BBL Page and @welovebbl when asked.</p>':''}`:'<p class="mut small">The owner can connect this.</p>'}
+      :`<b>Post to Instagram from the app</b><p class="mut small">Post or schedule pop-up announcements straight to @{{brand.instagram}}, or have them go out automatically.</p>
+      ${!g.ready?'<p class="small warn">Waiting on setup: the Instagram app keys need to be added. Ask Claude for the steps.</p>':owner?`${g.fbReady?'<button class="btn" id="igFb">Connect with Facebook</button> ':''}${g.igReady?`<button class="btn${g.fbReady?' ghost':''}" id="igOn">Connect with Instagram</button>`:''}${g.fbReady?'<p class="mut small">Facebook way: sign in as Joe and pick the BBL Page and @{{brand.instagram}} when asked.</p>':''}`:'<p class="mut small">The owner can connect this.</p>'}
       ${g.lastError?`<p class="small warn">${esc(g.lastError)}</p>`:''}`);
     const go=(b,via)=>{if(b)b.onclick=async()=>{b.disabled=true;try{location.href=(await growthApi('igStart',{via})).url;}catch(e){b.disabled=false;alert(e.message);}};};
     go($('#igOn'),'ig');go($('#igFb'),'fb');

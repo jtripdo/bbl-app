@@ -40,7 +40,7 @@ async function caption(b) {
     e.name && `Event: ${clean(e.name, 120)}`,
     e.day && `When: ${clean(e.day, 80)}${e.time ? ", " + clean(e.time, 60) : ""}`,
     e.location && `Where: ${clean(e.location, 160)}`,
-    e.preorder !== false && "Pre-ordering is open at the link in our bio (buttermilkbiscuitlab.com)",
+    e.preorder !== false && "Pre-ordering is open at the link in our bio ({{brand.domain}})",
     "BBL Rewards members earn double points at pop-ups",
     b.note && `Owner's note to work in: ${clean(b.note, 300)}`,
   ].filter(Boolean).join("\n");
@@ -48,12 +48,12 @@ async function caption(b) {
   const m = /^data:(image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.photo || ""));
   if (m && m[2].length < 400000) parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
   parts.push({ text:
-    "Write one Instagram caption for Buttermilk Biscuit Lab (@welovebbl), a Tampa biscuit sandwich spot that does pop-ups and catering. " +
+    "Write one Instagram caption for {{brand.name}} (@{{brand.instagram}}), a Tampa biscuit sandwich spot that does pop-ups and catering. " +
     `Tone: ${tone}. Use a few emojis, no more than one per line. ` +
     "Only use the facts below. Never invent menu items, prices, dates, times or places. " +
     (m ? "A photo is attached: you may describe what's visibly in it, but don't name items you can't see clearly. " : "") +
     "Keep the date, time and place easy to spot on their own lines. " +
-    "End with a blank line and these hashtags: #weloveBBL #buttermilkbiscuitlab #tampa #tampafood #tampaeats #biscuits #popup #tampabay. " +
+    "End with a blank line and these hashtags: #{{brand.tagline}} #buttermilkbiscuitlab #tampa #tampafood #tampaeats #biscuits #popup #tampabay. " +
     "Reply with the caption only, no quotes or notes.\n\n" + facts });
   const text = await generate(parts, { temperature: 0.9 });
   return { caption: text.replace(/^["']|["']$/g, "").slice(0, 2200) };

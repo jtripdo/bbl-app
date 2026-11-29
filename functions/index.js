@@ -261,7 +261,7 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
     if (b.action === "unsub") {
       const ok = await loyalty.unsubscribe(b.id, b.t);
       res.set("Content-Type", "text/html");
-      return res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Helvetica,Arial;padding:40px;text-align:center;background:#FBF8F2;color:#1F1A14"><h2>${ok ? "You're unsubscribed." : "That link didn't work."}</h2><p>${ok ? "You won't get pop-up emails from us anymore." : "Email info@buttermilkbiscuitlab.com and we'll take you off the list."}</p><p><a href="https://buttermilkbiscuitlab.com">buttermilkbiscuitlab.com</a></p></body>`);
+      return res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Helvetica,Arial;padding:40px;text-align:center;background:#FBF8F2;color:#1F1A14"><h2>${ok ? "You're unsubscribed." : "That link didn't work."}</h2><p>${ok ? "You won't get pop-up emails from us anymore." : "Email {{brand.email}} and we'll take you off the list."}</p><p><a href="https://{{brand.domain}}">{{brand.domain}}</a></p></body>`);
     }
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     switch (b.action) {
@@ -317,7 +317,7 @@ exports.loyaltyAdmin = onRequest({ cors: true }, async (req, res) => {
 // (A scheduled check instead of a database trigger, so no extra Google permissions are needed.)
 exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSeconds: 120 }, async () => {
   const snap = await db.collection("events").where("needsAnnounce", "==", true).get();
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "{{brand.timezone}}" });
   for (const d of snap.docs) {
     const e = d.data();
     await d.ref.update({ needsAnnounce: false });
@@ -339,12 +339,12 @@ exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSecond
 });
 
 // 15a) 7 AM on pop-up days: "we're out today" email.
-exports.popupDayOf = onSchedule({ schedule: "0 7 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
+exports.popupDayOf = onSchedule({ schedule: "0 7 * * *", timeZone: "{{brand.timezone}}", timeoutSeconds: 300 }, async () => {
   await loyalty.popupsToday().catch((e) => logger.error("Day-of pop-up email failed", { err: e.message }));
 });
 
 // 15b) Every morning at 9: birthday points, catering credits, thank-yous, quote follow-ups.
-exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "America/New_York", timeoutSeconds: 300 }, async () => {
+exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "{{brand.timezone}}", timeoutSeconds: 300 }, async () => {
   await loyalty.birthdays().catch((e) => logger.error("Birthday points failed", { err: e.message }));
   await loyalty.releaseCredits().catch((e) => logger.error("Catering credit release failed", { err: e.message }));
   await insta.refresh().catch(() => {});
@@ -353,12 +353,12 @@ exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "America/Ne
 });
 
 // 16) End-of-day email to the owner (10 PM).
-exports.dailyReport = onSchedule({ schedule: "0 22 * * *", timeZone: "America/New_York", timeoutSeconds: 120 }, async () => {
+exports.dailyReport = onSchedule({ schedule: "0 22 * * *", timeZone: "{{brand.timezone}}", timeoutSeconds: 120 }, async () => {
   await require("./report").send().catch((e) => logger.error("Daily report failed", { err: e.message }));
 });
 
 // 17) Monday summary email to the owner (8 AM).
-exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "America/New_York", timeoutSeconds: 180 }, async () => {
+exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "{{brand.timezone}}", timeoutSeconds: 180 }, async () => {
   await growth.weeklySend().catch((e) => logger.error("Weekly report failed", { err: e.message }));
 });
 
@@ -367,10 +367,10 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
   const b = req.method === "GET" ? req.query : (req.body || {});
   try {
     if (b.action === "gbpCallback") {
-      try { await gbp.callback(req.query); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?gbp=connected"); }
-      catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
+      try { await gbp.callback(req.query); return res.redirect(302, "https://{{brand.domain}}/app.html?gbp=connected"); }
+      catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.domain}}/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
     }
-    if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://buttermilkbiscuitlab.com" })); return res.redirect(302, r.redirect); }
+    if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://{{brand.domain}}" })); return res.redirect(302, r.redirect); }
     if (b.action === "voucherInfo") return res.json(await vouchers.info(b));
     if (b.action === "groupView") return res.json(await groups.view(b));
     if (b.action === "groupPaid") return res.json(await groups.paid(b));
@@ -435,8 +435,8 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
 
 // 19) Instagram: sign-in return page, and the post images Instagram downloads.
 exports.igAuth = onRequest(async (req, res) => {
-  try { await insta.callback(req.query); await insta.feed(true).catch(() => {}); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?ig=connected"); }
-  catch (e) { logger.warn("Instagram connect failed", { err: e.message }); return res.redirect(302, "https://buttermilkbiscuitlab.com/app.html?ig=" + encodeURIComponent(String(e.message).slice(0, 160))); }
+  try { await insta.callback(req.query); await insta.feed(true).catch(() => {}); return res.redirect(302, "https://{{brand.domain}}/app.html?ig=connected"); }
+  catch (e) { logger.warn("Instagram connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.domain}}/app.html?ig=" + encodeURIComponent(String(e.message).slice(0, 160))); }
 });
 exports.igImage = onRequest(async (req, res) => {
   const buf = await insta.image(req.query.id).catch(() => null);

@@ -3,16 +3,16 @@
 // Same Firebase config your BBL app already uses
 // (Firebase console > Project settings > Your apps > Config).
 export const firebaseConfig = {
-  apiKey: "AIzaSyCV4nlJD5Uq6pS-P_sabpzHUjgi2kf_6Uk",
-  authDomain: "bbl-app-d58e6.firebaseapp.com",
-  projectId: "bbl-app-d58e6",
-  storageBucket: "bbl-app-d58e6.firebasestorage.app",
-  messagingSenderId: "159270496914",
-  appId: "1:159270496914:web:8076c4dda73557bc2f544b",
+  apiKey: "{{brand.firebase.apiKey}}",
+  authDomain: "{{brand.firebase.projectId}}.firebaseapp.com",
+  projectId: "{{brand.firebase.projectId}}",
+  storageBucket: "{{brand.firebase.projectId}}.firebasestorage.app",
+  messagingSenderId: "{{brand.firebase.senderId}}",
+  appId: "{{brand.firebase.appId}}",
 };
 
-// Replace bbl-app-d58e6 with your Firebase Project ID.
-export const functionsBase = "https://us-central1-bbl-app-d58e6.cloudfunctions.net";
+// Replace {{brand.firebase.projectId}} with your Firebase Project ID.
+export const functionsBase = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net";
 
 // Ticket timer colors (minutes since the ticket appeared).
 export const yellowAfterMin = 8;

@@ -4,7 +4,7 @@ const mail = require("./mail");
 const { sales, BOError } = require("./backoffice");
 const { labor } = require("./labor");
 
-const TZ = "America/New_York";
+const TZ = "{{brand.timezone}}";
 const db = () => getFirestore();
 const todayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
 const addDays = (k, n) => { const [y, m, d] = k.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -16,7 +16,7 @@ const t12 = (hm) => { const [h, m] = String(hm || "").split(":").map(Number); re
 async function getSettings() {
   const s = await db().collection("settings").doc("report").get();
   const v = s.exists ? s.data() : {};
-  return { emails: v.emails || ["info@buttermilkbiscuitlab.com"], enabled: v.enabled !== false && !!s.exists, ready: !!process.env.BREVO_API_KEY };
+  return { emails: v.emails || ["{{brand.email}}"], enabled: v.enabled !== false && !!s.exists, ready: !!process.env.BREVO_API_KEY };
 }
 async function setSettings(emails, enabled, by) {
   const list = (Array.isArray(emails) ? emails : String(emails || "").split(/[,\s]+/)).map((e) => String(e).trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)).slice(0, 5);
@@ -69,7 +69,7 @@ function html(r) {
   <h3 style="margin:18px 0 6px;font-size:15px">BBL Rewards</h3><p style="margin:0">${r.newMembers} new member${r.newMembers === 1 ? "" : "s"} today</p>
   <h3 style="margin:18px 0 6px;font-size:15px">Tomorrow · ${dayName(r.tomorrow)}</h3>
   <p style="margin:0">${r.tmr.length ? r.tmr.map((e) => `${e.time ? t12(e.time) + " · " : ""}<b>${mail.esc(e.title)}</b>${e.location ? " · " + mail.esc(e.location) : ""}`).join("<br>") : "No events or catering on the calendar."}</p>
-  ${mail.button("https://buttermilkbiscuitlab.com/app.html", "Open the team app")}`;
+  ${mail.button("https://{{brand.domain}}/app.html", "Open the team app")}`;
 }
 
 async function send(day = todayKey(), test = false) {

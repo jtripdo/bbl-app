@@ -3,7 +3,7 @@
 import {initializeApp,getApps} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getFirestore,doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const CFG={apiKey:"AIzaSyCV4nlJD5Uq6pS-P_sabpzHUjgi2kf_6Uk",authDomain:"bbl-app-d58e6.firebaseapp.com",projectId:"bbl-app-d58e6",storageBucket:"bbl-app-d58e6.firebasestorage.app",messagingSenderId:"159270496914",appId:"1:159270496914:web:8076c4dda73557bc2f544b"};
+const CFG={apiKey:"{{brand.firebase.apiKey}}",authDomain:"{{brand.firebase.projectId}}.firebaseapp.com",projectId:"{{brand.firebase.projectId}}",storageBucket:"{{brand.firebase.projectId}}.firebasestorage.app",messagingSenderId:"{{brand.firebase.senderId}}",appId:"{{brand.firebase.appId}}"};
 const COOK_MIN=25; // a scheduled order counts as "in the kitchen" this long before pickup
 const CSS=`<style>.trk{margin:18px auto;max-width:420px;text-align:left}.trk-s{display:flex;gap:12px;align-items:center;padding:10px 0;opacity:.45}.trk-s.on{opacity:1}
 .trk-d{width:30px;height:30px;border-radius:50%;border:2px solid #1F1A14;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;background:#fff}

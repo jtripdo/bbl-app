@@ -42,7 +42,7 @@ async function load() {
     addStructuredData();
   } catch (err) {
     S.events = [];
-    $("soon").innerHTML = `<p class="muted">Couldn't load dates right now. Check <a href="https://instagram.com/welovebbl">@welovebbl</a>.</p>`;
+    $("soon").innerHTML = `<p class="muted">Couldn't load dates right now. Check <a href="https://instagram.com/{{brand.instagram}}">@{{brand.instagram}}</a>.</p>`;
   }
   const next = S.events.find((e) => e.date >= todayKey);
   if (next && next.date !== todayKey && !S.events.some((e) => e.date === todayKey)) {
@@ -105,7 +105,7 @@ function drawSoon() {
   const soon = S.events.filter((e) => e.date >= todayKey).slice(0, 5);
   if (!soon.length) {
     if (!$("soon").querySelector("a")) {
-      $("soon").innerHTML = `<p class="muted">New dates coming soon. Follow <a href="https://instagram.com/welovebbl">@welovebbl</a> to hear first.</p>`;
+      $("soon").innerHTML = `<p class="muted">New dates coming soon. Follow <a href="https://instagram.com/{{brand.instagram}}">@{{brand.instagram}}</a> to hear first.</p>`;
     }
     return;
   }
@@ -137,7 +137,7 @@ load();
 // ---------- Google: pop-ups as Events (structured data) ----------
 function nyOffset(date) {
   try {
-    const part = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "shortOffset" })
+    const part = new Intl.DateTimeFormat("en-US", { timeZone: "{{brand.timezone}}", timeZoneName: "shortOffset" })
       .formatToParts(new Date(date + "T12:00:00Z")).find((p) => p.type === "timeZoneName").value; // e.g. GMT-5
     const m = part.match(/GMT([+-]\d+)/);
     const h = m ? Number(m[1]) : -5;
@@ -156,18 +156,18 @@ function addStructuredData() {
   const data = up.map((e) => ({
     "@context": "https://schema.org",
     "@type": "FoodEvent",
-    name: `Buttermilk Biscuit Lab pop-up${e.place ? " at " + e.place : ""}`,
-    description: `Scratch-made biscuit sandwiches from Buttermilk Biscuit Lab${e.title && e.title !== "Pop-up" ? ": " + e.title : ""}.`,
+    name: `{{brand.name}} pop-up${e.place ? " at " + e.place : ""}`,
+    description: `Scratch-made biscuit sandwiches from {{brand.name}}${e.title && e.title !== "Pop-up" ? ": " + e.title : ""}.`,
     startDate: iso(e.date, e.time),
     endDate: iso(e.date, endOf(e)),
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    location: { "@type": "Place", name: e.place || "Buttermilk Biscuit Lab pop-up", address: { "@type": "PostalAddress", streetAddress: e.place || "", addressLocality: "Tampa", addressRegion: "FL", addressCountry: "US" } },
-    image: ["https://buttermilkbiscuitlab.com/og.png", "https://buttermilkbiscuitlab.com/logo-ink.png"],
-    organizer: { "@type": "Organization", "@id": "https://buttermilkbiscuitlab.com/#business", name: "Buttermilk Biscuit Lab", url: "https://buttermilkbiscuitlab.com" },
-    performer: { "@type": "Organization", name: "Buttermilk Biscuit Lab" },
+    location: { "@type": "Place", name: e.place || "{{brand.name}} pop-up", address: { "@type": "PostalAddress", streetAddress: e.place || "", addressLocality: "Tampa", addressRegion: "FL", addressCountry: "US" } },
+    image: ["https://{{brand.domain}}/og.png", "https://{{brand.domain}}/logo-ink.png"],
+    organizer: { "@type": "Organization", "@id": "https://{{brand.domain}}/#business", name: "{{brand.name}}", url: "https://{{brand.domain}}" },
+    performer: { "@type": "Organization", name: "{{brand.name}}" },
     isAccessibleForFree: true,
-    ...(e.preorder ? { offers: { "@type": "Offer", url: `https://buttermilkbiscuitlab.com/order.html?loc=popups&date=${e.date}`, availability: "https://schema.org/InStock", validFrom: new Date().toISOString().slice(0, 10) } } : {}),
+    ...(e.preorder ? { offers: { "@type": "Offer", url: `https://{{brand.domain}}/order.html?loc=popups&date=${e.date}`, availability: "https://schema.org/InStock", validFrom: new Date().toISOString().slice(0, 10) } } : {}),
   }));
   const s = document.createElement("script");
   s.type = "application/ld+json";
@@ -184,16 +184,16 @@ document.addEventListener("click", async (ev) => {
   if (!ic && !sh) return;
   const e = S.events[Number((ic || sh).dataset.ics ?? (ic || sh).dataset.share)];
   if (!e) return;
-  const url = `https://buttermilkbiscuitlab.com/popups.html?date=${e.date}`;
+  const url = `https://{{brand.domain}}/popups.html?date=${e.date}`;
   if (ic) {
-    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Buttermilk Biscuit Lab//Pop-ups//EN", "BEGIN:VEVENT",
-      `UID:${e.date}-${(e.time || "").replace(":", "")}@buttermilkbiscuitlab.com`,
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//{{brand.name}}//Pop-ups//EN", "BEGIN:VEVENT",
+      `UID:${e.date}-${(e.time || "").replace(":", "")}@{{brand.domain}}`,
       `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
-      `DTSTART;TZID=America/New_York:${icsTime(e.date, e.time)}`,
-      `DTEND;TZID=America/New_York:${icsTime(e.date, endOf(e))}`,
+      `DTSTART;TZID={{brand.timezone}}:${icsTime(e.date, e.time)}`,
+      `DTEND;TZID={{brand.timezone}}:${icsTime(e.date, endOf(e))}`,
       `SUMMARY:${icsEsc("BBL pop-up" + (e.place ? " · " + e.place : ""))}`,
       `LOCATION:${icsEsc(e.place)}`, `URL:${url}`,
-      `DESCRIPTION:${icsEsc("Buttermilk Biscuit Lab pop-up. Pre-order: https://buttermilkbiscuitlab.com/order.html?loc=popups")}`,
+      `DESCRIPTION:${icsEsc("{{brand.name}} pop-up. Pre-order: https://{{brand.domain}}/order.html?loc=popups")}`,
       "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
@@ -201,7 +201,7 @@ document.addEventListener("click", async (ev) => {
     document.body.appendChild(a); a.click(); a.remove();
     return;
   }
-  const text = `Buttermilk Biscuit Lab pop-up${e.place ? " at " + e.place : ""} · ${e.date}`;
+  const text = `{{brand.name}} pop-up${e.place ? " at " + e.place : ""} · ${e.date}`;
   try {
     if (navigator.share) await navigator.share({ title: "BBL pop-up", text, url });
     else { await navigator.clipboard.writeText(`${text} ${url}`); sh.textContent = "Link copied!"; }

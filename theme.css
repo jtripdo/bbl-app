@@ -3,15 +3,15 @@
    butter yellow only where it should pop. */
 :root {
   --cream: #FBF8F2;   /* light text on ink */
-  --page: #EDE3CC;    /* page background: light khaki */
+  --page: {{brand.colors.page}};    /* page background: light khaki */
   --paper: #FFFFFF;   /* cards */
   --sand: #E3D6B6;    /* soft fills */
   --hover: #E6DBC0;
   --line: #D8C9A6;    /* hairlines */
-  --ink: #1F1A14;
+  --ink: {{brand.colors.ink}};
   --brown: #5A5045;
   --muted: #665C50;
-  --butter: #F4B931;
+  --butter: {{brand.colors.butter}};
   --display: "Antonio", "Oswald", "Arial Narrow", sans-serif;
   --body: "Inter", system-ui, -apple-system, sans-serif;
   --mono: "DM Mono", ui-monospace, monospace;
@@ -106,7 +106,7 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--butter); ou
   .nl { padding: 8px 8px; }
 }
 
-/* Tagline #weloveBBL: above every page title and big in the footer */
+/* Tagline #{{brand.tagline}}: above every page title and big in the footer */
 .bbl-tag{display:inline-block;font-family:var(--display,Antonio,sans-serif);font-weight:700;font-size:15px;letter-spacing:.04em;color:var(--ink,#1F1A14);background:var(--butter,#F4B931);padding:4px 12px;border-radius:999px;text-decoration:none;margin:0 0 12px}
 .foot-tag{display:block;font-family:var(--display,Antonio,sans-serif);font-weight:700;font-size:clamp(30px,6vw,44px);line-height:1;color:var(--butter,#F4B931);text-decoration:none;margin:14px 0 0}
 .foot-sub a{color:inherit;text-decoration:underline}

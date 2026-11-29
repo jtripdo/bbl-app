@@ -2,7 +2,7 @@
 // online ordering and catering right away, at the chosen location or everywhere.
 import {db,S,$,esc,sub,dd,setView,topbar,collection,doc,setDoc,deleteDoc,onSnapshot} from './core.js';
 
-const FN='https://us-central1-bbl-app-d58e6.cloudfunctions.net';
+const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net';
 const STYLE=`<style>
 .e6-locs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
 .e6-locs button{flex:none;background:var(--card);color:var(--ink);border:0;border-radius:999px;padding:9px 14px;font-weight:600;box-shadow:var(--shadow)}

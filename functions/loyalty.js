@@ -13,9 +13,9 @@ const REWARD_MATCH = new RegExp(process.env.REWARD_MATCH || "sandwich", "i");
 const JOIN_BONUS = 25;
 const REFERRAL_BONUS = 50;
 const BIRTHDAY_POINTS = Number(process.env.BIRTHDAY_POINTS || 100);
-const POP_UPS = "LQZQVWG5RTABM"; // double points here
-const REVIEW_URL = process.env.REVIEW_URL || "https://maps.app.goo.gl/GqngMTFsYsLZFCTK8";
-const TZ = "America/New_York";
+const POP_UPS = "{{brand.square.popupsLocation}}"; // double points here
+const REVIEW_URL = process.env.REVIEW_URL || "{{brand.mapsUrl}}";
+const TZ = "{{brand.timezone}}";
 // Catering credits: 15% back (as $ credit) on catering orders of $150+ food subtotal.
 const CREDIT_MIN = 15000;          // cents
 const CREDIT_RATE = 0.15;
@@ -25,7 +25,7 @@ const CREDIT_MONTHS = 12;
 const CREDIT_PER_ORDER_MAX = 2000;  // $20 per order…
 const CREDIT_PER_ORDER_SHARE = 0.5; // …or half the order, whichever is less
 const CATERING_RE = /cater/i;
-const FN = "https://us-central1-bbl-app-d58e6.cloudfunctions.net/rewards";
+const FN = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/rewards";
 
 class RewardsError extends Error {}
 const db = () => getFirestore();

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Track your order | Buttermilk Biscuit Lab</title><meta name="robots" content="noindex">
+<title>Track your order | {{brand.name}}</title><meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="logo.png">
 <style>body{margin:0;min-height:100vh;background:#EDE3CC;color:#1F1A14;font:17px/1.5 -apple-system,Helvetica,Arial,sans-serif;text-align:center;padding:28px 18px}
 img{width:150px}h1{font-size:30px;margin:8px 0 0}.tag{font-weight:800;margin:6px 0 0}a{color:#1F1A14}</style>
 <meta name="bbl-version" content="dev"></head>
-<body><main><img src="logo-ink.png" alt="Buttermilk Biscuit Lab"><h1 id="t">Your order</h1><div id="tracker"></div>
-<p><a href="order.html">Start a new order</a></p><p class="tag">#weloveBBL</p></main>
+<body><main><img src="logo-ink.png" alt="{{brand.name}}"><h1 id="t">Your order</h1><div id="tracker"></div>
+<p><a href="order.html">Start a new order</a></p><p class="tag">#{{brand.tagline}}</p></main>
 <script type="module">
 import {mountTracker} from './track.js';
 const o=new URLSearchParams(location.search).get('o')||'';

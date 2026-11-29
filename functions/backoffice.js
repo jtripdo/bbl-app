@@ -3,7 +3,7 @@
 const { square, getLocations } = require("./square");
 const team = require("./team");
 
-const TZ = "America/New_York";
+const TZ = "{{brand.timezone}}";
 class BOError extends Error {}
 
 const dayOf = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ }); // YYYY-MM-DD
@@ -213,7 +213,7 @@ async function handle(req) {
 }
 
 // One pop-up day: sales and labor at the Pop Ups location only.
-const POP_UPS = "LQZQVWG5RTABM";
+const POP_UPS = "{{brand.square.popupsLocation}}";
 async function popupStats(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BOError("Pick a date.");
   const { timecards, costOf } = require("./labor");

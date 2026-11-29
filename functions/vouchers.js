@@ -10,7 +10,7 @@ const online = require("./online");
 const mail = require("./mail");
 
 const db = () => getFirestore();
-const SITE = "https://buttermilkbiscuitlab.com";
+const SITE = "https://{{brand.domain}}";
 const DAYS = 90;
 const MATCH = new RegExp(process.env.REWARD_MATCH || "sandwich", "i");
 class VoucherError extends Error {}
@@ -28,7 +28,7 @@ async function get(code) {
   const v = s.data();
   if (v.status === "used") throw new VoucherError("This code was already used. Enjoy!");
   if (v.status === "void") throw new VoucherError("This code is no longer active.");
-  if (v.expMs < Date.now()) throw new VoucherError("This code has expired. Call us at 813.906.5681 and we'll take care of you.");
+  if (v.expMs < Date.now()) throw new VoucherError("This code has expired. Call us at {{brand.phone}} and we'll take care of you.");
   return { ref: s.ref, code: c, v };
 }
 
@@ -51,7 +51,7 @@ async function create(b, who) {
       <p>Here's a <b>free biscuit sandwich</b> on us, no tax and no tip:</p>
       <p style="font-size:26px;font-weight:800;letter-spacing:.08em;margin:6px 0">${code}</p>
       ${mail.button(link, "Order my free sandwich")}
-      <p style="font-size:13px;color:#7A7064">Order it online for pickup at Pasta Packs or a pop-up, or show this code at the counter. Good until ${new Date(v.expMs).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric" })}. One sandwich, one time.</p>`), "internal")
+      <p style="font-size:13px;color:#7A7064">Order it online for pickup at Pasta Packs or a pop-up, or show this code at the counter. Good until ${new Date(v.expMs).toLocaleDateString("en-US", { timeZone: "{{brand.timezone}}", month: "long", day: "numeric" })}. One sandwich, one time.</p>`), "internal")
       .then(() => { emailed = true; }).catch((e) => { emailError = e.message; });
   }
   return { code, link: `${SITE}/redeem.html?c=${code}`, emailed, emailError, expMs: v.expMs };
@@ -116,7 +116,7 @@ async function redeem(b) {
     return { ok: true, orderId: created.id, orderNumber: created.id.slice(-4).toUpperCase(), item: item.name, location: loc.name || "" };
   } catch (e) {
     await ref.update({ status: "active", usedAtMs: FieldValue.delete(), usedHow: FieldValue.delete(), usedBy: FieldValue.delete(), lastError: e.message }).catch(() => {});
-    throw new VoucherError("We couldn't place your free order online. Show your code at the counter, or call 813.906.5681.");
+    throw new VoucherError("We couldn't place your free order online. Show your code at the counter, or call {{brand.phone}}.");
   }
 }
 

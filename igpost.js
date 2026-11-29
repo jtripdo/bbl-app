@@ -23,8 +23,8 @@ export async function drawPost(e,{style='card',photo=null}={}){
     x.font=`800 64px ${F}`;let y=H-330;for(const ln of wrap(x,e.title||'BBL Pop-up',960).slice(0,1)){x.fillText(ln,W/2,y);}
     x.font=`700 44px ${F}`;x.fillText(dayLong(e.date)+(hours(e)?' · '+hours(e):''),W/2,y+66);
     if(e.location){x.font=`600 38px ${F}`;x.fillText(wrap(x,'📍 '+e.location,980)[0],W/2,y+124);}
-    x.fillStyle='#1F1A14';x.fillRect(0,H-150,W,150);x.fillStyle='#F4B931';x.font=`800 50px ${F}`;x.fillText('#weloveBBL',W/2,H-82);
-    x.fillStyle='#FBF8F2';x.font=`600 30px ${F}`;x.fillText(e.preorder!==false?'Pre-order at buttermilkbiscuitlab.com':'buttermilkbiscuitlab.com',W/2,H-36);
+    x.fillStyle='#1F1A14';x.fillRect(0,H-150,W,150);x.fillStyle='#F4B931';x.font=`800 50px ${F}`;x.fillText('#{{brand.tagline}}',W/2,H-82);
+    x.fillStyle='#FBF8F2';x.font=`600 30px ${F}`;x.fillText(e.preorder!==false?'Pre-order at {{brand.domain}}':'{{brand.domain}}',W/2,H-36);
     return c;
   }
   x.fillStyle='#F5EDDC';x.fillRect(0,0,W,H);x.fillStyle='#F4B931';x.fillRect(0,0,W,250);
@@ -34,8 +34,8 @@ export async function drawPost(e,{style='card',photo=null}={}){
   x.font=`700 50px ${F}`;x.fillText(dayLong(e.date),W/2,y+20);
   if(hours(e)){x.font=`600 46px ${F}`;x.fillText(hours(e),W/2,y+86);}
   if(e.location){x.font=`600 40px ${F}`;let yy=y+160;for(const ln of wrap(x,'📍 '+e.location,960).slice(0,2)){x.fillText(ln,W/2,yy);yy+=52;}}
-  x.fillStyle='#1F1A14';x.fillRect(0,H-170,W,170);x.fillStyle='#F4B931';x.font=`800 54px ${F}`;x.fillText('#weloveBBL',W/2,H-95);
-  x.fillStyle='#FBF8F2';x.font=`600 32px ${F}`;x.fillText(e.preorder!==false?'Pre-order at buttermilkbiscuitlab.com':'buttermilkbiscuitlab.com',W/2,H-45);
+  x.fillStyle='#1F1A14';x.fillRect(0,H-170,W,170);x.fillStyle='#F4B931';x.font=`800 54px ${F}`;x.fillText('#{{brand.tagline}}',W/2,H-95);
+  x.fillStyle='#FBF8F2';x.font=`600 32px ${F}`;x.fillText(e.preorder!==false?'Pre-order at {{brand.domain}}':'{{brand.domain}}',W/2,H-45);
   return c;
 }
 // JPEG under Instagram's and our size limits.
@@ -43,7 +43,7 @@ export function toJpeg(c){let q=0.9,u=c.toDataURL('image/jpeg',q);while(u.length
 
 export function caption(e){
   const hrs=e.time?` from ${t12(e.time)}${e.endTime?' to '+t12(e.endTime):''}`:'';
-  return `We're popping up! 🧈🍳\n\n📅 ${dayLong(e.date)}${hrs}\n${e.location?'📍 '+e.location+'\n':''}\n${e.preorder!==false?'Skip the line and pre-order at the link in our bio (buttermilkbiscuitlab.com). ':''}BBL Rewards members earn double points at pop-ups.\n\n#weloveBBL #buttermilkbiscuitlab #tampa #tampafood #tampaeats #biscuits #popup #tampabay`;
+  return `We're popping up! 🧈🍳\n\n📅 ${dayLong(e.date)}${hrs}\n${e.location?'📍 '+e.location+'\n':''}\n${e.preorder!==false?'Skip the line and pre-order at the link in our bio ({{brand.domain}}). ':''}BBL Rewards members earn double points at pop-ups.\n\n#{{brand.tagline}} #buttermilkbiscuitlab #tampa #tampafood #tampaeats #biscuits #popup #tampabay`;
 }
 
 // When an auto-post goes out, based on the owner's setting.

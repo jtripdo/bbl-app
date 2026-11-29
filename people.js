@@ -5,7 +5,7 @@ const ROLE={owner:'Owner',manager:'Manager',staff:'Team'};
 const linkFor=code=>location.origin+location.pathname.replace(/[^/]*$/,'')+'app.html?invite='+encodeURIComponent(code);
 
 function shareBox(title,url,name){
-  const text=`Hi ${name}! Here's your link to the Buttermilk Biscuit Lab team app: ${url}`;
+  const text=`Hi ${name}! Here's your link to the {{brand.name}} team app: ${url}`;
   return `<div class="card" id="shareBox"><b>${esc(title)}</b>
     <p class="mut small" style="word-break:break-all">${esc(url)}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">

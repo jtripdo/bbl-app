@@ -5,14 +5,14 @@ const { square } = require("./square");
 const kiosk = require("./kiosk");
 const loyalty = require("./loyalty");
 
-const ONLINE_LOCATIONS = ["LTRDX64JHBHYM", "LQZQVWG5RTABM"]; // Pasta Packs, Pop Ups
-const POP_UPS = "LQZQVWG5RTABM";
+const ONLINE_LOCATIONS = ["{{brand.square.counterLocation}}", "{{brand.square.popupsLocation}}"]; // Pasta Packs, Pop Ups
+const POP_UPS = "{{brand.square.popupsLocation}}";
 const PREORDER_DAYS = 365;         // pop-ups can be pre-ordered as soon as they are on the calendar
 const DEFAULT_POPUP_HOURS = 3;     // used when a pop-up has no end time
 const PREP_MIN = 15;      // earliest pickup = now + this
 const SLOT_MIN = 15;      // pickup times every 15 minutes
 const ASAP_CUTOFF_MIN = 5; // stop ASAP orders this close to closing
-const SITE = "https://buttermilkbiscuitlab.com/order.html";
+const SITE = "https://{{brand.domain}}/order.html";
 const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 // ---------- time zone helpers ----------
@@ -75,7 +75,7 @@ function windowsForDay(periods, tz, now, offsetDays) {
 
 // What a customer can do at this location right now.
 function availability(loc, now = Date.now()) {
-  const tz = loc.timezone || "America/New_York";
+  const tz = loc.timezone || "{{brand.timezone}}";
   const periods = (loc.business_hours && loc.business_hours.periods) || [];
   const today = windowsForDay(periods, tz, now, 0);
   // Late-night windows that started yesterday and are still going.
@@ -135,7 +135,7 @@ function dayLabel(ts, tz) {
 }
 
 function popupAvailability(loc, events, now = Date.now(), full = {}) {
-  const tz = loc.timezone || "America/New_York";
+  const tz = loc.timezone || "{{brand.timezone}}";
   const today = parts(now, tz);
   const todayKey = `${today.y}-${String(today.m).padStart(2, "0")}-${String(today.d).padStart(2, "0")}`;
   const lastKey = new Date(Date.UTC(today.y, today.m - 1, today.d) + PREORDER_DAYS * 86400000).toISOString().slice(0, 10);
@@ -316,7 +316,7 @@ async function status(orderId) {
   const f = (o.fulfillments || [])[0] || {};
   const d = f.pickup_details || {};
   const loc = (await onlineLocations()).find((l) => l.id === o.location_id) || {};
-  const tz = loc.timezone || "America/New_York";
+  const tz = loc.timezone || "{{brand.timezone}}";
   let pickupText = "ASAP";
   if (d.schedule_type === "SCHEDULED" && d.pickup_at) {
     const ts = Date.parse(d.pickup_at);

@@ -6,7 +6,7 @@ const kiosk = require("./kiosk");
 const online = require("./online");
 const loyalty = require("./loyalty");
 
-const TZ = "America/New_York";
+const TZ = "{{brand.timezone}}";
 const LEAD_HOURS = Number(process.env.CATERING_LEAD_HOURS || 24);
 const MAX_DAYS = 120;
 const DELIVERY_FEE = Number(process.env.CATERING_DELIVERY_FEE_CENTS || 2500); // $25
@@ -14,7 +14,7 @@ const FIRST_SLOT = 7 * 60;   // 7:00 AM
 const LAST_SLOT = 20 * 60;   // 8:00 PM
 const SLOT_MIN = 30;
 const MAX_QTY = 500;
-const SITE = "https://buttermilkbiscuitlab.com/cater.html";
+const SITE = "https://{{brand.domain}}/cater.html";
 const SOURCE = "BBL Catering";
 const catMatch = (n) => /cater/i.test(n || "");
 
@@ -275,12 +275,12 @@ async function teamQuote(b, who) {
   if (b.sendEmail !== false) {
     const mail = require("./mail");
     const when = `${online.dayLabel(ts, TZ)} at ${online.label(ts, TZ)}`;
-    await mail.send({ email, name }, `Your Buttermilk Biscuit Lab catering quote · $${(total / 100).toFixed(2)}`,
+    await mail.send({ email, name }, `Your {{brand.name}} catering quote · $${(total / 100).toFixed(2)}`,
       mail.layout("your catering quote", `<p>Hi ${mail.esc(name.split(" ")[0])}, here's your catering quote for <b>${mail.esc(when)}</b>${people ? ` (${people} people)` : ""}, ${delivery ? "delivered to " + mail.esc(address) : "for pickup"}.</p>
       <p>${q.lines.map((l) => `${l.qty}× ${mail.esc(l.name)}`).join("<br>")}</p>
       <p style="font-size:20px;margin:12px 0 0"><b>Total: $${(total / 100).toFixed(2)}</b> <span style="font-size:13px;color:#7A7064">(incl. tax)</span></p>
       ${mail.button(q.url, "Review & pay")}
-      <p style="font-size:13px;color:#7A7064">Paying locks in your date. Orders of $150+ earn 15% back in BBL credit. Questions? Reply to this email or call 813.906.5681.</p>`), "internal").then(() => { emailed = true; }).catch((e) => { q.emailError = e.message; });
+      <p style="font-size:13px;color:#7A7064">Paying locks in your date. Orders of $150+ earn 15% back in BBL credit. Questions? Reply to this email or call {{brand.phone}}.</p>`), "internal").then(() => { emailed = true; }).catch((e) => { q.emailError = e.message; });
     await qref.update({ emailed, ...(q.emailError ? { emailError: q.emailError } : {}) });
   }
   return { id: qref.id, url: q.url, total, emailed, emailError: q.emailError || "" };
