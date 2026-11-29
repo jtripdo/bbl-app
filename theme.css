@@ -110,3 +110,12 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--butter); ou
 .bbl-tag{display:inline-block;font-family:var(--display,Antonio,sans-serif);font-weight:700;font-size:15px;letter-spacing:.04em;color:var(--ink,#1F1A14);background:var(--butter,#F4B931);padding:4px 12px;border-radius:999px;text-decoration:none;margin:0 0 12px}
 .foot-tag{display:block;font-family:var(--display,Antonio,sans-serif);font-weight:700;font-size:clamp(30px,6vw,44px);line-height:1;color:var(--butter,#F4B931);text-decoration:none;margin:14px 0 0}
 .foot-sub a{color:inherit;text-decoration:underline}
+
+/* Instagram / Facebook icon links */
+.social.social{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap;padding:0;background:none;border:0}
+.social a{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;text-decoration:none;color:inherit;border:1.5px solid currentColor;transition:background .15s,color .15s}
+.social.foot{margin:4px 0}
+.social.foot a:hover{background:var(--butter);color:var(--ink);border-color:var(--butter)}
+.social.big a{width:52px;height:52px;background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.social.big svg{width:24px;height:24px}
+.social.big a:hover{background:var(--butter);color:var(--ink);border-color:var(--butter)}

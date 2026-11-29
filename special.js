@@ -62,7 +62,7 @@ export async function renderInstagram(el) {
   try { const s = await getDoc(doc(db(), "site", "instagram")); posts = (s.exists() && s.data().posts) || []; } catch (e) {}
   if (!posts.length) return;
   el.innerHTML = `<div class="pk-head"><div><div class="eyebrow">@{{brand.instagram}}</div><h2 class="h2">Fresh from the lab.</h2></div>
-    <a class="btn paper" href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener">Follow us</a></div>
+    <span class="social big"><a href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Instagram"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none"/></svg></a><a href="{{brand.facebook}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Facebook"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z"/></svg></a></span></div>
     <div class="ig-row">${posts.map((u) => `<blockquote class="instagram-media" data-instgrm-permalink="${esc(u)}" data-instgrm-version="14" style="margin:0;min-width:280px;max-width:340px;width:100%"><a href="${esc(u)}">View on Instagram</a></blockquote>`).join("")}</div>`;
   if (!document.getElementById("ig-style")) {
     const st = document.createElement("style");
@@ -78,7 +78,7 @@ export async function renderInstagram(el) {
 
 function renderFeed(el, items) {
   el.innerHTML = `<div class="pk-head"><div><div class="eyebrow">@{{brand.instagram}} · #{{brand.tagline}}</div><h2 class="h2">Fresh from the lab.</h2></div>
-    <a class="btn paper" href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener">Follow us</a></div>
+    <span class="social big"><a href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Instagram"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none"/></svg></a><a href="{{brand.facebook}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Facebook"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z"/></svg></a></span></div>
     <div class="ig-grid">${items.map((m) => `<a class="ig-tile" href="${esc(m.link)}" target="_blank" rel="noopener" aria-label="${esc((m.cap || "Instagram post").slice(0, 90))}">
       <img src="${esc(m.img)}" alt="${esc((m.cap || "{{brand.name}} on Instagram").slice(0, 120))}" loading="lazy" onerror="this.closest('a').remove()">${m.video ? '<span class="ig-play">▶</span>' : ""}</a>`).join("")}</div>`;
   if (!document.getElementById("ig-grid-style")) {
