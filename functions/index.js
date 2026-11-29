@@ -393,6 +393,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "voucherInfo") return res.json(await vouchers.info(b));
     if (b.action === "giftBalance") return res.json(await giftcards.balance(b.code));
     if (b.action === "giftStatus") return res.json(await giftcards.purchaseStatus(b.id));
+    if (b.action === "giftPromo") return res.json(await giftcards.promoPublic());
     if (b.action === "groupView") return res.json(await groups.view(b));
     if (b.action === "groupPaid") return res.json(await groups.paid(b));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
@@ -421,6 +422,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (!mgr) return res.status(403).json({ error: "Managers only." });
     if (b.action === "voucherCreate") return res.json(await vouchers.create(b, who));
     if (b.action === "giftSummary") return res.json(await giftcards.summary());
+    if (b.action === "giftPromoSet") { if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can change the gift card bonus." }); return res.json(await giftcards.promoSet(b)); }
     if (b.action === "giftAdjust") { if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can change a balance." }); return res.json(await giftcards.adjust(b, who)); }
     if (b.action === "voucherUse") return res.json(await vouchers.useInPerson(b, who));
     if (b.action === "igStatus") return res.json(await insta.status());
