@@ -78,6 +78,9 @@ export async function showPostMaker(e){
     <div id="igImg"><p class="mut">Making the image…</p></div>
     <label class="btn ghost sm" style="display:block;text-align:center;margin-top:8px">📷 Choose a photo<input type="file" accept="image/*" id="igFile" style="display:none"></label>
     <textarea id="igCap" rows="7" style="width:100%;margin-top:10px">${esc(caption(e))}</textarea>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button class="btn ghost sm" id="igAi" style="flex:1">✨ Write caption</button><select id="igTone" style="flex:1;margin:0"><option value="fun">Fun</option><option value="short">Short</option><option value="hype">Hype</option></select></div>
+    <input id="igNote" placeholder="Anything to mention? (optional, e.g. new hot honey biscuit)" style="margin-top:6px;width:100%">
+    <p class="small" id="igAiMsg" style="margin:4px 0 0"></p>
     <div id="igPost"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost sm" id="igShare" style="flex:1">Share manually…</button><a class="btn ghost sm" id="igSave" style="flex:1;text-align:center" download="bbl-popup.jpg">Save image</a></div>
     <button class="link full" id="igX">Close</button></div>`;
@@ -94,6 +97,13 @@ export async function showPostMaker(e){
   $w('#igStyle').onclick=ev=>{const b=ev.target.closest('[data-st]');if(!b)return;style=b.dataset.st;render();};
   $w('#igFile').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const u=URL.createObjectURL(f);try{photo=await img(u);if(style==='card')style='photo';render();}catch(_){alert('That photo couldn\'t be opened.');}};
   const cap=()=>$w('#igCap').value;
+  // AI caption (Gemini). Sends the event details and, if one is chosen, a small copy of the photo.
+  const small=()=>{if(!photo)return '';const k=Math.min(1,512/Math.max(photo.width||512,photo.height||512));const c=document.createElement('canvas');c.width=Math.round((photo.width||512)*k);c.height=Math.round((photo.height||512)*k);c.getContext('2d').drawImage(photo,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8);};
+  $w('#igAi').onclick=async()=>{const b=$w('#igAi');b.disabled=true;b.textContent='✨ Writing…';$w('#igAiMsg').textContent='';
+    try{const r=await growthApi('aiCaption',{tone:$w('#igTone').value,note:$w('#igNote').value,photo:small(),event:{name:e.name||'',day:e.date?dayLong(e.date):'',time:hours(e),location:e.location||'',preorder:e.preorder!==false}});
+      $w('#igCap').value=r.caption;$w('#igAiMsg').innerHTML='<span class="mut">Check it over: you can edit it, or tap again for another version.</span>';}
+    catch(err){$w('#igAiMsg').innerHTML=`<span class="bad">${esc(err.message)}</span>`;}
+    b.disabled=false;b.textContent='✨ Write caption';};
   $w('#igShare').onclick=async()=>{if(!canvas)return;try{await navigator.clipboard.writeText(cap());}catch(_){}
     const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',0.9));const file=new File([blob],'bbl-popup.jpg',{type:'image/jpeg'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:cap()});}catch(_){}}else alert('Tap "Save image", then post it from Instagram. The caption is copied.');};
