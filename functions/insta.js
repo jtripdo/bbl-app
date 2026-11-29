@@ -185,13 +185,13 @@ async function runDue() {
 }
 
 // Latest posts for the website ("site/igFeed"). Instagram's image links expire after a while,
-// so this refreshes every 30 minutes and right after we post.
+// so this refreshes every 10 minutes and right after we post.
 async function feed(force) {
   const c = (await cfg().get()).data();
   if (!c || !c.token) return { items: 0 };
   const ref = db().collection("site").doc("igFeed");
   const cur = await ref.get();
-  if (!force && cur.exists && Date.now() - (cur.data().atMs || 0) < 30 * 60000) return { items: (cur.data().items || []).length, cached: true };
+  if (!force && cur.exists && Date.now() - (cur.data().atMs || 0) < 9 * 60000) return { items: (cur.data().items || []).length, cached: true };
   const G = c.via === "fb" ? FB : GRAPH_IG;
   const d = await getJson(`${G}/${c.userId}/media?` + new URLSearchParams({ fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp", limit: "12", access_token: c.token }));
   const items = (d.data || []).map((m) => ({

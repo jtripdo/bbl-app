@@ -108,7 +108,7 @@ function instaCard(){
     const W={eve:'The night before at 7 PM',morning:'The morning of at 7 AM','2days':'2 days before at noon',week:'1 week before at noon'};
     el.innerHTML=note+(g.connected?`<div class="ih"><b>Connected: @${esc(g.username)}</b><span class="good small">ON</span></div>
       <p class="mut small">Post or schedule from any event's <b>📸 Instagram post</b> button. You can swap in your own photo there.</p>
-      <p class="mut small">Your latest posts show on the home page automatically and refresh every 30 minutes. <button class="link" id="igFeedGo">Refresh now</button> <span id="igFeedMsg" class="small"></span></p>
+      <p class="mut small">Your latest posts show on the home page automatically and refresh every 10 minutes. Deleted a post on Instagram? Tap Refresh now to take it off right away. <button class="link" id="igFeedGo">Refresh now</button> <span id="igFeedMsg" class="small"></span></p>
       ${owner?`<label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="igAuto" style="width:auto" ${g.auto.on?'checked':''}> Auto-post every pop-up shown on the website</label>
       <select id="igWhen">${Object.entries(W).map(([k,v])=>`<option value="${k}" ${g.auto.when===k?'selected':''}>${v}</option>`).join('')}</select>
       <p class="mut small">Auto-posts use the BBL design and show as "Scheduled (auto)" on the event, so you can change the photo or caption, or cancel, before it goes out.</p>`:''}
