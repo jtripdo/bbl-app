@@ -116,11 +116,68 @@ app.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagNa
 
 // ---------- signed in ----------
 let ACC = null, ORD = null;
-const tabs = { home: drawHome, orders: drawOrders, rewards: drawRewards, more: drawMore };
+const tabs = { home: drawHome, popups: drawPopups, catering: drawCatering, me: () => drawMe("orders"), orders: () => drawMe("orders"), rewards: () => drawMe("rewards"), more: () => drawMe("account") };
 function tab(t) {
   if (!tabs[t]) t = "home";
   if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
-  setActive(t); scrollTo(0, 0); tabs[t]();
+  setActive(["orders", "rewards", "more"].includes(t) ? "me" : t); scrollTo(0, 0); tabs[t]();
+}
+// "Me" tab: My orders · Rewards · Account
+function drawMe(sub) {
+  const segs = [["orders", "My orders"], ["rewards", "Rewards"], ["account", "Account"]];
+  app.innerHTML = `<div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${k === sub}" class="${k === sub ? "on" : ""}" data-me="${k}">${l}</button>`).join("")}</div><div id="meBody"></div>`;
+  ({ orders: drawOrders, rewards: drawRewards, account: drawMore })[sub]();
+}
+app.addEventListener("click", (e) => { const b = e.target.closest("[data-me]"); if (b) { const k = b.dataset.me; history.replaceState(null, "", "#" + (k === "account" ? "more" : k)); drawMe(k); } });
+const mapLink = (place) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place + " Tampa FL")}`;
+const t12 = (hm) => hm ? new Date(2000, 0, 1, ...hm.split(":").map(Number)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+function popDay(date) {
+  const [y, mo, d] = date.split("-").map(Number); const t = new Date();
+  const isToday = t.getFullYear() === y && t.getMonth() + 1 === mo && t.getDate() === d;
+  const tm = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+  const isTom = tm.getFullYear() === y && tm.getMonth() + 1 === mo && tm.getDate() === d;
+  return { label: isToday ? "Today" : isTom ? "Tomorrow" : new Date(y, mo - 1, d).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }), today: isToday, dow: new Date(y, mo - 1, d).toLocaleDateString([], { weekday: "short" }).toUpperCase(), d, mon: new Date(y, mo - 1, d).toLocaleDateString([], { month: "short" }).toUpperCase() };
+}
+async function drawPopups() {
+  app.innerHTML = `<div class="top">${LOGO}<span class="chip">2× points at pop-ups</span></div>
+    <h1 class="h h1">where's the <span class="hl">lab?</span></h1>
+    <p class="mut" style="margin:6px 0 16px">Every upcoming pop-up. Pre-order in the app for ${APP_OFF}% off and skip the line.</p>
+    <div id="pList"><p class="mut">Loading…</p></div>
+    <div class="card ink"><b style="color:var(--butter)">Never miss a pop-up</b><p class="small" style="margin:6px 0 10px">We'll email you when we add a date.</p>
+      <button class="btn butter" id="pAlert">Email me pop-up alerts</button><div id="pAlertMsg" class="small" style="margin-top:8px"></div></div>
+    <div class="card"><b>Want the lab at your spot?</b><p class="small mut" style="margin:6px 0 10px">Breweries, markets, offices and events.</p><a class="btn full" href="catering.html#inquire">Book a pop-up</a></div>`;
+  const m = await import("./special.js");
+  const list = await m.getPopups();
+  if (!$("pList")) return;
+  if (list === null) { $("pList").innerHTML = `<div class="card err">Couldn't load pop-ups. Check your connection.</div>`; return; }
+  $("pList").innerHTML = list.length ? list.slice(0, 20).map((e) => {
+    const d = popDay(e.date);
+    return `<div class="card pop${d.today ? " today" : ""}"><div class="pdate"><span>${d.dow}</span><b>${d.d}</b><span>${d.mon}</span></div>
+      <div style="flex:1;min-width:0">${d.today ? `<span class="chip" style="margin:0 0 4px;background:var(--butter)">Today</span>` : ""}
+        <div class="h h3">${esc(e.location || e.title || "Pop-up")}</div>
+        <div class="small mut">${esc(d.label)}${e.time ? ` · ${esc(t12(e.time))}${e.endTime ? `–${esc(t12(e.endTime))}` : ""}` : ""}</div>
+        <div class="ico-row" style="margin-top:10px">${e.preorder !== false ? `<a class="btn dark" href="order.html?app=1&loc=popups&date=${esc(e.date)}">Pre-order</a>` : ""}${e.location ? `<a class="btn" href="${mapLink(e.location)}" target="_blank" rel="noopener">Directions</a>` : ""}</div></div></div>`;
+  }).join("") : `<div class="card"><b>No pop-ups on the calendar yet.</b><p class="small mut" style="margin:6px 0 0">Turn on alerts below and we'll tell you the moment we add one.</p></div>`;
+}
+app.addEventListener("click", async (e) => {
+  if (e.target.id !== "pAlert") return;
+  e.target.disabled = true;
+  try { const m = await account(); await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "subscribe", email: m.email, name: m.name }) }); $("pAlertMsg").innerHTML = `<span style="color:var(--butter)">You're on the list. We'll email ${esc(m.email)}.</span>`; }
+  catch (x) { e.target.disabled = false; $("pAlertMsg").textContent = "That didn't work. Try again."; }
+});
+async function drawCatering() {
+  const { packages } = await import("./catering-config.js");
+  app.innerHTML = `<div class="top">${LOGO}<span class="chip">no minimum</span></div>
+    <h1 class="h h1">feed 10 <span class="hl">or 1,000.</span></h1>
+    <p class="mut" style="margin:6px 0 14px">Offices, parties, weddings, game days. 24 hours notice, pickup or delivery around Tampa.</p>
+    <div class="card butter"><div class="h h2">15% back</div><div class="small" style="font-weight:600;margin-top:2px">Catering orders of $150+ get 15% back as BBL credit, right in your account.</div></div>
+    <div class="ico-row" style="margin:0 0 14px"><a class="btn dark" style="flex:1" href="cater.html">Order catering</a><a class="btn" style="flex:1" href="catering.html#inquire">Get a quote</a></div>
+    ${packages.map((p, i) => `<div class="card${p.tone === "dark" ? " ink" : ""}"><div class="tiny" style="letter-spacing:.12em;font-weight:700;${p.tone === "dark" ? "color:var(--butter)" : "color:var(--muted)"}">0${i + 1}</div>
+      <div class="h h2">${esc(p.name)}</div><p class="small" style="margin:4px 0 8px">${esc(p.blurb)}</p>
+      <div class="small" style="line-height:1.7">${p.items.map((x) => `✓ ${esc(x)}`).join("<br>")}</div>
+      <div class="small" style="margin-top:8px;font-weight:700">${p.price ? `$${p.price} / guest` : "Custom quote"}</div></div>`).join("")}
+    <div class="card list"><a href="group.html">👥 Office group order: everyone picks, you pay once <span class="go">›</span></a>
+      <a href="tel:{{brand.phoneDigits}}">📞 Talk to us · {{brand.phone}} <span class="go">›</span></a></div>`;
 }
 async function account(force) {
   if (ACC && !force) return ACC;
@@ -154,7 +211,9 @@ async function drawHome() {
     <p class="mut" style="margin:4px 0 14px">What are we eating?</p>
     <a class="order-cta" href="order.html?app=1"><span class="off">${APP_OFF}% OFF</span>
       <div class="h h1">order now.</div><div style="font-weight:600;margin-top:6px">Pasta Packs or a pop-up · pickup ASAP or later</div></a>
-    <div id="hActive"></div><div id="hPts"><div class="card mut small">Loading your rewards…</div></div><div id="hPop"></div>`;
+    <div class="tiles"><a class="tile ink" href="#popups" data-tab="popups" id="hPop"><span class="tiny">NEXT POP-UP</span><b class="h h3">see dates</b><span class="small">Pre-order · directions</span></a>
+      <a class="tile" href="#catering" data-tab="catering"><span class="tiny">CATERING</span><b class="h h3">feed a crowd</b><span class="small">No minimum · 15% back</span></a></div>
+    <div id="hActive"></div><div id="hPts"><div class="card mut small">Loading your rewards…</div></div>`;
   account().then((m) => {
     const pct = Math.min(100, Math.round((m.points / m.rewardPoints) * 100));
     const left = Math.max(0, m.rewardPoints - m.points);
@@ -171,17 +230,14 @@ async function drawHome() {
     import("./track.js").then((m) => m.mountTracker($(`trk-${live.id}`), live.id)).catch(() => {});
   }).catch(() => {});
   import("./special.js").then(async (m) => {
-    const p = await m.getNextPopup(); if (!p || !$("hPop")) return;
-    const [y, mo, d] = p.date.split("-").map(Number);
-    const today = new Date(); const isToday = today.getFullYear() === y && today.getMonth() + 1 === mo && today.getDate() === d;
-    const day = isToday ? "Today" : new Date(y, mo - 1, d).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
-    $("hPop").innerHTML = `<div class="card ink"><div class="tiny" style="color:var(--butter);letter-spacing:.12em;font-weight:700">NEXT POP-UP</div>
-      <div class="h h2" style="margin-top:4px">${esc(day)}</div><div>${esc(p.location || p.title || "")}${p.time ? ` · ${esc(new Date(2000, 0, 1, ...p.time.split(":").map(Number)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }))}` : ""}</div>
-      <div class="ico-row" style="margin-top:12px"><a class="btn butter" href="order.html?app=1&loc=popups&date=${esc(p.date)}">Pre-order</a><a class="btn" style="background:transparent;color:#FBF8F2;border-color:#FBF8F2" href="popups.html">All dates</a></div></div>`;
+    const p = await m.getNextPopup(); if (!$("hPop")) return;
+    if (!p) { $("hPop").innerHTML = `<span class="tiny">POP-UPS</span><b class="h h3">get alerts</b><span class="small">Be first to know</span>`; return; }
+    const d = popDay(p.date);
+    $("hPop").innerHTML = `<span class="tiny">NEXT POP-UP</span><b class="h h3">${esc(d.label)}</b><span class="small">${esc(p.location || p.title || "")}${p.time ? ` · ${esc(t12(p.time))}` : ""}</span>`;
   }).catch(() => {});
 }
 async function drawOrders() {
-  app.innerHTML = `<h1 class="h h2" style="margin:6px 0 14px">my orders.</h1><div id="oList"><p class="mut">Loading…</p></div>`;
+  $("meBody").innerHTML = `<div id="oList"><p class="mut">Loading…</p></div>`;
   try {
     const list = await orders(true);
     const saved = list.reduce((n, o) => n + (o.saved || 0), 0);
@@ -193,7 +249,7 @@ async function drawOrders() {
   } catch (e) { $("oList").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
 async function drawRewards(msg) {
-  app.innerHTML = `<h1 class="h h2" style="margin:6px 0 14px">bbl rewards.</h1><div id="rBody"><p class="mut">Loading…</p></div>`;
+  $("meBody").innerHTML = `<div id="rBody"><p class="mut">Loading…</p></div>`;
   try {
     const m = await account(true);
     const pct = Math.min(100, Math.round((m.points / m.rewardPoints) * 100));
@@ -215,7 +271,7 @@ async function drawRewards(msg) {
         <button class="btn butter" id="rShare" style="margin-left:auto">Share</button></div></div>
       <div class="card"><b>Recent activity</b><div class="hist" style="margin-top:6px">${(m.history || []).slice(0, 12).map((h) => `<div><span>${esc(h.reason)}<br><span class="tiny mut">${h.at ? new Date(h.at).toLocaleDateString([], { month: "short", day: "numeric" }) : ""}</span></span><b>${h.delta > 0 ? "+" : ""}${h.delta}</b></div>`).join("") || `<p class="small mut">Nothing yet.</p>`}</div></div>`;
     $("gSave").onclick = async () => {
-      try { const r = await api({ action: "giftAdd", token: appAcct().token, code: $("gCode").value }); ACC = null; drawRewards(`Saved! ${money(r.balance)} added.`); }
+      try { const r = await api({ action: "giftAdd", token: appAcct().token, code: $("gCode").value }); ACC = null; drawMe("rewards"); drawRewards(`Saved! ${money(r.balance)} added.`); }
       catch (e) { $("gErr").textContent = e.message; }
     };
     $("rShare").onclick = async () => {
@@ -226,10 +282,7 @@ async function drawRewards(msg) {
 }
 function drawMore() {
   const a = appAcct();
-  app.innerHTML = `<h1 class="h h2" style="margin:6px 0 14px">more.</h1>
-    <div class="card list">
-      <a href="popups.html">📅 Pop-up calendar <span class="go">›</span></a>
-      <a href="catering.html">🍽️ Catering <span class="go">›</span></a>
+  $("meBody").innerHTML = `<div class="card list">
       <a href="giftcards.html">🎁 Gift cards <span class="go">›</span></a>
       <a href="about.html">🧈 About the lab <span class="go">›</span></a></div>
     <div class="card list">

@@ -60,8 +60,17 @@
     .hist div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--sand);font-size:14px}
     .steps li{margin:0 0 10px}
     .share-ic{display:inline-block;vertical-align:-4px;width:20px;height:20px}
+    .seg{display:flex;background:var(--sand);border-radius:999px;padding:4px;margin:4px 0 16px}
+    .seg button{flex:1;border:0;background:none;border-radius:999px;padding:10px 0;font:600 14px var(--body);color:var(--ink)}
+    .seg button.on{background:var(--ink);color:var(--butter)}
+    .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}
+    .tile{display:flex;flex-direction:column;gap:4px;min-height:128px;justify-content:flex-end;text-decoration:none;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:14px}
+    .tile.ink{background:var(--ink);color:#FBF8F2;border-color:var(--ink)}.tile .tiny{letter-spacing:.12em;font-weight:700;opacity:.8}.tile.ink .tiny{color:var(--butter);opacity:1}
+    .tile .h3{font-size:26px}
+    .pop{display:flex;gap:14px;align-items:flex-start}.pop.today{border:2px solid var(--butter)}
+    .pdate{flex:none;width:58px;text-align:center;background:var(--ink);color:#FBF8F2;border-radius:14px;padding:6px 0}.pdate span{display:block;font-size:11px;font-weight:700;letter-spacing:.08em}.pdate span:first-child{color:var(--butter)}.pdate b{display:block;font:700 28px/1 var(--display)}
     .hide{display:none!important}
-    .ico-row{display:flex;gap:10px;flex-wrap:wrap}
+    .ico-row{display:flex;gap:8px;flex-wrap:wrap}.pop .ico-row .btn{padding:10px 14px;font-size:15px}
   </style>
 </head>
 <body>

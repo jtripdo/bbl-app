@@ -16,11 +16,11 @@ export function inApp() {
 const I = {
   home: '<path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   order: '<path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
-  orders: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
-  rewards: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  popups: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  catering: '<path d="M3 17h18M5 17a7 7 0 0 1 14 0"/><path d="M12 7V5M10 5h4"/>',
+  me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
 };
-const TABS = [["home", "Home", "bbl.html#home"], ["order", "Order", "order.html?app=1"], ["orders", "My orders", "bbl.html#orders"], ["rewards", "Rewards", "bbl.html#rewards"], ["more", "More", "bbl.html#more"]];
+const TABS = [["home", "Home", "bbl.html#home"], ["popups", "Pop-ups", "bbl.html#popups"], ["order", "Order", "order.html?app=1"], ["catering", "Catering", "bbl.html#catering"], ["me", "Me", "bbl.html#me"]];
 export function mountTabBar(active, onTab) {
   if (document.getElementById("bblTabs")) return;
   const st = document.createElement("style");
@@ -42,6 +42,6 @@ export function mountTabBar(active, onTab) {
 export function setActive(t) { document.querySelectorAll("#bblTabs a").forEach((a) => { a.classList.toggle("on", a.dataset.t === t); if (a.dataset.t === t) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
 // Site pages (catering, gift cards, pop-ups…) opened from inside the app get the tab bar too.
 if (!/\/(bbl|order)\.html$/.test(location.pathname) && inApp()) {
-  const go = () => mountTabBar("more");
+  const go = () => mountTabBar(/popups/.test(location.pathname) ? "popups" : /cater/.test(location.pathname) ? "catering" : "me");
   if (document.body) go(); else addEventListener("DOMContentLoaded", go);
 }
