@@ -1,4 +1,5 @@
-import {db,$,esc,sub,today,dstr,fmt,dd,dlabel,t12,setView,collection,onSnapshot,query,where,orderBy,limit} from './core.js';
+import {mountOrderSwitch} from './orderswitch.js';
+import {db,S,$,esc,sub,today,dstr,fmt,dd,dlabel,t12,setView,collection,onSnapshot,query,where,orderBy,limit} from './core.js';
 import {icon} from './icons.js';
 import {watchAlerts,alertsHtml} from './alerts.js';
 import {noteCard,handleNoteClick} from './handoff.js';
@@ -9,11 +10,12 @@ export function showToday(){
   const scopes=lists.map(l=>l[0]);
   let items=[],checks=[],events=[],needs=0,lastPar=null;
   setView(`<div class="top"><button class="back" data-go="dash">← Menu</button><h2>Today</h2></div>
-  <p class="mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p>
+  <p class="mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="orderSwitch"></div>
   <div id="ha"></div>
   <div class="sec">Events</div><div id="te"><p class="mut small">Loading...</p></div>
   <div class="sec">Checklists</div><div id="tl"></div>
   <div class="sec">Other</div><div id="to"></div>`);
+  if(S.role==='owner'||S.role==='manager')mountOrderSwitch(document.getElementById('orderSwitch'));
 
   const evCard=e=>`<div class="card"><div class="mut small">${e.date===t?'Today':dlabel(e.date)}${e.time?' · '+t12(e.time):''}</div><b>${esc(e.title)}</b>${e.location?`<div class="small mut ib">${icon('pin',14)} ${esc(e.location)}</div>`:''}<div><button class="btn sm" data-go="${e.popup?'popload':'load'}" data-arg="${e.id}" data-title="${esc(e.title)}">Load Out Sheet</button></div></div>`;
 

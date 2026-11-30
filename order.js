@@ -73,7 +73,8 @@ function drawStores(list = S.stores, single = false) {
     : "This location isn't taking orders right now."} <a href="order.html">See all locations</a></p>` : "";
   $("storeList").innerHTML = list.map((s) => {
     let badge, sub;
-    if (s.id === POP_UPS && s.nextPop) {
+    if (s.paused) { badge = `<span class="badge shut">Paused</span>`; sub = s.pauseMessage; }
+    else if (s.id === POP_UPS && s.nextPop) {
       badge = s.asap ? `<span class="badge open">Open now</span>` : `<span class="badge later">Pre-order</span>`;
       const more = (s.popups || []).length - 1;
       sub = `${s.asap ? "Today" : "Next"}: ${s.nextPop.day}, ${s.nextPop.hours}${more > 0 ? ` · +${more} more date${more > 1 ? "s" : ""}` : ""}`;
@@ -86,6 +87,8 @@ function drawStores(list = S.stores, single = false) {
       <div class="muted small">${ui.esc(sub)}</div>
     </button>`;
   }).join("") + extra || `<p class="muted center-text">No locations are taking orders right now.</p>`;
+  const paused = list.length && list.every((s) => s.paused);
+  if (paused) $("storeList").insertAdjacentHTML("afterbegin", `<div class="card" style="background:#1F1A14;color:#FBF8F2;border-radius:16px;padding:16px 18px;margin-bottom:12px"><b style="color:#F4B931">Online ordering is paused</b><div style="margin-top:4px">${ui.esc(list[0].pauseMessage)}</div><div class="small" style="margin-top:6px"><a href="popups.html" style="color:#F4B931">Pop-up calendar</a> · <a href="giftcards.html" style="color:#F4B931">Gift cards</a> · <a href="catering.html" style="color:#F4B931">Catering</a></div></div>`);
 }
 
 $("storeList").addEventListener("click", async (e) => {

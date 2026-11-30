@@ -430,6 +430,8 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "igSave") return res.json(await insta.save(b, who));
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
+    if (b.action === "orderingGet") return res.json(await online.getOrdering());
+    if (b.action === "orderingSet") { if (!["owner", "manager"].includes(who.role)) return res.status(403).json({ error: "Only managers can turn online ordering on or off." }); return res.json(await online.setOrdering(b, who)); }
     if (b.action === "slotsGet") return res.json({ perSlot: await online.slotLimit() });
     if (b.action === "slotsSet") {
       const n = Math.max(0, Math.min(200, Math.floor(Number(b.perSlot)) || 0));

@@ -23,6 +23,7 @@ import {showTraining} from './training.js';
 import {showPhoneAlerts,listenForeground} from './phone.js';
 import {showQuotes} from './quotes.js';
 import {showGifts} from './gifts.js';
+import {mountOrderSwitch} from './orderswitch.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL} from './backoffice.js';
 
@@ -53,7 +54,8 @@ const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);
 
 function showDash(){
   const secs=SECTIONS.map(([name,tiles])=>{const t=tiles.filter(x=>seeTile(x[0]));return t.length?`<div class="sec">${name.toUpperCase()}</div><div class="grid">${t.map(x=>`<button class="tile" data-go="${x[0]}"><span>${ic(x[1],26)}</span>${x[2]}</button>`).join('')}</div>`:'';}).join('');
-  setView(`<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div>${canSee('today')?`<div class="grid"><button class="tile wide" data-go="today"><span>${ic('today',24)}</span>Today</button></div>`:''}${secs}`);
+  setView(`<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div><div id="orderSwitch"></div>${canSee('today')?`<div class="grid"><button class="tile wide" data-go="today"><span>${ic('today',24)}</span>Today</button></div>`:''}${secs}`);
+  if(S.role==='owner'||S.role==='manager')mountOrderSwitch(document.getElementById('orderSwitch'));
   if(canSee('today'))watchAlerts(list=>{const el=document.getElementById('dashAlert');if(!el)return;const bad=list.some(a=>a.level==='bad');
     el.innerHTML=list.length?`<button class="card" data-go="today" style="width:100%;text-align:left;border:0;color:inherit;box-shadow:inset 4px 0 0 ${bad?'#ef8a6f':'var(--acc)'},var(--shadow);margin-bottom:12px"><b>${bad?'⚠️':'👀'} ${list.length} thing${list.length>1?'s':''} need${list.length>1?'':'s'} attention</b><div class="mut small">${list.slice(0,2).map(a=>a.text).join(' · ')}</div></button>`:'';});
 }
