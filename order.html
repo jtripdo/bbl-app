@@ -36,6 +36,7 @@
 .split-pay .tips button.on{background:#1F1A14;color:#F4B931}#cardBox{min-height:90px}
 .wallets{display:grid;gap:10px}#apple-pay-button{-webkit-appearance:-apple-pay-button;-apple-pay-button-type:plain;-apple-pay-button-style:black;height:48px;width:100%;border-radius:12px;cursor:pointer}
 #gpayBox{min-height:48px}.or-card{text-align:center;font-size:13px;color:#7a6f60;margin:10px 0 2px}</style>
+<style>.app-link[hidden]{display:none!important}</style>
 </head>
 <body>
   <header class="site-head">
@@ -60,6 +61,7 @@
       <a class="bbl-tag" href="https://instagram.com/{{brand.instagram}}">#{{brand.tagline}}</a>
       <h1>Order ahead.<br><span class="hl">Grab it hot.</span></h1>
       <p class="lede">Pick a spot, build your order, and choose ASAP or a time later today.</p>
+      <a id="getApp" class="app-link" hidden href="bbl.html" style="display:flex;gap:12px;align-items:center;background:#1F1A14;color:#FBF8F2;border-radius:16px;padding:12px 14px;text-decoration:none;margin:0 0 12px;max-width:520px"><img src="bbl-icon-192.png" alt="" width="44" height="44" style="border-radius:11px;flex:none"><span><b style="color:#F4B931">50% off your first order in the BBL app</b><br><span style="font-size:14px">Plus weekly app-only deals. Free, no app store.</span></span></a>
       <p class="small"><a href="group.html"><b>Ordering for the office?</b> Start a group order: everyone picks their own, you pay once.</a></p>
     </div>
     <div class="wrap hide" id="special" style="margin-bottom:18px"></div>
@@ -163,6 +165,7 @@
         <a href="catering.html">Catering</a>
         <a href="rewards.html">Rewards</a>
         <a href="giftcards.html">Gift Cards</a>
+        <a href="bbl.html" class="app-link" hidden>Get the App · 50% off 1st order</a>
       </div>
       <div class="foot-links">
         <div class="eyebrow">Contact</div>

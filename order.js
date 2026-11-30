@@ -1,6 +1,13 @@
 import { functionsBase, squareApplicationId } from "./kiosk-config.js";
 import * as ui from "./kiosk-ui.js";
 import { mountRewards } from "./rewards-ui.js";
+import { inApp, appAcct, mountTabBar } from "./appbar.js";
+
+// Customer app mode (BBL app on the home screen): app deals, signed-in rewards, tab bar.
+const APP = inApp() ? appAcct() : null;
+if (APP) mountTabBar("order");
+if (APP && document.getElementById("getApp")) document.getElementById("getApp").remove();
+const wantReorder = new URLSearchParams(location.search).get("reorder") || "";
 
 const $ = (id) => document.getElementById(id);
 const SCREENS = ["stores", "menu", "cart", "checkout", "done"];
@@ -118,6 +125,19 @@ async function selectStore(store) {
     const ids = new Set(S.menu.items.flatMap((i) => i.variations.filter((v) => !v.soldOut).map((v) => v.id)));
     S.cart = S.cart.filter((l) => ids.has(l.variationId));
     drawMenu();
+    if (pendingReorder && pendingReorder.locationId === store.id) {
+      const lines = pendingReorder.cart; pendingReorder = null;
+      let missing = 0;
+      S.cart = [];
+      for (const l of lines) {
+        const item = S.menu.items.find((i) => i.variations.some((v) => v.id === l.variationId && !v.soldOut));
+        if (!item) { missing++; continue; }
+        const have = new Set(item.modifierLists.flatMap((x) => x.modifiers).map((m) => m.id));
+        addToCart(item, { variationId: l.variationId, qty: l.qty, mods: new Set((l.modifierIds || []).filter((id) => have.has(id))) });
+      }
+      drawCart(); show("cart");
+      if (missing) $("cartLines").insertAdjacentHTML("afterbegin", `<p class="muted small">${missing} item${missing > 1 ? "s" : ""} from that order ${missing > 1 ? "aren't" : "isn't"} on the menu right now.</p>`);
+    }
   } catch (e) {
     $("items").innerHTML = `<p class="error">${ui.esc(e.message)}</p>`;
   }
@@ -228,8 +248,13 @@ async function goCheckout() {
   $("payBtn").disabled = true;
   $("totals").innerHTML = `<div class="muted">Getting your total…</div>`;
   const saved = load("bbl-customer", {});
-  if (!$("custName").value) $("custName").value = saved.name || "";
+  if (!$("custName").value) $("custName").value = saved.name || (APP && APP.name) || "";
   if (!$("custPhone").value) $("custPhone").value = saved.phone || "";
+  if (APP) { // app orders use the signed-in rewards phone (that's how the app deal is checked)
+    $("custPhone").value = `(${APP.phone.slice(0, 3)}) ${APP.phone.slice(3, 6)}-${APP.phone.slice(6)}`;
+    $("custPhone").readOnly = true;
+    $("custPhone").dispatchEvent(new Event("change"));
+  }
   try {
     const [stores, quote] = await Promise.all([
       api("onlineStores"),
@@ -271,7 +296,7 @@ function giftState(q) {
 }
 // Gift card short? Pay the rest right here with a card (Square's card box), plus an optional tip.
 let card = null, cardFor = "", tipPct = 0;
-const tipCents = (q) => Math.round((q.subtotal - (q.discount || 0)) * tipPct / 100);
+const tipCents = (q) => Math.round((q.subtotal - (q.discount || 0) - (q.appOff || 0)) * tipPct / 100);
 $("tipRow").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   tipPct = Number(b.dataset.t);
@@ -334,6 +359,7 @@ function drawTotals(q) {
   $("payNote").textContent = g.on && g.covers ? "Your gift card pays for this order. No card needed." : g.on ? `Your gift card pays ${ui.fmt(g.bal)}. Your card pays the other ${ui.fmt(rest)}${tip ? ` plus a ${ui.fmt(tip)} tip` : ""}.` : "Next you'll pay on Square's secure checkout: Apple Pay, Google Pay, Cash App or card. You can add a tip there.";
   $("totals").innerHTML = `
     <div><span>Subtotal</span><span>${ui.fmt(q.subtotal)}</span></div>
+    ${q.appOff ? `<div><span>📱 ${ui.esc(q.appLabel ? "App · " + q.appLabel : "App deal")}</span><span>−${ui.fmt(q.appOff)}</span></div>` : ""}
     ${q.discount ? `<div><span>BBL Rewards</span><span>−${ui.fmt(q.discount)}</span></div>` : ""}
     <div><span>Tax</span><span>${ui.fmt(q.tax)}</span></div>
     <div class="grand"><span>Total</span><span>${ui.fmt(q.total)}</span></div>`;
@@ -341,7 +367,7 @@ function drawTotals(q) {
 // Rewards: re-price when a reward is applied or removed.
 let requoteSeq = 0;
 const rewards = mountRewards($("rewardsBox"), {
-  phoneInput: $("custPhone"), nameInput: $("custName"), allowRedeem: true,
+  phoneInput: $("custPhone"), nameInput: $("custName"), allowRedeem: true, app: APP,
   onChange: async () => {
     if (!S.store || $("checkout").classList.contains("hide")) return;
     const my = ++requoteSeq;
@@ -438,5 +464,16 @@ async function showPaid() {
 $("doneBtn").addEventListener("click", () => { $("tracker").innerHTML = ""; $("doneOrder").textContent = ""; $("doneWhen").textContent = ""; $("doneWhere").textContent = ""; loadStores(); });
 
 // ---------- boot ----------
+let pendingReorder = null;
+async function startReorder() {
+  try {
+    const r = await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reorder", token: APP.token, orderId: wantReorder }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    pendingReorder = d; wantLoc = d.locationId;
+  } catch (e) { /* just start a fresh order */ }
+  loadStores();
+}
 if (new URLSearchParams(location.search).get("paid")) showPaid();
+else if (APP && wantReorder) startReorder();
 else loadStores();

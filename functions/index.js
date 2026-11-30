@@ -21,6 +21,7 @@ const gbp = require("./gbp");
 const groups = require("./groups");
 const insta = require("./insta");
 const ai = require("./ai");
+const appSpecials = require("./appspecials");
 const vouchers = require("./vouchers");
 const giftcards = require("./giftcards");
 
@@ -289,10 +290,21 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
       case "giftAdd": { const p = await loyalty.tokenPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await giftcards.addToWallet(p, b.code)); }
       case "giftSend": { const p = await loyalty.tokenPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); const a = await loyalty.account(b.token); return res.json(await giftcards.sendFromWallet(p, b, a.name)); }
       case "subscribe": return res.json(await loyalty.subscribe(b.email, b.name, "popups"));
+      // ---- customer app ----
+      case "appJoin": return res.json(await loyalty.join({ ...b, source: "app" }));
+      case "appGate": return res.json({ ok: await appSpecials.canUseApp(b.phone) });
+      case "appVerify": if (!(await appSpecials.canUseApp(b.phone))) throw new loyalty.RewardsError("The BBL app is almost here! It isn't open yet."); return res.json(await loyalty.verifyCode(b.phone, b.code, { app: true }));
+      case "appSignOut": return res.json(await loyalty.signOutToken(b.token));
+      case "myOrders": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await online.myOrders(p)); }
+      case "appOffer": return res.json(await appSpecials.publicOffer());
+      case "appSpecials": { if (!(await loyalty.appPhone(b.token))) throw new loyalty.RewardsError("Please sign in again."); return res.json(await appSpecials.live()); }
+      case "appPushOn": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await appSpecials.pushOn(p, b.pushToken)); }
+      case "appPushOff": return res.json(await appSpecials.pushOff(b.pushToken));
+      case "reorder": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await online.reorderCart(p, b.orderId)); }
       default: return res.status(400).json({ error: "Unknown action." });
     }
   } catch (err) {
-    if (err instanceof loyalty.RewardsError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof loyalty.RewardsError || err instanceof mail.MailNotReady || err instanceof mail.MailOff || err instanceof kiosk.UserError || err instanceof appSpecials.SpecialError) return res.status(400).json({ error: err.message });
     logger.error("Rewards failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
@@ -354,6 +366,8 @@ exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSecond
   await insta.feed().catch((e) => logger.warn("Instagram feed refresh failed", { err: e.message }));
   // Post website pop-ups to the Google Business Profile (once connected and approved).
   await gbp.sync().catch((e) => logger.error("Google post sync failed", { err: e.message }));
+  // App-only specials whose start time arrived: send their phone notification.
+  await appSpecials.sendDue().catch((e) => logger.error("App special notifications failed", { err: e.message }));
 });
 
 // 15a) 7 AM on pop-up days: "we're out today" email.
@@ -427,6 +441,13 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "voucherUse") return res.json(await vouchers.useInPerson(b, who));
     if (b.action === "igStatus") return res.json(await insta.status());
     if (b.action === "aiCaption") return res.json(await ai.caption(b));
+    if (b.action === "aiSpecial") return res.json(await ai.special(b));
+    if (b.action === "appSpecials") return res.json(await appSpecials.list());
+    if (b.action === "appLaunchSet") { if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can launch the app." }); return res.json(await appSpecials.setLaunch(b, who)); }
+    if (b.action === "appOfferSet") { if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can change the app deal." }); return res.json(await appSpecials.setOffer(b)); }
+    if (b.action === "appSpecialSave") return res.json(await appSpecials.save(b, who));
+    if (b.action === "appSpecialDelete") return res.json(await appSpecials.remove(b.id));
+    if (b.action === "appSpecialEnd") return res.json(await appSpecials.endNow(b.id));
     if (b.action === "igSave") return res.json(await insta.save(b, who));
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
@@ -460,7 +481,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }

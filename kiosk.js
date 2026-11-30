@@ -3,6 +3,10 @@ import * as ui from "./kiosk-ui.js";
 import { mountRewards } from "./rewards-ui.js";
 import { renderSpecial } from "./special.js";
 
+// "Get the app" on the thank-you screen, once the app is live (team app → App Specials → Go live).
+fetch(`${cfg.functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "appOffer" }) })
+  .then((r) => r.json()).then((o) => { const el = document.getElementById("appPromo"); if (el && o.live) el.hidden = false; }).catch(() => {});
+
 const $ = (id) => document.getElementById(id);
 const SCREENS = ["setup", "attract", "menu", "cart", "checkout", "qr", "done"];
 

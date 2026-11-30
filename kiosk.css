@@ -139,3 +139,9 @@ a.ghost { text-decoration: none; }
 .hold-ring.on { opacity: 1; animation: holdfill 2s linear forwards; }
 @property --p { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 @keyframes holdfill { to { --p: 100%; } }
+
+/* "Get the app" on the thank-you screen */
+.app-promo[hidden]{display:none}
+.app-promo{display:flex;gap:18px;align-items:center;text-align:left;background:var(--ink,#1F1A14);color:#FBF8F2;border-radius:22px;padding:16px 22px 16px 16px;margin:18px auto 22px;max-width:520px}
+.app-promo img{width:120px;height:120px;border-radius:12px;background:#fff;padding:6px;flex:none}
+.app-promo b{display:block;font-size:24px;color:var(--butter,#F4B931);margin-bottom:4px}.app-promo span{font-size:17px;line-height:1.35}

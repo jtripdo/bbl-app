@@ -12,4 +12,5 @@ import {mountTracker} from './track.js';
 const o=new URLSearchParams(location.search).get('o')||'';
 document.getElementById('t').textContent=o?`Order #${o.slice(-4).toUpperCase()}`:'Order not found';
 mountTracker(document.getElementById('tracker'),o);
-</script></body></html>
+</script>  <script type="module" src="appbar.js"></script>
+</body></html>

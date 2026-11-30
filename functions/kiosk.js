@@ -240,10 +240,14 @@ async function quote(locationId, cart, rewards) {
   delete draft.metadata;
   const data = await square("POST", "/orders/calculate", { order: draft });
   const o = data.order;
+  const appD = (o.discounts || []).find((d) => d.uid === "bbl-app");
+  const appOff = appD ? money(appD.applied_money) || 0 : 0;
   return {
     subtotal: money(o.total_money) - (money(o.total_tax_money) || 0) + (money(o.total_discount_money) || 0),
     tax: money(o.total_tax_money) || 0,
-    discount: money(o.total_discount_money) || 0,
+    discount: (money(o.total_discount_money) || 0) - appOff,
+    appOff,
+    appLabel: appD ? String(appD.name || "").replace(/^BBL App(: | deal: )?/, "") : "",
     total: money(o.total_money),
   };
 }

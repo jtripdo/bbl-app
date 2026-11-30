@@ -104,6 +104,15 @@ export async function getNextPopup() {
   } catch (e) { return null; }
 }
 
+// Every upcoming pop-up, soonest first (customer app's Pop-ups tab).
+export async function getPopups() {
+  try {
+    const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const snap = await getDocs(query(collection(db(), "events"), where("popup", "==", true)));
+    return snap.docs.map((x) => x.data()).filter((e) => e.active !== false && e.date >= key).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  } catch (e) { return null; }
+}
+
 // Menu board settings (team app → Website → Menu board).
 export async function getBoard() {
   try {

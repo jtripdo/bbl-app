@@ -1,0 +1,16 @@
+{
+  "id": "bbl-customer-app",
+  "name": "{{brand.name}}",
+  "short_name": "BBL",
+  "description": "Order ahead, 50% off your first order, weekly app-only deals, and live order tracking.",
+  "start_url": "bbl.html?src=homescreen",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EDE3CC",
+  "theme_color": "#EDE3CC",
+  "icons": [
+    { "src": "bbl-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "bbl-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "bbl-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
