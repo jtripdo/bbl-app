@@ -14,7 +14,12 @@ const idOf = (token) => crypto.createHash("sha256").update(token).digest("hex").
 // ---------- app offer (owner settings) ----------
 // First app order: firstPct% off, up to firstCap cents. After that: ongoingPct% off every app order (0 = none),
 // double points in the app, and whatever deals the live App Specials carry.
-const OFFER = { firstPct: 50, firstCap: 1000, ongoingPct: 0, doublePoints: true };
+const OFFER = { firstPct: 50, firstCap: 1000, ongoingPct: 0, doublePoints: false, doubleFrom: "", doubleUntil: "" };
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "{{brand.timezone}}" });
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+// Double points only runs between its dates (it always has an end date).
+const doubleOn = (o) => !!(o.doublePoints && o.doubleUntil && today() <= o.doubleUntil && (!o.doubleFrom || today() >= o.doubleFrom));
+const shortDay = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 let offerCache = null, offerAt = 0;
 async function getOffer() {
   if (offerCache && Date.now() - offerAt < 60000) return offerCache;
@@ -24,7 +29,15 @@ async function getOffer() {
 }
 async function setOffer(b) {
   const n = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
-  const o = { firstPct: n(b.firstPct, 0, 100), firstCap: n(Number(b.firstCapDollars) * 100, 0, 100000), ongoingPct: n(b.ongoingPct, 0, 50), doublePoints: !!b.doublePoints };
+  const o = { firstPct: n(b.firstPct, 0, 100), firstCap: n(Number(b.firstCapDollars) * 100, 0, 100000), ongoingPct: n(b.ongoingPct, 0, 50), doublePoints: !!b.doublePoints, doubleFrom: "", doubleUntil: "" };
+  if (o.doublePoints) {
+    const f = String(b.doubleFrom || ""), u = String(b.doubleUntil || "");
+    if (!DAY.test(u)) throw new SpecialError("Pick the last day of double points.");
+    if (f && !DAY.test(f)) throw new SpecialError("Pick a start date for double points, or leave it blank to start today.");
+    if (f && u < f) throw new SpecialError("Double points can't end before it starts.");
+    if (u < today()) throw new SpecialError("That end date already passed.");
+    o.doubleFrom = f; o.doubleUntil = u;
+  }
   await db().collection("settings").doc("appOffer").set(o);
   offerCache = null;
   return getOffer();
@@ -32,10 +45,13 @@ async function setOffer(b) {
 // What customers read about the app (install page, app home).
 function offerText(o) {
   const first = o.firstPct ? `${o.firstPct}% off your first order${o.firstCap ? ` (up to $${(o.firstCap / 100).toFixed(0)} off)` : ""}` : "";
-  const after = [o.ongoingPct ? `${o.ongoingPct}% off every order` : "", o.doublePoints ? "double points" : "", "app-only deals"].filter(Boolean);
+  const after = [o.ongoingPct ? `${o.ongoingPct}% off every order` : "", doubleOn(o) ? `double points through ${shortDay(o.doubleUntil)}` : "", "app-only deals"].filter(Boolean);
   return { first, after, headline: o.firstPct ? `${o.firstPct}% off your first order` : o.ongoingPct ? `${o.ongoingPct}% off every order` : "App-only deals" };
 }
-async function publicOffer() { const o = await getOffer(); return { ...o, ...offerText(o) }; }
+async function publicOffer() { const o = await getOffer(); return { ...o, doubleActive: doubleOn(o) || !!(await liveDouble()), ...offerText(o) }; }
+// Is double points on for app orders right now? (app deal dates, or a live "double points" special)
+async function liveDouble() { return (await liveDeals()).find((x) => x.deal.type === "points2x") || null; }
+async function appDoubleNow() { return doubleOn(await getOffer()) || !!(await liveDouble()); }
 
 // Deals on live specials, applied automatically to app orders. One deal per order (the biggest).
 let dealCache = { at: 0, list: [] };
@@ -52,6 +68,7 @@ async function bestDeal(cart, lineInfo, sub) {
   for (const x of await liveDeals()) {
     const d = x.deal;
     let amt = 0;
+    if (d.type === "points2x") continue; // not money off: handled as double points
     if (d.type === "pct") amt = Math.round((sub * d.value) / 100);
     else if (d.type === "off") amt = sub >= (d.min || 0) ? Math.min(d.value, sub) : 0;
     else if (d.type === "item") for (const l of cart || []) { const li = lineInfo(l); if (li && li.item.id === d.itemId) amt += Math.min(li.unit, d.value) * Math.max(1, Math.min(99, Number(l.qty) || 1)); }
@@ -61,6 +78,7 @@ async function bestDeal(cart, lineInfo, sub) {
 }
 function dealText(d) {
   if (!d || !d.type) return "";
+  if (d.type === "points2x") return "Double points on app orders";
   if (d.type === "pct") return `${d.value}% off your order`;
   if (d.type === "off") return `$${(d.value / 100).toFixed(2).replace(/\.00$/, "")} off your order${d.min ? ` of $${(d.min / 100).toFixed(0)}+` : ""}`;
   return `$${(d.value / 100).toFixed(2).replace(/\.00$/, "")} off ${d.itemName || "the special item"}`;
@@ -88,7 +106,8 @@ async function save(b, who) {
   const ref = b.id ? db().collection("appSpecials").doc(String(b.id)) : db().collection("appSpecials").doc();
   const cur = b.id ? (await ref.get()).data() || {} : {};
   let deal = null;
-  if (b.deal && ["pct", "off", "item"].includes(b.deal.type)) {
+  if (b.deal && b.deal.type === "points2x") { if (!endMs) throw new SpecialError("A double points special needs an end time."); deal = { type: "points2x" }; }
+  else if (b.deal && ["pct", "off", "item"].includes(b.deal.type)) {
     const v = Number(b.deal.value);
     if (b.deal.type === "pct") { if (!(v >= 1 && v <= 100)) throw new SpecialError("Pick a % off from 1 to 100."); deal = { type: "pct", value: Math.round(v) }; }
     else {
@@ -167,4 +186,4 @@ async function sendDue() {
   for (const d of s.docs) { const x = d.data(); if (!x.sentAt && x.startMs <= now && (!x.endMs || x.endMs > now)) await sendOne(d.id).catch(() => {}); }
 }
 
-module.exports = { getOffer, setOffer, publicOffer, bestDeal, dealText, SpecialError, list, save, remove, endNow, live, pushOn, pushOff, sendDue };
+module.exports = { appDoubleNow, getOffer, setOffer, publicOffer, bestDeal, dealText, SpecialError, list, save, remove, endNow, live, pushOn, pushOff, sendDue };

@@ -23,7 +23,7 @@ async function api(body) {
 }
 const LOGO = `<img src="logo-ink.png" alt="{{brand.name}}">`;
 // The app deal in words (owner can change it in the team app).
-let OFFER = { firstPct: 50, first: "50% off your first order (up to $10 off)", after: ["double points", "app-only deals"], headline: "50% off your first order" };
+let OFFER = { firstPct: 50, first: "50% off your first order (up to $10 off)", after: ["app-only deals"], headline: "50% off your first order", doubleActive: false };
 async function loadOffer() {
   try { const r = await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "appOffer" }) }); if (r.ok) OFFER = await r.json(); } catch (e) {}
 }
@@ -54,7 +54,7 @@ function showInstall() {
     <div class="howvid"><video id="howVid" src="how-${kind}.mp4" poster="how-${kind}.jpg" autoplay muted loop playsinline preload="auto" aria-label="How to add the BBL app to your home screen"></video></div>
     <button class="btn dark full heaven" id="heaven">Take me to butter heaven 🧈</button>
     ${steps}
-    <div class="card"><b>What you get</b><div class="small" style="margin-top:6px;line-height:1.7">${OFFER.first ? `🧈 ${esc(OFFER.first)}<br>` : ""}🏷️ App-only deals every week${OFFER.doublePoints !== false ? "<br>⭐ Double points on app orders" : ""}${OFFER.ongoingPct ? `<br>💸 ${OFFER.ongoingPct}% off every app order` : ""}<br>⏱️ Order ahead, watch it go from grill to ready<br>🔁 Order your usual again in two taps<br>🎁 Your gift cards, ready at checkout</div></div>
+    <div class="card"><b>What you get</b><div class="small" style="margin-top:6px;line-height:1.7">${OFFER.first ? `🧈 ${esc(OFFER.first)}<br>` : ""}🏷️ App-only deals every week${OFFER.doubleActive ? "<br>⭐ Double points on app orders right now" : ""}${OFFER.ongoingPct ? `<br>💸 ${OFFER.ongoingPct}% off every app order` : ""}<br>⏱️ Order ahead, watch it go from grill to ready<br>🔁 Order your usual again in two taps<br>🎁 Your gift cards, ready at checkout</div></div>
     <p class="small mut">Just want to order now? <a href="order.html">Order on the website</a></p>
     <div id="shareHint" class="share-hint hide" role="dialog" aria-label="Add to Home Screen"><div class="sh-card"><b class="h h2">tap share ↓</b><p>Tap ${share} <b>Share</b> at the bottom of Safari, then <b>Add to Home Screen</b>, then <b>Add</b>.</p><button class="btn butter" id="shClose">Got it</button></div><div class="sh-arrow">⬇</div></div>`;
   const v = $("howVid"); if (v) { v.muted = true; v.play().catch(() => {}); }
@@ -230,7 +230,7 @@ async function drawHome() {
     <h1 class="h h2">hey ${esc(first(a.name) || "there")}.</h1>
     <p class="mut" style="margin:4px 0 14px">What are we eating?</p>
     <div id="hSpecials"></div>
-    <a class="order-cta" href="order.html?app=1"><span class="off" id="ctaOff">${ACC && ACC.appFirstUsed ? (OFFER.ongoingPct ? `${OFFER.ongoingPct}% OFF` : OFFER.doublePoints !== false ? "2× POINTS" : "APP DEALS") : OFFER.firstPct ? `${OFFER.firstPct}% OFF 1ST ORDER` : "APP DEALS"}</span>
+    <a class="order-cta" href="order.html?app=1"><span class="off" id="ctaOff">${ACC && ACC.appFirstUsed ? (OFFER.ongoingPct ? `${OFFER.ongoingPct}% OFF` : OFFER.doubleActive ? "2× POINTS" : "APP DEALS") : OFFER.firstPct ? `${OFFER.firstPct}% OFF 1ST ORDER` : "APP DEALS"}</span>
       <div class="h h1">order now.</div><div style="font-weight:600;margin-top:6px">Pasta Packs or a pop-up · pickup ASAP or later</div></a>
     <div class="tiles"><a class="tile ink" href="#popups" data-tab="popups" id="hPop"><span class="tiny">NEXT POP-UP</span><b class="h h3">see dates</b><span class="small">Pre-order · directions</span></a>
       <a class="tile" href="#catering" data-tab="catering"><span class="tiny">CATERING</span><b class="h h3">feed a crowd</b><span class="small">No minimum · 15% back</span></a></div>
@@ -238,7 +238,7 @@ async function drawHome() {
   loadSpecials();
   bellCard($("hBell"), true);
   account().then((m) => {
-    if ($("ctaOff") && m.appFirstUsed) $("ctaOff").textContent = OFFER.ongoingPct ? `${OFFER.ongoingPct}% OFF` : OFFER.doublePoints !== false ? "2× POINTS" : "APP DEALS";
+    if ($("ctaOff") && m.appFirstUsed) $("ctaOff").textContent = OFFER.ongoingPct ? `${OFFER.ongoingPct}% OFF` : OFFER.doubleActive ? "2× POINTS" : "APP DEALS";
     const pct = Math.min(100, Math.round((m.points / m.rewardPoints) * 100));
     const left = Math.max(0, m.rewardPoints - m.points);
     $("hPts").innerHTML = `<a class="card" href="#rewards" data-tab="rewards" style="display:block;text-decoration:none">

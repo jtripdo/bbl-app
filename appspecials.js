@@ -6,6 +6,7 @@ import {functionsBase} from './kiosk-config.js';
 const when=ms=>ms?new Date(ms).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
 const localInput=ms=>{const d=new Date(ms-new Date(ms).getTimezoneOffset()*60000);return d.toISOString().slice(0,16);};
 const LINKS=[['order','Order now (menu)'],['popups','Pop-up dates'],['catering','Catering'],['giftcards','Gift cards'],['none','No button']];
+const fmtDay=d=>new Date(d+'T12:00:00').toLocaleDateString([], {month:'short',day:'numeric'});
 const STATE={live:['Live','good'],scheduled:['Scheduled','warn'],ended:['Ended','mut']};
 
 // Shrinks a photo to a JPEG the app loads fast.
@@ -44,7 +45,7 @@ function form(x){
     <input id="asNote" placeholder="What should it say? (e.g. new hot honey biscuit, today only)" style="margin-top:6px;width:100%">
     <p class="small" id="asAiMsg" style="margin:4px 0 0"></p>
     <label class="small">App-only deal (applied automatically at app checkout)</label>
-    <select id="asDealType"><option value="">No deal, just an announcement</option><option value="pct">% off the whole order</option><option value="off">$ off the whole order</option><option value="item">$ off one menu item</option></select>
+    <select id="asDealType"><option value="">No deal, just an announcement</option><option value="pct">% off the whole order</option><option value="off">$ off the whole order</option><option value="item">$ off one menu item</option><option value="points2x">Double points on app orders</option></select>
     <div id="asDealBox"></div>
     <label class="small">Button</label><select id="asLink">${LINKS.map(([v,l])=>`<option value="${v}" ${(x.link||'order')===v?'selected':''}>${l}</option>`).join('')}</select>
     <label class="small">Starts</label><input type="datetime-local" id="asStart" value="${localInput(start)}" style="width:100%;box-sizing:border-box">
@@ -57,6 +58,7 @@ function form(x){
   const d0=x.deal||{};
   const drawDeal=async()=>{const t=$('#asDealType').value,box=$('#asDealBox');
     if(!t){box.innerHTML='';return;}
+    if(t==='points2x'){box.innerHTML='<p class="mut small" style="margin:4px 0 0">App orders earn double points while this special is live. <b>Set an end time below</b> (required).</p>';return;}
     const v=d0.type===t?(t==='pct'?d0.value:(d0.value/100)):'';
     box.innerHTML=t==='pct'?`<div style="display:flex;gap:8px;align-items:center"><input id="asDealVal" type="number" min="1" max="100" value="${esc(v)}" placeholder="20" style="flex:1"><span>% off</span></div>`
       :t==='off'?`<div style="display:flex;gap:8px;align-items:center"><span>$</span><input id="asDealVal" type="number" step="0.25" min="0.25" value="${esc(v)}" placeholder="3" style="flex:1"><span>off orders of $</span><input id="asDealMin" type="number" min="0" value="${esc(d0.min?d0.min/100:'')}" placeholder="0" style="flex:1"><span>+</span></div>`
@@ -67,7 +69,7 @@ function form(x){
   };
   if(d0.type){$('#asDealType').value=d0.type;}
   $('#asDealType').onchange=drawDeal;drawDeal();
-  const dealVal=()=>{const t=$('#asDealType').value;if(!t)return null;const it=$('#asDealItem');
+  const dealVal=()=>{const t=$('#asDealType').value;if(!t)return null;if(t==='points2x')return{type:t};const it=$('#asDealItem');
     return {type:t,value:+$('#asDealVal').value,min:$('#asDealMin')?+$('#asDealMin').value:0,itemId:it?it.value:'',itemName:it&&it.selectedIndex>0?it.options[it.selectedIndex].text:''};};
   $('#asFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{img=await shrink(f);$('#asPhLbl').textContent='Change photo';$('#asImg').innerHTML=`<img src="${img}" alt="" style="width:100%;border-radius:12px;display:block">`;}catch(err){alert(err.message);}};
   const ni=$('#asNoImg');if(ni)ni.onclick=()=>{img='';$('#asImg').innerHTML='';ni.remove();};
@@ -91,7 +93,7 @@ function shrinkData(src){return new Promise(ok=>{const i=new Image();i.onload=()
 // Owner: the app's standing deal (first order, ongoing %, double points).
 function drawOffer(o){
   const el=$('#asOffer');if(!el)return;
-  const summary=[o.firstPct?`<b>${o.firstPct}% off</b> the first app order${o.firstCap?` (up to $${(o.firstCap/100).toFixed(0)})`:''}`:'',o.ongoingPct?`<b>${o.ongoingPct}% off</b> every app order after`:'',o.doublePoints?'<b>double points</b> on app orders':''].filter(Boolean).join(', ')||'No standing app deal';
+  const summary=[o.firstPct?`<b>${o.firstPct}% off</b> the first app order${o.firstCap?` (up to $${(o.firstCap/100).toFixed(0)})`:''}`:'',o.ongoingPct?`<b>${o.ongoingPct}% off</b> every app order after`:'',o.doublePoints&&o.doubleUntil?`<b>double points</b> ${o.doubleFrom?'from '+fmtDay(o.doubleFrom)+' ':''}through ${fmtDay(o.doubleUntil)}`:''].filter(Boolean).join(', ')||'No standing app deal';
   if(S.role!=='owner'){el.innerHTML=`<div class="card"><div class="mut small">App deal</div><div class="small">${summary}, plus your app specials.</div></div>`;return;}
   el.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>App deal</b><button class="btn ghost sm" id="aoEdit">Change</button></div>
     <div class="small" style="margin-top:4px">${summary}, plus your app specials.</div>
@@ -99,9 +101,13 @@ function drawOffer(o){
       <label class="small">First app order: % off</label><input id="aoFirst" type="number" min="0" max="100" value="${o.firstPct??50}">
       <label class="small">…up to this many dollars off (0 = no limit)</label><input id="aoCap" type="number" min="0" value="${((o.firstCap??1000)/100)}">
       <label class="small">Every app order after that: % off (0 = none)</label><input id="aoOn" type="number" min="0" max="50" value="${o.ongoingPct??0}">
-      <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="aoPts" ${o.doublePoints!==false?'checked':''} style="width:auto;margin:0"> Double points on app orders</label>
+      <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="aoPts" ${o.doublePoints?'checked':''} style="width:auto;margin:0"> Double points on app orders, for a set time</label>
+      <div id="aoDates" ${o.doublePoints?'':'hidden'}><label class="small">Starts (blank = today)</label><input type="date" id="aoFrom" value="${esc(o.doubleFrom||'')}" style="width:100%;box-sizing:border-box">
+      <label class="small">Last day</label><input type="date" id="aoUntil" value="${esc(o.doubleUntil||'')}" style="width:100%;box-sizing:border-box">
+      <p class="mut small" style="margin:4px 0 0">It turns off by itself after the last day. For a quick one (like a double points weekend), you can also make a special with the "Double points" deal.</p></div>
       <p class="mut small">Catering orders never get these. Changes show up in the app within a minute.</p>
       <button class="btn full" id="aoSave">Save app deal</button><p class="small" id="aoMsg"></p></div></div>`;
   $('#aoEdit').onclick=()=>{$('#aoBox').hidden=!$('#aoBox').hidden;};
-  $('#aoSave').onclick=async()=>{try{const r=await growthApi('appOfferSet',{firstPct:$('#aoFirst').value,firstCapDollars:$('#aoCap').value,ongoingPct:$('#aoOn').value,doublePoints:$('#aoPts').checked});DATA.offer=r;drawOffer(r);}catch(e){$('#aoMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
+  $('#aoPts').onchange=()=>{$('#aoDates').hidden=!$('#aoPts').checked;};
+  $('#aoSave').onclick=async()=>{try{const r=await growthApi('appOfferSet',{firstPct:$('#aoFirst').value,firstCapDollars:$('#aoCap').value,ongoingPct:$('#aoOn').value,doublePoints:$('#aoPts').checked,doubleFrom:$('#aoFrom').value,doubleUntil:$('#aoUntil').value});DATA.offer=r;drawOffer(r);}catch(e){$('#aoMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
 }

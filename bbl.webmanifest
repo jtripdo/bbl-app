@@ -2,7 +2,7 @@
   "id": "bbl-customer-app",
   "name": "{{brand.name}}",
   "short_name": "BBL",
-  "description": "Order ahead, 50% off your first order, app-only deals, double points, and live order tracking.",
+  "description": "Order ahead, 50% off your first order, weekly app-only deals, and live order tracking.",
   "start_url": "bbl.html?src=homescreen",
   "scope": "./",
   "display": "standalone",

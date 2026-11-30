@@ -346,6 +346,7 @@ async function forCheckout(loyalty, menu, cart, dryRun) {
       }
     }
     out.metadata.app = "1";
+    if (await sp.appDoubleNow()) out.metadata.appDouble = "1"; // double points (decided when they order)
     if (best && best.amt > 0 && room > 0) {
       out.discounts.unshift({ uid: "bbl-app", name: best.name.slice(0, 200), amount_money: { amount: Math.min(best.amt, room), currency: "USD" }, scope: "ORDER" });
       if (best.first) out.metadata.appFirst = "1";
@@ -408,7 +409,7 @@ async function onOrder(order) {
   const n = order.net_amounts || {};
   const fees = (order.line_items || []).filter((li) => li.name === "Delivery fee").reduce((a, li) => a + cents(li.total_money), 0);
   const base = cents(n.total_money || order.total_money) - cents(n.tax_money || order.total_tax_money) - cents(n.tip_money || order.total_tip_money) - fees;
-  const appDouble = meta.app === "1" && (await require("./appspecials").getOffer().catch(() => ({}))).doublePoints;
+  const appDouble = meta.app === "1" && meta.appDouble === "1";
   const mult = order.location_id === POP_UPS || appDouble ? 2 : 1;
   const pts = Math.max(0, Math.floor(base / 100) * POINTS_PER_DOLLAR * mult);
   let referral = null;
@@ -477,7 +478,7 @@ async function orderConfirmed(order) {
 
 // "Get the app" box for customer emails (skipped when they already ordered in the app).
 function appPromo() {
-  return `<div style="background:#1F1A14;color:#FBF8F2;border-radius:14px;padding:14px 16px;margin:18px 0 6px"><b style="color:#F4B931;font-size:16px">📱 50% off your first app order</b><br><span style="font-size:14px">Get the free BBL app for half off your first order, app-only deals and double points. It goes right on your home screen.</span><br>${mail.button(`${mail.SITE}/bbl.html`, "Get the BBL app")}</div>`;
+  return `<div style="background:#1F1A14;color:#FBF8F2;border-radius:14px;padding:14px 16px;margin:18px 0 6px"><b style="color:#F4B931;font-size:16px">📱 50% off your first app order</b><br><span style="font-size:14px">Get the free BBL app for half off your first order and weekly app-only deals. It goes right on your home screen.</span><br>${mail.button(`${mail.SITE}/bbl.html`, "Get the BBL app")}</div>`;
 }
 
 // Kitchen bumped the ticket: tell members their order is ready (+ review ask).
