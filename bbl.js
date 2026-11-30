@@ -25,7 +25,7 @@ const LOGO = `<img src="logo-ink.png" alt="{{brand.name}}">`;
 // The app deal in words (owner can change it in the team app).
 let OFFER = { firstPct: 50, first: "50% off your first order (up to $10 off)", after: ["app-only deals"], headline: "50% off your first order", doubleActive: false };
 async function loadOffer() {
-  try { const r = await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "appOffer" }) }); if (r.ok) OFFER = await r.json(); } catch (e) {}
+  try { const r = await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "appOffer" }) }); if (r.ok) { const o = await r.json(); OFFER = { ...OFFER, ...o, after: Array.isArray(o.after) ? o.after : OFFER.after }; } } catch (e) {}
 }
 const afterText = () => OFFER.after.join(", ").replace(/, ([^,]*)$/, " and $1");
 
@@ -74,7 +74,10 @@ const SI = { phone: "", info: null, codeSent: false, err: "", busy: false };
 function showSignIn() {
   const i = SI.info;
   let body;
-  if (!SI.phone || !i) {
+  if (SI.soon) {
+    body = `<p style="margin:0"><b>The BBL app is almost here!</b></p><p class="small mut" style="margin:6px 0 12px">We're putting the finishing touches on it. Follow <a href="https://instagram.com/{{brand.instagram}}">@{{brand.instagram}}</a> to hear the moment it's live. Until then, you can <a href="order.html">order on the website</a>.</p>
+      <button class="btn full" id="siBack">Try a different number</button>`;
+  } else if (!SI.phone || !i) {
     body = `<label class="f" for="siPhone">Your phone number</label>
       <input id="siPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(813) 555-0123" value="${esc(SI.phone ? pretty(SI.phone) : "")}">
       <button class="btn dark full" id="siNext" style="margin-top:12px">Continue</button>
@@ -112,8 +115,10 @@ app.addEventListener("click", async (e) => {
     if (b.id === "siNext") {
       const p = digits($("siPhone").value);
       if (p.length !== 10) throw new Error("Please enter a 10-digit phone number.");
+      // Before launch only tester phones can sign in (team app → App Specials → App launch).
+      if (!(await api({ action: "appGate", phone: p })).ok) { SI.soon = true; busy(false); return showSignIn(); }
       SI.phone = p; SI.info = await api({ action: "peek", phone: p });
-    } else if (b.id === "siBack") { Object.assign(SI, { phone: "", info: null, codeSent: false }); }
+    } else if (b.id === "siBack") { Object.assign(SI, { phone: "", info: null, codeSent: false, soon: false }); }
     else if (b.id === "siJoin") {
       const name = $("jName").value.trim(), email = $("jEmail").value.trim();
       if (!name) throw new Error("Please add your name.");

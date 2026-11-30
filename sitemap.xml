@@ -10,5 +10,4 @@
   <url><loc>https://{{brand.domain}}/about.html</loc></url>
   <url><loc>https://{{brand.domain}}/group.html</loc></url>
   <url><loc>https://{{brand.domain}}/giftcards.html</loc></url>
-  <url><loc>https://{{brand.domain}}/bbl.html</loc></url>
 </urlset>

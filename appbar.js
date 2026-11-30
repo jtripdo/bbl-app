@@ -40,6 +40,20 @@ export function mountTabBar(active, onTab) {
   document.body.classList.add("bbl-in-app");
 }
 export function setActive(t) { document.querySelectorAll("#bblTabs a").forEach((a) => { a.classList.toggle("on", a.dataset.t === t); if (a.dataset.t === t) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
+// The app's links on the website stay hidden until the owner taps "Go live" in the team app.
+export async function appIsLive() {
+  try { const c = JSON.parse(sessionStorage.getItem("bbl-app-live") || "null"); if (c && Date.now() - c.at < 600000) return c.live; } catch (e) {}
+  try {
+    const { functionsBase } = await import("./kiosk-config.js");
+    const r = await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "appOffer" }) });
+    const live = r.ok ? !!(await r.json()).live : false;
+    try { sessionStorage.setItem("bbl-app-live", JSON.stringify({ live, at: Date.now() })); } catch (e) {}
+    return live;
+  } catch (e) { return false; }
+}
+const reveal = () => document.querySelectorAll(".app-link[hidden]").forEach((a) => a.removeAttribute("hidden"));
+if (document.querySelector(".app-link") || document.readyState === "loading") appIsLive().then((l) => { if (!l) return; if (document.readyState === "loading") addEventListener("DOMContentLoaded", reveal); else reveal(); });
+
 // Site pages (catering, gift cards, pop-ups…) opened from inside the app get the tab bar too.
 if (!/\/(bbl|order)\.html$/.test(location.pathname) && inApp()) {
   const go = () => mountTabBar(/popups/.test(location.pathname) ? "popups" : /rewards/.test(location.pathname) ? "rewards" : "more");

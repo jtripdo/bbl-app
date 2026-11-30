@@ -11,6 +11,29 @@ const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().
 const LINKS = { order: "order.html?app=1", popups: "bbl.html#popups", catering: "bbl.html#catering", giftcards: "giftcards.html", none: "" };
 const idOf = (token) => crypto.createHash("sha256").update(token).digest("hex").slice(0, 40);
 
+// ---------- launch switch (owner) ----------
+// Until the owner taps "Go live", only tester phones can sign in to the app, and nothing public mentions it.
+const phone10 = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.length >= 10 ? d.slice(-10) : ""; };
+let launchCache = null, launchAt = 0;
+async function getLaunch() {
+  if (launchCache && Date.now() - launchAt < 30000) return launchCache;
+  const s = await db().collection("settings").doc("appLaunch").get().catch(() => null);
+  launchCache = { live: false, testers: [], ...(s && s.exists ? s.data() : {}) }; launchAt = Date.now();
+  return launchCache;
+}
+async function setLaunch(b, who) {
+  const cur = await getLaunch();
+  const testers = Array.isArray(b.testers) ? [...new Set(b.testers.map(phone10).filter(Boolean))].slice(0, 30) : cur.testers;
+  const v = { live: b.live === undefined ? cur.live : !!b.live, testers };
+  if (v.live && !cur.live) v.liveAt = Date.now();
+  if (v.live) v.by = who.name || "";
+  await db().collection("settings").doc("appLaunch").set(v, { merge: true });
+  launchCache = null;
+  return getLaunch();
+}
+async function canUseApp(phone) { const l = await getLaunch(); return l.live || l.testers.includes(phone10(phone)); }
+async function isLive() { return (await getLaunch()).live; }
+
 // ---------- app offer (owner settings) ----------
 // First app order: firstPct% off, up to firstCap cents. After that: ongoingPct% off every app order (0 = none),
 // double points in the app, and whatever deals the live App Specials carry.
@@ -48,7 +71,7 @@ function offerText(o) {
   const after = [o.ongoingPct ? `${o.ongoingPct}% off every order` : "", doubleOn(o) ? `double points through ${shortDay(o.doubleUntil)}` : "", "app-only deals"].filter(Boolean);
   return { first, after, headline: o.firstPct ? `${o.firstPct}% off your first order` : o.ongoingPct ? `${o.ongoingPct}% off every order` : "App-only deals" };
 }
-async function publicOffer() { const o = await getOffer(); return { ...o, doubleActive: doubleOn(o) || !!(await liveDouble()), ...offerText(o) }; }
+async function publicOffer() { const o = await getOffer(); return { ...o, live: await isLive(), doubleActive: doubleOn(o) || !!(await liveDouble()), ...offerText(o) }; }
 // Is double points on for app orders right now? (app deal dates, or a live "double points" special)
 async function liveDouble() { return (await liveDeals()).find((x) => x.deal.type === "points2x") || null; }
 async function appDoubleNow() { return doubleOn(await getOffer()) || !!(await liveDouble()); }
@@ -92,7 +115,7 @@ async function list() {
   const users = await db().collection("loyaltyTokens").where("kind", "==", "app").get().catch(() => ({ docs: [] }));
   const phones = new Set(users.docs.map((d) => d.data()).filter((t) => t.exp > now).map((t) => t.phone));
   const pushes = await db().collection("custPush").get().catch(() => ({ size: 0 }));
-  return { offer: await getOffer(), specials: all.map((x) => ({ ...x, dealText: dealText(x.deal), state: x.endMs && x.endMs <= now ? "ended" : x.startMs > now ? "scheduled" : "live" })), appUsers: phones.size, notifyUsers: pushes.size };
+  return { launch: await getLaunch(), offer: await getOffer(), specials: all.map((x) => ({ ...x, dealText: dealText(x.deal), state: x.endMs && x.endMs <= now ? "ended" : x.startMs > now ? "scheduled" : "live" })), appUsers: phones.size, notifyUsers: pushes.size };
 }
 async function save(b, who) {
   const title = clean(b.title, 60), body = clean(b.body, 280);
@@ -186,4 +209,4 @@ async function sendDue() {
   for (const d of s.docs) { const x = d.data(); if (!x.sentAt && x.startMs <= now && (!x.endMs || x.endMs > now)) await sendOne(d.id).catch(() => {}); }
 }
 
-module.exports = { appDoubleNow, getOffer, setOffer, publicOffer, bestDeal, dealText, SpecialError, list, save, remove, endNow, live, pushOn, pushOff, sendDue };
+module.exports = { getLaunch, setLaunch, canUseApp, isLive, appDoubleNow, getOffer, setOffer, publicOffer, bestDeal, dealText, SpecialError, list, save, remove, endNow, live, pushOn, pushOff, sendDue };
