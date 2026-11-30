@@ -247,6 +247,7 @@ async function quote(locationId, cart, rewards) {
     tax: money(o.total_tax_money) || 0,
     discount: (money(o.total_discount_money) || 0) - appOff,
     appOff,
+    appLabel: appD ? String(appD.name || "").replace(/^BBL App(: | deal: )?/, "") : "",
     total: money(o.total_money),
   };
 }

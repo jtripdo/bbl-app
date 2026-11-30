@@ -1,8 +1,9 @@
 // The BBL customer app (installed to the home screen from bbl.html).
 // Not installed → how to install. Installed → sign in with BBL Rewards (phone + emailed code, once),
-// then tabs: Home, Order (order.html?app=1), My orders, Rewards, More. Every app order gets 15% off.
+// then tabs: Home, Pop-ups, Order (order.html?app=1), Rewards, More. App deal (first order %, double points, app-only
+// specials) is set by the owner in the team app; the server applies it.
 import { functionsBase } from "./kiosk-config.js";
-import { appAcct, setAcct, isStandalone, mountTabBar, setActive, APP_OFF } from "./appbar.js";
+import { appAcct, setAcct, isStandalone, mountTabBar, setActive } from "./appbar.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -21,6 +22,12 @@ async function api(body) {
   return d;
 }
 const LOGO = `<img src="logo-ink.png" alt="{{brand.name}}">`;
+// The app deal in words (owner can change it in the team app).
+let OFFER = { firstPct: 50, first: "50% off your first order (up to $10 off)", after: ["double points", "app-only deals"], headline: "50% off your first order" };
+async function loadOffer() {
+  try { const r = await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "appOffer" }) }); if (r.ok) OFFER = await r.json(); } catch (e) {}
+}
+const afterText = () => OFFER.after.join(", ").replace(/, ([^,]*)$/, " and $1");
 
 // ---------- not installed: how to get the app ----------
 let installEvt = null;
@@ -43,11 +50,11 @@ function showInstall() {
     : `<div class="card" id="steps"><b>On Android</b><ol class="steps" style="padding-left:20px;margin:10px 0 0"><li>Tap the <b>⋮</b> menu in Chrome.</li><li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li><li>Open <b>BBL</b> from your home screen.</li></ol></div>`;
   app.innerHTML = `<div class="top">${LOGO}<span class="chip">#{{brand.tagline}}</span></div>
     <h1 class="h h1">get the <span class="hl">bbl app.</span></h1>
-    <p style="font-size:18px;margin:10px 0 14px"><b>${APP_OFF}% off every order</b> in the app. Free, no app store. Here's how:</p>
+    <p style="font-size:18px;margin:10px 0 14px">${OFFER.first ? `<b>${esc(OFFER.first)}</b>, then ${esc(afterText())}.` : `<b>${esc(afterText())}</b>.`} Free, no app store. Here's how:</p>
     <div class="howvid"><video id="howVid" src="how-${kind}.mp4" poster="how-${kind}.jpg" autoplay muted loop playsinline preload="auto" aria-label="How to add the BBL app to your home screen"></video></div>
     <button class="btn dark full heaven" id="heaven">Take me to butter heaven 🧈</button>
     ${steps}
-    <div class="card"><b>What you get</b><div class="small" style="margin-top:6px;line-height:1.7">🧈 ${APP_OFF}% off every app order<br>⏱️ Order ahead, watch it go from grill to ready<br>🔁 Order your usual again in two taps<br>⭐ BBL Rewards points on every order<br>🎁 Your gift cards, ready at checkout</div></div>
+    <div class="card"><b>What you get</b><div class="small" style="margin-top:6px;line-height:1.7">${OFFER.first ? `🧈 ${esc(OFFER.first)}<br>` : ""}🏷️ App-only deals every week${OFFER.doublePoints !== false ? "<br>⭐ Double points on app orders" : ""}${OFFER.ongoingPct ? `<br>💸 ${OFFER.ongoingPct}% off every app order` : ""}<br>⏱️ Order ahead, watch it go from grill to ready<br>🔁 Order your usual again in two taps<br>🎁 Your gift cards, ready at checkout</div></div>
     <p class="small mut">Just want to order now? <a href="order.html">Order on the website</a></p>
     <div id="shareHint" class="share-hint hide" role="dialog" aria-label="Add to Home Screen"><div class="sh-card"><b class="h h2">tap share ↓</b><p>Tap ${share} <b>Share</b> at the bottom of Safari, then <b>Add to Home Screen</b>, then <b>Add</b>.</p><button class="btn butter" id="shClose">Got it</button></div><div class="sh-arrow">⬇</div></div>`;
   const v = $("howVid"); if (v) { v.muted = true; v.play().catch(() => {}); }
@@ -92,7 +99,7 @@ function showSignIn() {
   }
   app.innerHTML = `<div class="top">${LOGO}</div>
     <h1 class="h h1">welcome to <span class="hl">the lab.</span></h1>
-    <p class="mut" style="margin:10px 0 16px">Sign in once and every app order is <b>${APP_OFF}% off</b>.</p>
+    <p class="mut" style="margin:10px 0 16px">Sign in once${OFFER.first ? ` and get <b>${esc(OFFER.first)}</b>` : ""}, plus ${esc(afterText())}.</p>
     <div class="card">${body}${SI.err ? `<div class="err">${esc(SI.err)}</div>` : ""}</div>`;
   const f = app.querySelector("input"); if (f && !SI.err) f.focus();
 }
@@ -154,7 +161,7 @@ function popDay(date) {
 async function drawPopups() {
   app.innerHTML = `<div class="top">${LOGO}<span class="chip">2× points at pop-ups</span></div>
     <h1 class="h h1">where's the <span class="hl">lab?</span></h1>
-    <p class="mut" style="margin:6px 0 16px">Every upcoming pop-up. Pre-order in the app for ${APP_OFF}% off and skip the line.</p>
+    <p class="mut" style="margin:6px 0 16px">Every upcoming pop-up. Pre-order in the app and skip the line.</p>
     <div id="pList"><p class="mut">Loading…</p></div>
     <div class="card ink"><b style="color:var(--butter)">Never miss a pop-up</b><p class="small" style="margin:6px 0 10px">We'll email you when we add a date.</p>
       <button class="btn butter" id="pAlert">Email me pop-up alerts</button><div id="pAlertMsg" class="small" style="margin-top:8px"></div></div>
@@ -223,7 +230,7 @@ async function drawHome() {
     <h1 class="h h2">hey ${esc(first(a.name) || "there")}.</h1>
     <p class="mut" style="margin:4px 0 14px">What are we eating?</p>
     <div id="hSpecials"></div>
-    <a class="order-cta" href="order.html?app=1"><span class="off">${APP_OFF}% OFF</span>
+    <a class="order-cta" href="order.html?app=1"><span class="off" id="ctaOff">${ACC && ACC.appFirstUsed ? (OFFER.ongoingPct ? `${OFFER.ongoingPct}% OFF` : OFFER.doublePoints !== false ? "2× POINTS" : "APP DEALS") : OFFER.firstPct ? `${OFFER.firstPct}% OFF 1ST ORDER` : "APP DEALS"}</span>
       <div class="h h1">order now.</div><div style="font-weight:600;margin-top:6px">Pasta Packs or a pop-up · pickup ASAP or later</div></a>
     <div class="tiles"><a class="tile ink" href="#popups" data-tab="popups" id="hPop"><span class="tiny">NEXT POP-UP</span><b class="h h3">see dates</b><span class="small">Pre-order · directions</span></a>
       <a class="tile" href="#catering" data-tab="catering"><span class="tiny">CATERING</span><b class="h h3">feed a crowd</b><span class="small">No minimum · 15% back</span></a></div>
@@ -231,6 +238,7 @@ async function drawHome() {
   loadSpecials();
   bellCard($("hBell"), true);
   account().then((m) => {
+    if ($("ctaOff") && m.appFirstUsed) $("ctaOff").textContent = OFFER.ongoingPct ? `${OFFER.ongoingPct}% OFF` : OFFER.doublePoints !== false ? "2× POINTS" : "APP DEALS";
     const pct = Math.min(100, Math.round((m.points / m.rewardPoints) * 100));
     const left = Math.max(0, m.rewardPoints - m.points);
     $("hPts").innerHTML = `<a class="card" href="#rewards" data-tab="rewards" style="display:block;text-decoration:none">
@@ -262,6 +270,7 @@ async function loadSpecials() {
       ${x.img ? `<img src="${x.img}" alt="">` : ""}
       <div class="sp-in"><span class="sp-badge">📱 APP ONLY</span><div class="h h2" style="margin-top:6px">${esc(x.title)}</div>
       ${x.body ? `<p style="margin:6px 0 0">${esc(x.body)}</p>` : ""}
+      ${x.deal ? `<div class="deal-line">🏷️ ${esc(x.deal)} · applied at checkout in the app</div>` : ""}
       ${x.endMs ? `<div class="tiny mut" style="margin-top:6px">Ends ${new Date(x.endMs).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}</div>` : ""}
       ${x.button && x.href ? `<a class="btn dark" style="margin-top:12px" href="${esc(x.href)}">${esc(x.button)}</a>` : ""}</div></div>`).join("");
     if (want && $(`sp-${want}`)) $(`sp-${want}`).scrollIntoView({ behavior: "smooth", block: "center" });
@@ -319,7 +328,7 @@ async function drawOrders() {
     const saved = list.reduce((n, o) => n + (o.saved || 0), 0);
     $("oList").innerHTML = list.length
       ? (saved ? `<div class="card butter"><b>You've saved ${money(saved)} with the app.</b></div>` : "") + list.map((o, i) => orderRow(o, i === 0 && o.status !== "ready")).join("")
-      : `<div class="card"><b>No orders yet.</b><p class="small mut" style="margin:6px 0 12px">Your app and website orders show up here, with live status.</p><a class="btn dark full" href="order.html?app=1">Start an order · ${APP_OFF}% off</a></div>`;
+      : `<div class="card"><b>No orders yet.</b><p class="small mut" style="margin:6px 0 12px">Your app and website orders show up here, with live status.</p><a class="btn dark full" href="order.html?app=1">Start an order${OFFER.firstPct ? ` · ${OFFER.firstPct}% off your first` : ""}</a></div>`;
     const top = list[0];
     if (top && top.status !== "ready") import("./track.js").then((m) => m.mountTracker($(`trk-${top.id}`), top.id)).catch(() => {});
   } catch (e) { $("oList").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
@@ -351,7 +360,7 @@ async function drawRewards(msg) {
       catch (e) { $("gErr").textContent = e.message; }
     };
     $("rShare").onclick = async () => {
-      const text = `Join BBL Rewards with my code ${m.refCode} and we both get 50 points! Get the app for ${APP_OFF}% off: https://{{brand.domain}}/bbl.html`;
+      const text = `Join BBL Rewards with my code ${m.refCode} and we both get 50 points! Get the BBL app (${OFFER.headline}): https://{{brand.domain}}/bbl.html`;
       try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $("rShare").textContent = "Copied!"; } } catch (e) {}
     };
   } catch (e) { $("rBody").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
@@ -380,7 +389,8 @@ function drawMore() {
 }
 app.addEventListener("click", (e) => { const a = e.target.closest("[data-tab]"); if (a) { e.preventDefault(); tab(a.dataset.tab); } });
 
-function start() {
+async function start() {
+  await Promise.race([loadOffer(), new Promise((r) => setTimeout(r, 2500))]);
   const a = appAcct();
   if (!isStandalone() && !preview) return showInstall();
   try { sessionStorage.setItem("bbl-in-app", "1"); } catch (e) {}

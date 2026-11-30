@@ -1,6 +1,7 @@
 // Team app → App Specials (managers): specials only customers in the BBL app see,
 // with an optional phone notification. AI can write the title and text.
-import {$,esc,setView,topbar,growthApi} from './core.js';
+import {$,esc,setView,topbar,growthApi,S} from './core.js';
+import {functionsBase} from './kiosk-config.js';
 
 const when=ms=>ms?new Date(ms).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
 const localInput=ms=>{const d=new Date(ms-new Date(ms).getTimezoneOffset()*60000);return d.toISOString().slice(0,16);};
@@ -12,7 +13,7 @@ function shrink(file,max=900,q=0.8){return new Promise((ok,bad)=>{const u=URL.cr
 
 export async function showAppSpecials(){
   setView(topbar('App Specials','dash')+`<p class="mut small">Specials only BBL app customers see, at the top of their app. You can also send them a phone notification.</p>
-    <div id="asStats"></div><button class="btn full" id="asNew">+ New app special</button><div id="asForm"></div><div class="sec">Your specials</div><div id="asList"><p class="mut">Loading…</p></div>`);
+    <div id="asStats"></div><div id="asOffer"></div><button class="btn full" id="asNew">+ New app special</button><div id="asForm"></div><div class="sec">Your specials</div><div id="asList"><p class="mut">Loading…</p></div>`);
   $('#asNew').onclick=()=>form({});
   load();
 }
@@ -20,8 +21,9 @@ let DATA=null;
 async function load(){
   try{DATA=await growthApi('appSpecials');}catch(e){$('#asList').innerHTML=`<p class="bad">${esc(e.message)}</p>`;return;}
   $('#asStats').innerHTML=`<div class="two" style="margin-bottom:12px"><div class="card"><div class="mut small">App users</div><b style="font-size:26px">${DATA.appUsers}</b></div><div class="card"><div class="mut small">Get notifications</div><b style="font-size:26px">${DATA.notifyUsers}</b></div></div>`;
+  drawOffer(DATA.offer||{});
   $('#asList').innerHTML=DATA.specials.length?DATA.specials.map(x=>{const [l,c]=STATE[x.state];return `<div class="card" style="display:flex;gap:12px">${x.img?`<img src="${x.img}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:12px;flex:none">`:''}
-    <div style="flex:1;min-width:0"><b>${esc(x.title)}</b> <span class="small ${c}">· ${l}</span><div class="small mut">${esc(x.body)}</div>
+    <div style="flex:1;min-width:0"><b>${esc(x.title)}</b> <span class="small ${c}">· ${l}</span><div class="small mut">${esc(x.body)}</div>${x.dealText?`<div class="small good">🏷️ ${esc(x.dealText)} · applied automatically</div>`:''}
     <div class="small mut" style="margin-top:4px">${when(x.startMs)}${x.endMs?' → '+when(x.endMs):' · no end'}${x.notify?(x.sentAt?` · 🔔 sent to ${x.sent||0} phone${x.sent===1?'':'s'}`:' · 🔔 sends when it starts'):''}</div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost sm" data-edit="${x.id}">Edit</button>${x.state!=='ended'?`<button class="btn ghost sm" data-end="${x.id}">End now</button>`:''}<button class="btn ghost sm" data-del="${x.id}">Delete</button></div></div></div>`;}).join(''):`<p class="mut">No app specials yet.</p>`;
   $('#asList').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
@@ -41,14 +43,32 @@ function form(x){
     <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button class="btn ghost sm" id="asAi" style="flex:1">✨ Write it for me</button><select id="asTone" style="flex:1;margin:0"><option value="fun">Fun</option><option value="short">Short</option><option value="hype">Hype</option></select></div>
     <input id="asNote" placeholder="What should it say? (e.g. new hot honey biscuit, today only)" style="margin-top:6px;width:100%">
     <p class="small" id="asAiMsg" style="margin:4px 0 0"></p>
+    <label class="small">App-only deal (applied automatically at app checkout)</label>
+    <select id="asDealType"><option value="">No deal, just an announcement</option><option value="pct">% off the whole order</option><option value="off">$ off the whole order</option><option value="item">$ off one menu item</option></select>
+    <div id="asDealBox"></div>
     <label class="small">Button</label><select id="asLink">${LINKS.map(([v,l])=>`<option value="${v}" ${(x.link||'order')===v?'selected':''}>${l}</option>`).join('')}</select>
     <label class="small">Starts</label><input type="datetime-local" id="asStart" value="${localInput(start)}" style="width:100%;box-sizing:border-box">
     <label class="small">Ends (optional)</label><input type="datetime-local" id="asEnd" value="${end?localInput(end):''}" style="width:100%;box-sizing:border-box">
     <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="asNotify" ${x.notify?'checked':''} ${x.sentAt?'disabled':''} style="width:auto;margin:0"> 🔔 Send a phone notification${x.sentAt?' (already sent)':' when it starts'}</label>
-    <p class="mut small">${DATA?`${DATA.notifyUsers} app user${DATA.notifyUsers===1?'':'s'} get notifications.`:''} The app already gives 15% off every order. If the special has its own price or deal, ring it up at the counter for now.</p>
+    <p class="mut small">${DATA?`${DATA.notifyUsers} app user${DATA.notifyUsers===1?'':'s'} get notifications.`:''} One deal per order: if a few are live, the app gives the biggest. A customer's first app order gets the first-order discount instead.</p>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="asSave" style="flex:1">${x.id?'Save':'Publish'}</button><button class="btn ghost" id="asCancel">Cancel</button></div><p class="small" id="asMsg"></p></div>`;
   $('#asForm').scrollIntoView({behavior:'smooth'});
   $('#asCancel').onclick=()=>{$('#asForm').innerHTML='';};
+  const d0=x.deal||{};
+  const drawDeal=async()=>{const t=$('#asDealType').value,box=$('#asDealBox');
+    if(!t){box.innerHTML='';return;}
+    const v=d0.type===t?(t==='pct'?d0.value:(d0.value/100)):'';
+    box.innerHTML=t==='pct'?`<div style="display:flex;gap:8px;align-items:center"><input id="asDealVal" type="number" min="1" max="100" value="${esc(v)}" placeholder="20" style="flex:1"><span>% off</span></div>`
+      :t==='off'?`<div style="display:flex;gap:8px;align-items:center"><span>$</span><input id="asDealVal" type="number" step="0.25" min="0.25" value="${esc(v)}" placeholder="3" style="flex:1"><span>off orders of $</span><input id="asDealMin" type="number" min="0" value="${esc(d0.min?d0.min/100:'')}" placeholder="0" style="flex:1"><span>+</span></div>`
+      :`<select id="asDealItem"><option value="">Loading menu…</option></select><div style="display:flex;gap:8px;align-items:center;margin-top:6px"><span>$</span><input id="asDealVal" type="number" step="0.25" min="0.25" value="${esc(v)}" placeholder="2" style="flex:1"><span>off each one</span></div>`;
+    if(t==='item'){try{const m=await (await fetch(`${functionsBase}/kioskMenu?loc={{brand.square.counterLocation}}`)).json();
+      $('#asDealItem').innerHTML='<option value="">Pick the item</option>'+(m.items||[]).map(i=>`<option value="${esc(i.id)}" ${d0.itemId===i.id?'selected':''}>${esc(i.name)}</option>`).join('');}
+      catch(e){$('#asDealItem').innerHTML='<option value="">Menu didn\'t load. Try again.</option>';}}
+  };
+  if(d0.type){$('#asDealType').value=d0.type;}
+  $('#asDealType').onchange=drawDeal;drawDeal();
+  const dealVal=()=>{const t=$('#asDealType').value;if(!t)return null;const it=$('#asDealItem');
+    return {type:t,value:+$('#asDealVal').value,min:$('#asDealMin')?+$('#asDealMin').value:0,itemId:it?it.value:'',itemName:it&&it.selectedIndex>0?it.options[it.selectedIndex].text:''};};
   $('#asFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{img=await shrink(f);$('#asPhLbl').textContent='Change photo';$('#asImg').innerHTML=`<img src="${img}" alt="" style="width:100%;border-radius:12px;display:block">`;}catch(err){alert(err.message);}};
   const ni=$('#asNoImg');if(ni)ni.onclick=()=>{img='';$('#asImg').innerHTML='';ni.remove();};
   $('#asAi').onclick=async()=>{const b=$('#asAi');b.disabled=true;b.textContent='✨ Writing…';$('#asAiMsg').textContent='';
@@ -61,9 +81,27 @@ function form(x){
     const notify=$('#asNotify').checked&&!x.sentAt;
     if(notify&&startMs<=Date.now()+60000&&!confirm(`Send a notification to ${DATA?DATA.notifyUsers:'all'} app users now?`))return;
     b.disabled=true;$('#asMsg').textContent='Saving…';
-    try{DATA=await growthApi('appSpecialSave',{id:x.id,title:$('#asTitle').value,body:$('#asBody').value,img,link:$('#asLink').value,startMs,endMs,notify:notify||!!x.sentAt});
+    try{DATA=await growthApi('appSpecialSave',{id:x.id,title:$('#asTitle').value,body:$('#asBody').value,img,link:$('#asLink').value,deal:dealVal(),startMs,endMs,notify:notify||!!x.sentAt});
       $('#asForm').innerHTML=`<p class="good" style="margin-top:10px">${startMs>Date.now()+60000?'Scheduled. It shows in the app '+when(startMs)+'.':'Live in the app now.'}</p>`;load();}
     catch(err){$('#asMsg').innerHTML=`<span class="bad">${esc(err.message)}</span>`;b.disabled=false;}};
 }
 // Small copy of the photo for the AI.
 function shrinkData(src){return new Promise(ok=>{const i=new Image();i.onload=()=>{const k=Math.min(1,512/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',0.8));};i.onerror=()=>ok('');i.src=src;});}
+
+// Owner: the app's standing deal (first order, ongoing %, double points).
+function drawOffer(o){
+  const el=$('#asOffer');if(!el)return;
+  const summary=[o.firstPct?`<b>${o.firstPct}% off</b> the first app order${o.firstCap?` (up to $${(o.firstCap/100).toFixed(0)})`:''}`:'',o.ongoingPct?`<b>${o.ongoingPct}% off</b> every app order after`:'',o.doublePoints?'<b>double points</b> on app orders':''].filter(Boolean).join(', ')||'No standing app deal';
+  if(S.role!=='owner'){el.innerHTML=`<div class="card"><div class="mut small">App deal</div><div class="small">${summary}, plus your app specials.</div></div>`;return;}
+  el.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>App deal</b><button class="btn ghost sm" id="aoEdit">Change</button></div>
+    <div class="small" style="margin-top:4px">${summary}, plus your app specials.</div>
+    <div id="aoBox" hidden>
+      <label class="small">First app order: % off</label><input id="aoFirst" type="number" min="0" max="100" value="${o.firstPct??50}">
+      <label class="small">…up to this many dollars off (0 = no limit)</label><input id="aoCap" type="number" min="0" value="${((o.firstCap??1000)/100)}">
+      <label class="small">Every app order after that: % off (0 = none)</label><input id="aoOn" type="number" min="0" max="50" value="${o.ongoingPct??0}">
+      <label style="display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px"><input type="checkbox" id="aoPts" ${o.doublePoints!==false?'checked':''} style="width:auto;margin:0"> Double points on app orders</label>
+      <p class="mut small">Catering orders never get these. Changes show up in the app within a minute.</p>
+      <button class="btn full" id="aoSave">Save app deal</button><p class="small" id="aoMsg"></p></div></div>`;
+  $('#aoEdit').onclick=()=>{$('#aoBox').hidden=!$('#aoBox').hidden;};
+  $('#aoSave').onclick=async()=>{try{const r=await growthApi('appOfferSet',{firstPct:$('#aoFirst').value,firstCapDollars:$('#aoCap').value,ongoingPct:$('#aoOn').value,doublePoints:$('#aoPts').checked});DATA.offer=r;drawOffer(r);}catch(e){$('#aoMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
+}

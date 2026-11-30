@@ -295,6 +295,7 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
       case "appVerify": return res.json(await loyalty.verifyCode(b.phone, b.code, { app: true }));
       case "appSignOut": return res.json(await loyalty.signOutToken(b.token));
       case "myOrders": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await online.myOrders(p)); }
+      case "appOffer": return res.json(await appSpecials.publicOffer());
       case "appSpecials": { if (!(await loyalty.appPhone(b.token))) throw new loyalty.RewardsError("Please sign in again."); return res.json(await appSpecials.live()); }
       case "appPushOn": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await appSpecials.pushOn(p, b.pushToken)); }
       case "appPushOff": return res.json(await appSpecials.pushOff(b.pushToken));
@@ -441,6 +442,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "aiCaption") return res.json(await ai.caption(b));
     if (b.action === "aiSpecial") return res.json(await ai.special(b));
     if (b.action === "appSpecials") return res.json(await appSpecials.list());
+    if (b.action === "appOfferSet") { if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can change the app deal." }); return res.json(await appSpecials.setOffer(b)); }
     if (b.action === "appSpecialSave") return res.json(await appSpecials.save(b, who));
     if (b.action === "appSpecialDelete") return res.json(await appSpecials.remove(b.id));
     if (b.action === "appSpecialEnd") return res.json(await appSpecials.endNow(b.id));

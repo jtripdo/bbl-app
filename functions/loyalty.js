@@ -1,7 +1,6 @@
 // BBL Rewards: our own loyalty program, plus pop-up email alerts.
 // Members are keyed by 10-digit phone (collection "loyalty"). Every point change
 // is written to "loyaltyLedger" so it can be audited. Server-only collections.
-const APP_DISCOUNT = 15; // % off every order placed in the customer app
 const crypto = require("crypto");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { square } = require("./square");
@@ -188,7 +187,7 @@ async function account(t) {
     .map((x) => ({ delta: x.delta, credit: x.credit || 0, reason: x.reason, at: x.at?.toMillis?.() || 0 }));
   const cr = await creditBalance(p);
   const gifts = await require("./giftcards").wallet(p).catch(() => ({ balance: 0, cards: [] }));
-  return { gifts, credit: cr.cents, creditExpires: cr.nextExpiry, name: m.name, phone: pretty(p), email: m.email, points: m.points, lifetime: m.lifetime, visits: m.visits, refCode: m.refCode, birthday: m.birthday, rewardPoints: REWARD_POINTS, rewardName: REWARD_NAME, history };
+  return { appFirstUsed: !!m.appFirstAt, gifts, credit: cr.cents, creditExpires: cr.nextExpiry, name: m.name, phone: pretty(p), email: m.email, points: m.points, lifetime: m.lifetime, visits: m.visits, refCode: m.refCode, birthday: m.birthday, rewardPoints: REWARD_POINTS, rewardName: REWARD_NAME, history };
 }
 
 // ---------- catering credits ----------
@@ -326,11 +325,32 @@ async function forCheckout(loyalty, menu, cart, dryRun) {
       out.metadata.creditUse = String(use);
     }
   }
-  // Customer app: 15% off every app order (signed in to the app with their rewards account).
+  // Customer app (signed in with their rewards account): first order X% off up to a cap; after that
+  // the ongoing app %, or the biggest live app-only deal. Settings: team app → App Specials.
   if (loyalty.app && (loyalty.source === "online" || dryRun)) {
     if ((await appPhone(loyalty.appToken)) !== p) throw new RewardsError("Please sign in to the BBL app again.");
-    out.discounts.unshift({ uid: "bbl-app", name: `BBL App ${APP_DISCOUNT}% off`, percentage: String(APP_DISCOUNT), scope: "ORDER" });
+    const sp = require("./appspecials");
+    const offer = await sp.getOffer();
+    const sub = cartSubtotal(menu, cart);
+    const room = Math.max(0, sub - rewardCents - (Number(out.metadata.creditUse) || 0));
+    let best = null;
+    if (!hasCatering(menu, cart)) {
+      if (!m.appFirstAt && offer.firstPct > 0) {
+        let amt = Math.round((sub * offer.firstPct) / 100);
+        if (offer.firstCap) amt = Math.min(amt, offer.firstCap);
+        best = { amt, name: `BBL App: first order ${offer.firstPct}% off`, first: true };
+      } else {
+        if (offer.ongoingPct > 0) best = { amt: Math.round((sub * offer.ongoingPct) / 100), name: `BBL App ${offer.ongoingPct}% off` };
+        const deal = await sp.bestDeal(cart, (l) => lineItem(menu, l), sub);
+        if (deal && (!best || deal.amt > best.amt)) best = deal;
+      }
+    }
     out.metadata.app = "1";
+    if (best && best.amt > 0 && room > 0) {
+      out.discounts.unshift({ uid: "bbl-app", name: best.name.slice(0, 200), amount_money: { amount: Math.min(best.amt, room), currency: "USD" }, scope: "ORDER" });
+      if (best.first) out.metadata.appFirst = "1";
+      if (best.id) out.metadata.appDeal = best.id;
+    }
   }
   if (!out.discounts.length) delete out.discounts;
   if (wantsGift) out.giftPhone = p; // pays with their saved gift cards (a payment, not a discount)
@@ -388,7 +408,8 @@ async function onOrder(order) {
   const n = order.net_amounts || {};
   const fees = (order.line_items || []).filter((li) => li.name === "Delivery fee").reduce((a, li) => a + cents(li.total_money), 0);
   const base = cents(n.total_money || order.total_money) - cents(n.tax_money || order.total_tax_money) - cents(n.tip_money || order.total_tip_money) - fees;
-  const mult = order.location_id === POP_UPS ? 2 : 1;
+  const appDouble = meta.app === "1" && (await require("./appspecials").getOffer().catch(() => ({}))).doublePoints;
+  const mult = order.location_id === POP_UPS || appDouble ? 2 : 1;
   const pts = Math.max(0, Math.floor(base / 100) * POINTS_PER_DOLLAR * mult);
   let referral = null;
   await db().runTransaction(async (t) => {
@@ -403,13 +424,14 @@ async function onOrder(order) {
     // (all reads above, writes below)
     let delta = pts;
     let life = pts;
-    ledger(t, p, pts, mult > 1 ? "Order at a pop-up (double points)" : "Order", { orderId: order.id }, `ord_${order.id}`);
+    ledger(t, p, pts, order.location_id === POP_UPS ? "Order at a pop-up (double points)" : appDouble ? "App order (double points)" : "Order", { orderId: order.id }, `ord_${order.id}`);
     if (meta.loyaltyRedeem === "1") {
       delta -= REWARD_POINTS;
       ledger(t, p, -REWARD_POINTS, `Redeemed: ${REWARD_NAME}`, { orderId: order.id }, `red_${order.id}`);
     }
     if (credit) credit.apply();
     const upd = { visits: FieldValue.increment(1), spent: FieldValue.increment(base), lastVisit: FieldValue.serverTimestamp() };
+    if (meta.appFirst === "1" && !m.appFirstAt) upd.appFirstAt = Date.now(); // the first-order app discount is used up
     if (rref) {
       if (rs && rs.exists) {
         delta += REFERRAL_BONUS;
@@ -455,7 +477,7 @@ async function orderConfirmed(order) {
 
 // "Get the app" box for customer emails (skipped when they already ordered in the app).
 function appPromo() {
-  return `<div style="background:#1F1A14;color:#FBF8F2;border-radius:14px;padding:14px 16px;margin:18px 0 6px"><b style="color:#F4B931;font-size:16px">📱 Get 15% off every order</b><br><span style="font-size:14px">Order in the free BBL app. It goes right on your home screen, no app store needed.</span><br>${mail.button(`${mail.SITE}/bbl.html`, "Get the BBL app")}</div>`;
+  return `<div style="background:#1F1A14;color:#FBF8F2;border-radius:14px;padding:14px 16px;margin:18px 0 6px"><b style="color:#F4B931;font-size:16px">📱 50% off your first app order</b><br><span style="font-size:14px">Get the free BBL app for half off your first order, app-only deals and double points. It goes right on your home screen.</span><br>${mail.button(`${mail.SITE}/bbl.html`, "Get the BBL app")}</div>`;
 }
 
 // Kitchen bumped the ticket: tell members their order is ready (+ review ask).
@@ -632,7 +654,7 @@ async function adminBroadcast(subject, message) {
 function withBirthMonth(data) { return data.birthday ? { ...data, birthMonth: data.birthday.slice(0, 2) } : data; }
 
 module.exports = {
-  RewardsError, APP_DISCOUNT, phone10, join, peek, sendCode, verifyCode, tokenPhone, tokenInfo, appPhone, signOutToken, account, subscribe, unsubscribe,
+  RewardsError, phone10, join, peek, sendCode, verifyCode, tokenPhone, tokenInfo, appPhone, signOutToken, account, subscribe, unsubscribe,
   orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
   adminSearch, adminMember, adminAdjust, adminSale, adminRedeem, adminStats, adminBroadcast, withBirthMonth,
   REWARD_POINTS, REWARD_NAME, JOIN_BONUS,

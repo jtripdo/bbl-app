@@ -1,6 +1,5 @@
 // Customer app (BBL app on the home screen): the bottom tab bar, shown on the app screen,
 // the order page, and any site page opened from inside the app.
-export const APP_OFF = 15; // % off every app order (the server decides; this is just for words)
 export function appAcct() { try { return JSON.parse(localStorage.getItem("bbl-app") || "null"); } catch (e) { return null; } }
 export function setAcct(a) { try { if (a) localStorage.setItem("bbl-app", JSON.stringify(a)); else localStorage.removeItem("bbl-app"); } catch (e) {} }
 export function isStandalone() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }

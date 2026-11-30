@@ -1,9 +1,9 @@
 import { functionsBase, squareApplicationId } from "./kiosk-config.js";
 import * as ui from "./kiosk-ui.js";
 import { mountRewards } from "./rewards-ui.js";
-import { inApp, appAcct, mountTabBar, APP_OFF } from "./appbar.js";
+import { inApp, appAcct, mountTabBar } from "./appbar.js";
 
-// Customer app mode (BBL app on the home screen): 15% off, signed-in rewards, tab bar.
+// Customer app mode (BBL app on the home screen): app deals, signed-in rewards, tab bar.
 const APP = inApp() ? appAcct() : null;
 if (APP) mountTabBar("order");
 if (APP && document.getElementById("getApp")) document.getElementById("getApp").remove();
@@ -250,7 +250,7 @@ async function goCheckout() {
   const saved = load("bbl-customer", {});
   if (!$("custName").value) $("custName").value = saved.name || (APP && APP.name) || "";
   if (!$("custPhone").value) $("custPhone").value = saved.phone || "";
-  if (APP) { // app orders use the signed-in rewards phone (that's how the 15% is checked)
+  if (APP) { // app orders use the signed-in rewards phone (that's how the app deal is checked)
     $("custPhone").value = `(${APP.phone.slice(0, 3)}) ${APP.phone.slice(3, 6)}-${APP.phone.slice(6)}`;
     $("custPhone").readOnly = true;
     $("custPhone").dispatchEvent(new Event("change"));
@@ -359,7 +359,7 @@ function drawTotals(q) {
   $("payNote").textContent = g.on && g.covers ? "Your gift card pays for this order. No card needed." : g.on ? `Your gift card pays ${ui.fmt(g.bal)}. Your card pays the other ${ui.fmt(rest)}${tip ? ` plus a ${ui.fmt(tip)} tip` : ""}.` : "Next you'll pay on Square's secure checkout: Apple Pay, Google Pay, Cash App or card. You can add a tip there.";
   $("totals").innerHTML = `
     <div><span>Subtotal</span><span>${ui.fmt(q.subtotal)}</span></div>
-    ${q.appOff ? `<div><span>📱 App ${APP_OFF}% off</span><span>−${ui.fmt(q.appOff)}</span></div>` : ""}
+    ${q.appOff ? `<div><span>📱 ${ui.esc(q.appLabel ? "App · " + q.appLabel : "App deal")}</span><span>−${ui.fmt(q.appOff)}</span></div>` : ""}
     ${q.discount ? `<div><span>BBL Rewards</span><span>−${ui.fmt(q.discount)}</span></div>` : ""}
     <div><span>Tax</span><span>${ui.fmt(q.tax)}</span></div>
     <div class="grand"><span>Total</span><span>${ui.fmt(q.total)}</span></div>`;
@@ -367,7 +367,7 @@ function drawTotals(q) {
 // Rewards: re-price when a reward is applied or removed.
 let requoteSeq = 0;
 const rewards = mountRewards($("rewardsBox"), {
-  phoneInput: $("custPhone"), nameInput: $("custName"), allowRedeem: true, app: APP, appOff: APP_OFF,
+  phoneInput: $("custPhone"), nameInput: $("custName"), allowRedeem: true, app: APP,
   onChange: async () => {
     if (!S.store || $("checkout").classList.contains("hide")) return;
     const my = ++requoteSeq;

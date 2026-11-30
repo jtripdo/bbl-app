@@ -11,6 +11,61 @@ const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().
 const LINKS = { order: "order.html?app=1", popups: "bbl.html#popups", catering: "bbl.html#catering", giftcards: "giftcards.html", none: "" };
 const idOf = (token) => crypto.createHash("sha256").update(token).digest("hex").slice(0, 40);
 
+// ---------- app offer (owner settings) ----------
+// First app order: firstPct% off, up to firstCap cents. After that: ongoingPct% off every app order (0 = none),
+// double points in the app, and whatever deals the live App Specials carry.
+const OFFER = { firstPct: 50, firstCap: 1000, ongoingPct: 0, doublePoints: true };
+let offerCache = null, offerAt = 0;
+async function getOffer() {
+  if (offerCache && Date.now() - offerAt < 60000) return offerCache;
+  const s = await db().collection("settings").doc("appOffer").get().catch(() => null);
+  offerCache = { ...OFFER, ...(s && s.exists ? s.data() : {}) }; offerAt = Date.now();
+  return offerCache;
+}
+async function setOffer(b) {
+  const n = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+  const o = { firstPct: n(b.firstPct, 0, 100), firstCap: n(Number(b.firstCapDollars) * 100, 0, 100000), ongoingPct: n(b.ongoingPct, 0, 50), doublePoints: !!b.doublePoints };
+  await db().collection("settings").doc("appOffer").set(o);
+  offerCache = null;
+  return getOffer();
+}
+// What customers read about the app (install page, app home).
+function offerText(o) {
+  const first = o.firstPct ? `${o.firstPct}% off your first order${o.firstCap ? ` (up to $${(o.firstCap / 100).toFixed(0)} off)` : ""}` : "";
+  const after = [o.ongoingPct ? `${o.ongoingPct}% off every order` : "", o.doublePoints ? "double points" : "", "app-only deals"].filter(Boolean);
+  return { first, after, headline: o.firstPct ? `${o.firstPct}% off your first order` : o.ongoingPct ? `${o.ongoingPct}% off every order` : "App-only deals" };
+}
+async function publicOffer() { const o = await getOffer(); return { ...o, ...offerText(o) }; }
+
+// Deals on live specials, applied automatically to app orders. One deal per order (the biggest).
+let dealCache = { at: 0, list: [] };
+async function liveDeals() {
+  if (Date.now() - dealCache.at < 30000) return dealCache.list;
+  const now = Date.now();
+  const s = await db().collection("appSpecials").where("startMs", "<=", now).get();
+  dealCache = { at: now, list: s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => (!x.endMs || x.endMs > now) && x.deal && x.deal.type) };
+  return dealCache.list;
+}
+// lineInfo(line) → { item, unit } from the order's menu; sub = cart subtotal in cents.
+async function bestDeal(cart, lineInfo, sub) {
+  let best = null;
+  for (const x of await liveDeals()) {
+    const d = x.deal;
+    let amt = 0;
+    if (d.type === "pct") amt = Math.round((sub * d.value) / 100);
+    else if (d.type === "off") amt = sub >= (d.min || 0) ? Math.min(d.value, sub) : 0;
+    else if (d.type === "item") for (const l of cart || []) { const li = lineInfo(l); if (li && li.item.id === d.itemId) amt += Math.min(li.unit, d.value) * Math.max(1, Math.min(99, Number(l.qty) || 1)); }
+    if (amt > 0 && (!best || amt > best.amt)) best = { amt, name: `BBL App deal: ${x.title}`, id: x.id };
+  }
+  return best;
+}
+function dealText(d) {
+  if (!d || !d.type) return "";
+  if (d.type === "pct") return `${d.value}% off your order`;
+  if (d.type === "off") return `$${(d.value / 100).toFixed(2).replace(/\.00$/, "")} off your order${d.min ? ` of $${(d.min / 100).toFixed(0)}+` : ""}`;
+  return `$${(d.value / 100).toFixed(2).replace(/\.00$/, "")} off ${d.itemName || "the special item"}`;
+}
+
 // ---------- team ----------
 async function list() {
   const s = await db().collection("appSpecials").get();
@@ -19,7 +74,7 @@ async function list() {
   const users = await db().collection("loyaltyTokens").where("kind", "==", "app").get().catch(() => ({ docs: [] }));
   const phones = new Set(users.docs.map((d) => d.data()).filter((t) => t.exp > now).map((t) => t.phone));
   const pushes = await db().collection("custPush").get().catch(() => ({ size: 0 }));
-  return { specials: all.map((x) => ({ ...x, state: x.endMs && x.endMs < now ? "ended" : x.startMs > now ? "scheduled" : "live" })), appUsers: phones.size, notifyUsers: pushes.size };
+  return { offer: await getOffer(), specials: all.map((x) => ({ ...x, dealText: dealText(x.deal), state: x.endMs && x.endMs <= now ? "ended" : x.startMs > now ? "scheduled" : "live" })), appUsers: phones.size, notifyUsers: pushes.size };
 }
 async function save(b, who) {
   const title = clean(b.title, 60), body = clean(b.body, 280);
@@ -32,22 +87,35 @@ async function save(b, who) {
   const link = Object.prototype.hasOwnProperty.call(LINKS, b.link) ? b.link : "order";
   const ref = b.id ? db().collection("appSpecials").doc(String(b.id)) : db().collection("appSpecials").doc();
   const cur = b.id ? (await ref.get()).data() || {} : {};
-  const doc = { title, body, img, link, button: clean(b.button, 24) || "Order it", startMs, endMs, notify: !!b.notify, by: who.name || "", updatedAt: Date.now() };
+  let deal = null;
+  if (b.deal && ["pct", "off", "item"].includes(b.deal.type)) {
+    const v = Number(b.deal.value);
+    if (b.deal.type === "pct") { if (!(v >= 1 && v <= 100)) throw new SpecialError("Pick a % off from 1 to 100."); deal = { type: "pct", value: Math.round(v) }; }
+    else {
+      const cents = Math.round(v * 100);
+      if (!(cents >= 25 && cents <= 50000)) throw new SpecialError("Enter how many dollars off (like 2 or 2.50).");
+      deal = { type: b.deal.type, value: cents };
+      if (b.deal.type === "off" && Number(b.deal.min) > 0) deal.min = Math.round(Number(b.deal.min) * 100);
+      if (b.deal.type === "item") { if (!b.deal.itemId) throw new SpecialError("Pick the menu item for the deal."); deal.itemId = clean(b.deal.itemId, 80); deal.itemName = clean(b.deal.itemName, 80); }
+    }
+  }
+  const doc = { title, body, img, link, deal, button: clean(b.button, 24) || "Order it", startMs, endMs, notify: !!b.notify, by: who.name || "", updatedAt: Date.now() };
   if (!b.id) Object.assign(doc, { createdAt: Date.now(), sentAt: 0, sent: 0 });
   if (cur.sentAt && b.notify) doc.notify = true; // already sent: don't send twice
   await ref.set(doc, { merge: true });
+  dealCache.at = 0;
   if (doc.notify && !cur.sentAt && startMs <= Date.now() + 60000) await sendOne(ref.id);
   return { id: ref.id, ...(await list()) };
 }
 async function remove(id) { await db().collection("appSpecials").doc(String(id)).delete(); return list(); }
-async function endNow(id) { await db().collection("appSpecials").doc(String(id)).update({ endMs: Date.now() }); return list(); }
+async function endNow(id) { await db().collection("appSpecials").doc(String(id)).update({ endMs: Date.now() }); dealCache.at = 0; return list(); }
 
 // ---------- customer app ----------
 async function live() {
   const now = Date.now();
   const s = await db().collection("appSpecials").where("startMs", "<=", now).get();
   return { specials: s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.endMs || x.endMs > now).sort((a, b) => b.startMs - a.startMs).slice(0, 6)
-    .map((x) => ({ id: x.id, title: x.title, body: x.body, img: x.img || "", button: x.link === "none" ? "" : x.button, href: LINKS[x.link] || "", endMs: x.endMs || 0 })) };
+    .map((x) => ({ id: x.id, title: x.title, body: x.body, img: x.img || "", button: x.link === "none" ? "" : x.button, href: LINKS[x.link] || "", endMs: x.endMs || 0, deal: dealText(x.deal) })), offer: await publicOffer() };
 }
 async function pushOn(phone, token) {
   if (!token || typeof token !== "string" || token.length > 4096) throw new SpecialError("Couldn't turn on notifications.");
@@ -99,4 +167,4 @@ async function sendDue() {
   for (const d of s.docs) { const x = d.data(); if (!x.sentAt && x.startMs <= now && (!x.endMs || x.endMs > now)) await sendOne(d.id).catch(() => {}); }
 }
 
-module.exports = { SpecialError, list, save, remove, endNow, live, pushOn, pushOff, sendDue };
+module.exports = { getOffer, setOffer, publicOffer, bestDeal, dealText, SpecialError, list, save, remove, endNow, live, pushOn, pushOff, sendDue };

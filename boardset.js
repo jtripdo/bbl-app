@@ -51,7 +51,7 @@ export async function showBoardSettings(){
     <div class="sec">QR code</div>
     <div class="card"><p class="mut small">A card in the photo rotation with a code people in line can scan.</p>
       <select id="qr">${[['order','Order ahead online'],['rewards','Join BBL Rewards'],['off','No QR code']].map(([v,l])=>`<option value="${v}" ${c.qr===v?'selected':''}>${l}</option>`).join('')}</select>
-      <label class="ib" style="gap:8px;margin-top:10px"><input type="checkbox" id="ac" style="width:auto" ${c.appCard!==false?'checked':''}> Also show the "Get the BBL app · 15% off" QR card</label></div>
+      <label class="ib" style="gap:8px;margin-top:10px"><input type="checkbox" id="ac" style="width:auto" ${c.appCard!==false?'checked':''}> Also show the "Get the BBL app · 50% off first order" QR card</label></div>
 
     <div class="sec">Live extras</div>
     <div class="card">
