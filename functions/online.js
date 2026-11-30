@@ -13,6 +13,7 @@ const PREP_MIN = 15;      // earliest pickup = now + this
 const SLOT_MIN = 15;      // pickup times every 15 minutes
 const ASAP_CUTOFF_MIN = 5; // stop ASAP orders this close to closing
 const SITE = "https://{{brand.domain}}/order.html";
+const APP_RETURN = "https://{{brand.domain}}/order.html?app=1&paid=1";
 const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 // ---------- time zone helpers ----------
@@ -314,7 +315,10 @@ async function checkout(b) {
   const order = kiosk.orderDraft(loc.id, name, lineItems);
   order.source = { name: "BBL Online" };
   const extra = await loyalty.forCheckout({ ...(b.rewards || {}), phone: digits, source: "online" }, menu, b.cart);
+  const fromApp = !!(extra.metadata && extra.metadata.app);
+  if (fromApp) order.source = { name: "BBL App" };
   if (extra.metadata) order.metadata = extra.metadata;
+  const back = fromApp ? APP_RETURN : `${SITE}?paid=1`;
   if (extra.discounts) order.discounts = extra.discounts;
   order.fulfillments[0].pickup_details = {
     recipient: { display_name: name, phone_number: phone },
@@ -324,7 +328,8 @@ async function checkout(b) {
 
   if (b.giftCode || extra.giftPhone) {
     const r = await require("./giftcards").payOrderOnline(order, b.giftCode ? { code: b.giftCode } : { phone: extra.giftPhone }, b.key, typeof b.sourceId === "string" ? b.sourceId : "", b.tip);
-    return { url: `${SITE}?paid=1`, orderId: r.orderId, paidWithGift: r.paidWithGift };
+    await remember(r.orderId, digits, loc, fromApp, b.cart, extra);
+    return { url: back, orderId: r.orderId, paidWithGift: r.paidWithGift };
   }
 
   const data = await square("POST", "/online-checkout/payment-links", {
@@ -332,14 +337,59 @@ async function checkout(b) {
     order,
     checkout_options: {
       allow_tipping: true,
-      redirect_url: `${SITE}?paid=1`,
+      redirect_url: back,
       accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true },
     },
     pre_populated_data: { buyer_phone_number: phone },
     payment_note: `BBL Online - ${name}`,
   });
   const link = data.payment_link;
+  await remember(link.order_id, digits, loc, fromApp, b.cart, extra);
   return { url: link.url, orderId: link.order_id };
+}
+
+// Every online order from a rewards member is remembered so the customer app can show "My orders"
+// (only paid ones are listed) and "Order again".
+async function remember(orderId, digits, loc, fromApp, cart, extra) {
+  const p = (extra && extra.metadata && extra.metadata.loyaltyPhone) || "";
+  if (!orderId || !p) return;
+  const lines = (Array.isArray(cart) ? cart : []).slice(0, 40).map((l) => ({ variationId: String(l.variationId || ""), qty: Math.max(1, Math.min(99, Number(l.qty) || 1)), modifierIds: (l.modifierIds || []).slice(0, 20).map(String), note: String(l.note || "").slice(0, 120) }));
+  await db().collection("custOrders").doc(orderId).set({ phone: p, atMs: Date.now(), locationId: loc.id, location: loc.name || "", app: fromApp, cart: lines }).catch(() => {});
+}
+
+// The customer app's "My orders": the member's paid orders, newest first, with live status.
+async function myOrders(phone) {
+  const snap = await db().collection("custOrders").where("phone", "==", phone).get();
+  const recs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => Date.now() - r.atMs < 180 * 86400000).sort((a, b) => b.atMs - a.atMs).slice(0, 25);
+  if (!recs.length) return { orders: [] };
+  const data = await square("POST", "/orders/batch-retrieve", { order_ids: recs.map((r) => r.id) }).catch(() => ({ orders: [] }));
+  const byId = Object.fromEntries((data.orders || []).map((o) => [o.id, o]));
+  const tickets = await Promise.all(recs.map((r) => db().collection("kdsOrders").doc(r.id).get().catch(() => null)));
+  const out = [];
+  recs.forEach((r, i) => {
+    const o = byId[r.id];
+    if (!o) return;
+    const paid = o.state === "COMPLETED" || (o.tenders || []).length > 0;
+    if (!paid || o.state === "CANCELED") return;
+    const t = tickets[i] && tickets[i].exists ? tickets[i].data() : null;
+    const f = (o.fulfillments || [])[0] || {};
+    const d = f.pickup_details || {};
+    out.push({
+      id: r.id, number: r.id.slice(-4).toUpperCase(), atMs: r.atMs, location: r.location, app: !!r.app,
+      total: Number((o.total_money || {}).amount || 0) + Number((o.total_tip_money || {}).amount || 0),
+      saved: Number(((o.discounts || []).find((x) => x.uid === "bbl-app") || {}).applied_money?.amount || 0),
+      items: (o.line_items || []).map((li) => ({ qty: Number(li.quantity) || 1, name: li.name || "" })),
+      status: t ? (t.status === "done" ? "ready" : t.status === "canceled" ? "canceled" : "cooking") : (f.state === "COMPLETED" ? "ready" : "received"),
+      pickupAt: d.schedule_type === "SCHEDULED" ? d.pickup_at || "" : "",
+      canReorder: (r.cart || []).length > 0 && r.locationId,
+    });
+  });
+  return { orders: out };
+}
+async function reorderCart(phone, orderId) {
+  const s = await db().collection("custOrders").doc(String(orderId)).get();
+  if (!s.exists || s.data().phone !== phone) throw new kiosk.UserError("We couldn't find that order.");
+  return { locationId: s.data().locationId, cart: s.data().cart || [] };
 }
 
 async function status(orderId) {
@@ -368,4 +418,4 @@ async function status(orderId) {
   };
 }
 
-module.exports = { getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
+module.exports = { myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };

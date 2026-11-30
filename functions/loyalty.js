@@ -1,6 +1,7 @@
 // BBL Rewards: our own loyalty program, plus pop-up email alerts.
 // Members are keyed by 10-digit phone (collection "loyalty"). Every point change
 // is written to "loyaltyLedger" so it can be audited. Server-only collections.
+const APP_DISCOUNT = 15; // % off every order placed in the customer app
 const crypto = require("crypto");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { square } = require("./square");
@@ -147,7 +148,7 @@ async function sendCode(phone) {
   }
   return { sent: true, email: mask(m.email) };
 }
-async function verifyCode(phone, code) {
+async function verifyCode(phone, code, opts = {}) {
   const p = phone10(phone);
   const ref = db().collection("loyaltyCodes").doc(p);
   const s = await ref.get();
@@ -157,9 +158,19 @@ async function verifyCode(phone, code) {
   if (d.hash !== hash(p + String(code || "").trim())) { await ref.update({ tries: (d.tries || 0) + 1 }); throw new RewardsError("That code isn't right."); }
   await ref.delete();
   const t = token();
-  await db().collection("loyaltyTokens").doc(hash(t)).set({ phone: p, exp: Date.now() + 2 * 3600000 });
+  // The customer app stays signed in for a year; the website for 2 hours.
+  const app = !!opts.app;
+  await db().collection("loyaltyTokens").doc(hash(t)).set({ phone: p, exp: Date.now() + (app ? 365 * 86400000 : 2 * 3600000), ...(app ? { kind: "app", at: Date.now() } : {}) });
   return { token: t };
 }
+async function tokenInfo(t) {
+  if (!t || typeof t !== "string") return null;
+  const s = await db().collection("loyaltyTokens").doc(hash(t)).get();
+  if (!s.exists || s.data().exp < Date.now()) return null;
+  return s.data();
+}
+async function appPhone(t) { const i = await tokenInfo(t); return i && i.kind === "app" ? i.phone : ""; }
+async function signOutToken(t) { if (t && typeof t === "string") await db().collection("loyaltyTokens").doc(hash(t)).delete().catch(() => {}); return { ok: true }; }
 async function tokenPhone(t) {
   if (!t || typeof t !== "string") return "";
   const s = await db().collection("loyaltyTokens").doc(hash(t)).get();
@@ -314,6 +325,12 @@ async function forCheckout(loyalty, menu, cart, dryRun) {
       out.discounts.push({ uid: "bbl-credit", name: "BBL credit", amount_money: { amount: use, currency: "USD" }, scope: "ORDER" });
       out.metadata.creditUse = String(use);
     }
+  }
+  // Customer app: 15% off every app order (signed in to the app with their rewards account).
+  if (loyalty.app && (loyalty.source === "online" || dryRun)) {
+    if ((await appPhone(loyalty.appToken)) !== p) throw new RewardsError("Please sign in to the BBL app again.");
+    out.discounts.unshift({ uid: "bbl-app", name: `BBL App ${APP_DISCOUNT}% off`, percentage: String(APP_DISCOUNT), scope: "ORDER" });
+    out.metadata.app = "1";
   }
   if (!out.discounts.length) delete out.discounts;
   if (wantsGift) out.giftPhone = p; // pays with their saved gift cards (a payment, not a discount)
@@ -610,7 +627,7 @@ async function adminBroadcast(subject, message) {
 function withBirthMonth(data) { return data.birthday ? { ...data, birthMonth: data.birthday.slice(0, 2) } : data; }
 
 module.exports = {
-  RewardsError, phone10, join, peek, sendCode, verifyCode, tokenPhone, account, subscribe, unsubscribe,
+  RewardsError, APP_DISCOUNT, phone10, join, peek, sendCode, verifyCode, tokenPhone, tokenInfo, appPhone, signOutToken, account, subscribe, unsubscribe,
   orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
   adminSearch, adminMember, adminAdjust, adminSale, adminRedeem, adminStats, adminBroadcast, withBirthMonth,
   REWARD_POINTS, REWARD_NAME, JOIN_BONUS,

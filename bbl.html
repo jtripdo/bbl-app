@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#EDE3CC">
+  <title>The BBL App: 15% Off Every Order | {{brand.name}}</title>
+  <meta name="description" content="Get the {{brand.name}} app: 15% off every app order, order ahead for pickup, track your order live, and keep your BBL Rewards and gift cards in one place.">
+  <link rel="canonical" href="https://{{brand.domain}}/bbl.html">
+  <meta property="og:title" content="The BBL App: 15% off every order">
+  <meta property="og:description" content="Order ahead, track your order live, and keep your BBL Rewards and gift cards in one place.">
+  <meta property="og:url" content="https://{{brand.domain}}/bbl.html">
+  <meta property="og:image" content="https://{{brand.domain}}/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="manifest" href="bbl.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="BBL">
+  <link rel="apple-touch-icon" href="bbl-icon-180.png">
+  <link rel="icon" type="image/png" href="bbl-icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--page:{{brand.colors.page}};--ink:{{brand.colors.ink}};--butter:{{brand.colors.butter}};--paper:#fff;--line:#D8C9A6;--muted:#665C50;--sand:#E3D6B6;--good:#2f7d4f;--bad:#B3261E;
+      --display:"Antonio","Arial Narrow",sans-serif;--body:"Inter",system-ui,-apple-system,sans-serif}
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 var(--body);-webkit-font-smoothing:antialiased}
+    body{padding:env(safe-area-inset-top) 0 0;min-height:100vh}
+    a{color:inherit}
+    .wrap{max-width:520px;margin:0 auto;padding:18px 18px 28px}
+    .h{font-family:var(--display);font-weight:700;text-transform:lowercase;letter-spacing:-.01em;line-height:1.02;margin:0}
+    .h1{font-size:44px}.h2{font-size:30px}.h3{font-size:22px}
+    .hl{background:linear-gradient(to bottom,transparent 0 18%,var(--butter) 18% 94%,transparent 94%);padding:0 .08em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+    .mut{color:var(--muted)}.small{font-size:14px}.tiny{font-size:12px}
+    .card{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:16px 18px;margin:0 0 14px}
+    .card.ink{background:var(--ink);color:#FBF8F2;border-color:var(--ink)}
+    .card.butter{background:var(--butter);border-color:var(--butter)}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:999px;padding:13px 20px;font:600 16px var(--body);text-decoration:none;cursor:pointer}
+    .btn.full{width:100%}.btn.dark{background:var(--ink);color:var(--butter)}.btn.butter{background:var(--butter)}
+    .btn:disabled{opacity:.5}
+    input,select{width:100%;font:16px var(--body);padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink)}
+    label.f{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+    .err{color:var(--bad);font-size:14px;margin-top:8px}.ok{color:var(--good);font-weight:600}
+    .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .top img{height:60px}
+    .chip{display:inline-block;background:var(--sand);border-radius:999px;padding:5px 12px;font-weight:600;font-size:13px;margin:4px 6px 0 0}
+    .bar{height:12px;background:var(--sand);border-radius:99px;overflow:hidden;margin:10px 0 6px}.bar i{display:block;height:100%;background:var(--butter)}
+    .order-cta{display:block;text-decoration:none;color:var(--ink);background:var(--butter);border-radius:24px;padding:20px 20px 18px;margin:0 0 14px;position:relative;overflow:hidden}
+    .order-cta .off{position:absolute;right:16px;top:14px;background:var(--ink);color:var(--butter);font:700 15px var(--display);padding:6px 12px;border-radius:999px;letter-spacing:.02em}
+    .ord{display:flex;gap:12px;align-items:flex-start}
+    .ord .st{font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;white-space:nowrap}
+    .st.cooking,.st.received{background:#FFF1CC}.st.ready{background:#DDF1E2;color:var(--good)}
+    .list a,.list button{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:15px 2px;font:600 16px var(--body);color:var(--ink);text-decoration:none;cursor:pointer}
+    .list a:last-child,.list button:last-child{border-bottom:0}
+    .list span.go{color:var(--muted)}
+    .gift{background:var(--ink);color:#FBF8F2;border-radius:16px;padding:14px 16px;margin-top:10px}
+    .gift .code{font-family:ui-monospace,monospace;letter-spacing:.08em;color:var(--butter)}
+    .hist div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--sand);font-size:14px}
+    .steps li{margin:0 0 10px}
+    .share-ic{display:inline-block;vertical-align:-4px;width:20px;height:20px}
+    .hide{display:none!important}
+    .ico-row{display:flex;gap:10px;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <main class="wrap" id="app" aria-live="polite"><p class="mut">Loading…</p></main>
+  <script type="module" src="bbl.js"></script>
+</body>
+</html>

@@ -156,5 +156,6 @@ else load().catch(e=>{app.innerHTML=`<h1>Hmm.</h1><p>${esc(e.message)}</p><p><a 
 setInterval(()=>{if(G&&V&&!document.querySelector('.g-sheet')&&!(document.activeElement&&document.activeElement.id==='myName')&&V.status!=='paid')load().catch(()=>{});},15000);
 }
 </script>
+  <script type="module" src="appbar.js"></script>
 </body>
 </html>

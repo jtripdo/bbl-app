@@ -289,10 +289,16 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
       case "giftAdd": { const p = await loyalty.tokenPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await giftcards.addToWallet(p, b.code)); }
       case "giftSend": { const p = await loyalty.tokenPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); const a = await loyalty.account(b.token); return res.json(await giftcards.sendFromWallet(p, b, a.name)); }
       case "subscribe": return res.json(await loyalty.subscribe(b.email, b.name, "popups"));
+      // ---- customer app ----
+      case "appJoin": return res.json(await loyalty.join({ ...b, source: "app" }));
+      case "appVerify": return res.json(await loyalty.verifyCode(b.phone, b.code, { app: true }));
+      case "appSignOut": return res.json(await loyalty.signOutToken(b.token));
+      case "myOrders": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await online.myOrders(p)); }
+      case "reorder": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await online.reorderCart(p, b.orderId)); }
       default: return res.status(400).json({ error: "Unknown action." });
     }
   } catch (err) {
-    if (err instanceof loyalty.RewardsError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof loyalty.RewardsError || err instanceof mail.MailNotReady || err instanceof mail.MailOff || err instanceof kiosk.UserError) return res.status(400).json({ error: err.message });
     logger.error("Rewards failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }

@@ -55,7 +55,8 @@ export function mountRewards(el, opts) {
     const earn = opts.catering
       ? `Catering orders of $150+ earn <b>15% back</b> as BBL credit for the kiosk, online and pop-ups.`
       : `You'll earn points on this order.`;
-    el.innerHTML = `<b class="t">⭐ ${esc(i.name ? `Hi ${i.name}! ` : "")}You have ${i.points} points${creditLine}</b>
+    const appLine = opts.app && opts.app.phone === st.phone ? `<div class="small" style="margin:0 0 6px;font-weight:700">📱 App order: ${opts.appOff || 15}% off is applied.</div>` : "";
+    el.innerHTML = `${appLine}<b class="t">⭐ ${esc(i.name ? `Hi ${i.name}! ` : "")}You have ${i.points} points${creditLine}</b>
       <span class="small">${opts.catering ? "" : (i.canRedeem ? `That's a ${esc(i.rewardName)}! ` : `${i.rewardPoints - i.points} to go until a ${esc(i.rewardName)}. `)}${earn}${opts.catering && i.credit > 0 ? " (Credit can't be used on catering.)" : ""}</span>
       ${redeem}${redeemNote}${st.err ? `<div class="err small" style="margin-top:6px">${esc(st.err)}</div>` : ""}`;
   }
@@ -63,7 +64,9 @@ export function mountRewards(el, opts) {
     const p = digits(opts.phoneInput.value);
     if (p.length !== 10) { if (st.phone) { Object.assign(st, { phone: "", info: null, token: "", codeSent: false }); draw(); changed(); } return; }
     if (p === st.phone) return;
-    Object.assign(st, { phone: p, info: null, token: "", codeSent: false, err: "" });
+    // Customer app: they're already signed in, so rewards, credit and gift cards work without a code.
+    const appTok = opts.app && opts.app.phone === p ? opts.app.token : "";
+    Object.assign(st, { phone: p, info: null, token: appTok, codeSent: false, err: "" });
     draw();
     try { st.info = await api({ action: "peek", phone: p }); } catch (e) { st.info = { member: false, joinBonus: 25, rewardPoints: 100, rewardName: "free biscuit sandwich" }; }
     if (st.phone === p) { draw(); changed(); }
@@ -100,6 +103,7 @@ export function mountRewards(el, opts) {
     payload() {
       if (!st.phone) return null;
       const out = { phone: st.phone };
+      if (opts.app && opts.app.phone === st.phone) { out.app = true; out.appToken = opts.app.token; }
       if (st.info && !st.info.member && st.join) out.join = { name: opts.nameInput ? opts.nameInput.value.trim() : "", email: st.email, alerts: true };
       if (st.token) {
         out.rewardToken = st.token;
