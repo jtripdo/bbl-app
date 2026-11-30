@@ -116,11 +116,11 @@ app.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagNa
 
 // ---------- signed in ----------
 let ACC = null, ORD = null;
-const tabs = { home: drawHome, popups: drawPopups, catering: drawCatering, me: () => drawMe("orders"), orders: () => drawMe("orders"), rewards: () => { app.innerHTML = `<h1 class="h h2" style="margin:6px 0 14px">bbl rewards.</h1><div id="meBody"></div>`; drawRewards(); }, more: () => drawMe("account") };
+const tabs = { home: drawHome, popups: drawPopups, catering: drawCatering, orders: () => drawMe("orders"), rewards: () => { app.innerHTML = `<h1 class="h h2" style="margin:6px 0 14px">bbl rewards.</h1><div id="meBody"></div>`; drawRewards(); }, more: () => drawMe("orders"), account: () => drawMe("account") };
 function tab(t) {
   if (!tabs[t]) t = "home";
   if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
-  setActive(["orders", "more"].includes(t) ? "me" : t); scrollTo(0, 0); tabs[t]();
+  setActive(["orders", "account"].includes(t) ? "more" : t); scrollTo(0, 0); tabs[t]();
 }
 // "Me" tab: My orders · Rewards · Account
 function drawMe(sub) {
@@ -128,7 +128,7 @@ function drawMe(sub) {
   app.innerHTML = `<div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${k === sub}" class="${k === sub ? "on" : ""}" data-me="${k}">${l}</button>`).join("")}</div><div id="meBody"></div>`;
   ({ orders: drawOrders, account: drawMore })[sub]();
 }
-app.addEventListener("click", (e) => { const b = e.target.closest("[data-me]"); if (b) { const k = b.dataset.me; history.replaceState(null, "", "#" + (k === "account" ? "more" : k)); drawMe(k); } });
+app.addEventListener("click", (e) => { const b = e.target.closest("[data-me]"); if (b) { const k = b.dataset.me; history.replaceState(null, "", "#" + k); drawMe(k); } });
 const mapLink = (place) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place + " Tampa FL")}`;
 const t12 = (hm) => hm ? new Date(2000, 0, 1, ...hm.split(":").map(Number)).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
 function popDay(date) {
