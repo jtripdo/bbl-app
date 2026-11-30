@@ -18,16 +18,17 @@ const I = {
   order: '<path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
   popups: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   catering: '<path d="M3 17h18M5 17a7 7 0 0 1 14 0"/><path d="M12 7V5M10 5h4"/>',
+  rewards: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
 };
-const TABS = [["home", "Home", "bbl.html#home"], ["popups", "Pop-ups", "bbl.html#popups"], ["order", "Order", "order.html?app=1"], ["catering", "Catering", "bbl.html#catering"], ["me", "Me", "bbl.html#me"]];
+const TABS = [["home", "Home", "bbl.html#home"], ["popups", "Pop-ups", "bbl.html#popups"], ["order", "Order", "order.html?app=1"], ["catering", "Catering", "bbl.html#catering"], ["rewards", "Rewards", "bbl.html#rewards"], ["me", "Me", "bbl.html#me"]];
 export function mountTabBar(active, onTab) {
   if (document.getElementById("bblTabs")) return;
   const st = document.createElement("style");
   st.textContent = `#bblTabs{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;background:#1F1A14;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.12)}
-  #bblTabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:#B8AD98;text-decoration:none;font:600 11px Inter,system-ui,sans-serif;padding:6px 0;border-radius:12px}
+  #bblTabs a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;color:#B8AD98;text-decoration:none;font:600 10.5px Inter,system-ui,sans-serif;padding:6px 0;border-radius:12px;white-space:nowrap}
   #bblTabs a.on{color:#F4B931}#bblTabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-  #bblTabs a[data-t=order]{color:#1F1A14;background:#F4B931;margin:-14px 4px 0;border-radius:18px;padding:10px 0 7px;box-shadow:0 4px 14px rgba(244,185,49,.45)}
+  #bblTabs a[data-t=order]{color:#1F1A14;background:#F4B931;margin:-14px 3px 0;border-radius:18px;padding:10px 0 7px;box-shadow:0 4px 14px rgba(244,185,49,.45)}
   body.bbl-in-app{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
   body.bbl-in-app .site-foot,body.bbl-in-app footer.foot,body.bbl-in-app .site-nav,body.bbl-in-app nav.nav{display:none!important}
   body.bbl-in-app .cartbar{bottom:calc(76px + env(safe-area-inset-bottom))!important}`;
@@ -42,6 +43,6 @@ export function mountTabBar(active, onTab) {
 export function setActive(t) { document.querySelectorAll("#bblTabs a").forEach((a) => { a.classList.toggle("on", a.dataset.t === t); if (a.dataset.t === t) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); }
 // Site pages (catering, gift cards, pop-ups…) opened from inside the app get the tab bar too.
 if (!/\/(bbl|order)\.html$/.test(location.pathname) && inApp()) {
-  const go = () => mountTabBar(/popups/.test(location.pathname) ? "popups" : /cater/.test(location.pathname) ? "catering" : "me");
+  const go = () => mountTabBar(/popups/.test(location.pathname) ? "popups" : /cater/.test(location.pathname) ? "catering" : /rewards/.test(location.pathname) ? "rewards" : "me");
   if (document.body) go(); else addEventListener("DOMContentLoaded", go);
 }

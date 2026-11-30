@@ -116,17 +116,17 @@ app.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagNa
 
 // ---------- signed in ----------
 let ACC = null, ORD = null;
-const tabs = { home: drawHome, popups: drawPopups, catering: drawCatering, me: () => drawMe("orders"), orders: () => drawMe("orders"), rewards: () => drawMe("rewards"), more: () => drawMe("account") };
+const tabs = { home: drawHome, popups: drawPopups, catering: drawCatering, me: () => drawMe("orders"), orders: () => drawMe("orders"), rewards: () => { app.innerHTML = `<h1 class="h h2" style="margin:6px 0 14px">bbl rewards.</h1><div id="meBody"></div>`; drawRewards(); }, more: () => drawMe("account") };
 function tab(t) {
   if (!tabs[t]) t = "home";
   if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
-  setActive(["orders", "rewards", "more"].includes(t) ? "me" : t); scrollTo(0, 0); tabs[t]();
+  setActive(["orders", "more"].includes(t) ? "me" : t); scrollTo(0, 0); tabs[t]();
 }
 // "Me" tab: My orders · Rewards · Account
 function drawMe(sub) {
-  const segs = [["orders", "My orders"], ["rewards", "Rewards"], ["account", "Account"]];
+  const segs = [["orders", "My orders"], ["account", "Account"]];
   app.innerHTML = `<div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${k === sub}" class="${k === sub ? "on" : ""}" data-me="${k}">${l}</button>`).join("")}</div><div id="meBody"></div>`;
-  ({ orders: drawOrders, rewards: drawRewards, account: drawMore })[sub]();
+  ({ orders: drawOrders, account: drawMore })[sub]();
 }
 app.addEventListener("click", (e) => { const b = e.target.closest("[data-me]"); if (b) { const k = b.dataset.me; history.replaceState(null, "", "#" + (k === "account" ? "more" : k)); drawMe(k); } });
 const mapLink = (place) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place + " Tampa FL")}`;
@@ -271,7 +271,7 @@ async function drawRewards(msg) {
         <button class="btn butter" id="rShare" style="margin-left:auto">Share</button></div></div>
       <div class="card"><b>Recent activity</b><div class="hist" style="margin-top:6px">${(m.history || []).slice(0, 12).map((h) => `<div><span>${esc(h.reason)}<br><span class="tiny mut">${h.at ? new Date(h.at).toLocaleDateString([], { month: "short", day: "numeric" }) : ""}</span></span><b>${h.delta > 0 ? "+" : ""}${h.delta}</b></div>`).join("") || `<p class="small mut">Nothing yet.</p>`}</div></div>`;
     $("gSave").onclick = async () => {
-      try { const r = await api({ action: "giftAdd", token: appAcct().token, code: $("gCode").value }); ACC = null; drawMe("rewards"); drawRewards(`Saved! ${money(r.balance)} added.`); }
+      try { const r = await api({ action: "giftAdd", token: appAcct().token, code: $("gCode").value }); ACC = null; drawRewards(`Saved! ${money(r.balance)} added.`); }
       catch (e) { $("gErr").textContent = e.message; }
     };
     $("rShare").onclick = async () => {
