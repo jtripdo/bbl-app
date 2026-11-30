@@ -69,6 +69,14 @@
     .tile .h3{font-size:26px}
     .pop{display:flex;gap:14px;align-items:flex-start}.pop.today{border:2px solid var(--butter)}
     .pdate{flex:none;width:58px;text-align:center;background:var(--ink);color:#FBF8F2;border-radius:14px;padding:6px 0}.pdate span{display:block;font-size:11px;font-weight:700;letter-spacing:.08em}.pdate span:first-child{color:var(--butter)}.pdate b{display:block;font:700 28px/1 var(--display)}
+    .howvid{width:min(100%,262px);margin:0 auto 14px;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:var(--sand);box-shadow:0 10px 30px rgba(31,26,20,.18)}
+    .howvid video{width:100%;height:100%;display:block;object-fit:cover}
+    .heaven{font-size:19px;padding:17px 20px;margin:0 0 14px;box-shadow:0 6px 18px rgba(31,26,20,.25)}
+    .card.flash{animation:flash 1.6s ease}@keyframes flash{0%,60%{box-shadow:0 0 0 4px var(--butter)}100%{box-shadow:none}}
+    .share-hint{position:fixed;inset:0;background:rgba(31,26,20,.7);z-index:80;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 20px 20px}
+    .sh-card{background:var(--page);border-radius:22px;padding:20px;max-width:420px;text-align:center}.sh-card p{margin:8px 0 14px}
+    .sh-arrow{font-size:56px;color:var(--butter);animation:bob 1s ease-in-out infinite;margin-top:6px}@keyframes bob{50%{transform:translateY(10px)}}
+    @media (prefers-reduced-motion:reduce){.sh-arrow{animation:none}}
     .hide{display:none!important}
     .ico-row{display:flex;gap:8px;flex-wrap:wrap}.pop .ico-row .btn{padding:10px 14px;font-size:15px}
   </style>

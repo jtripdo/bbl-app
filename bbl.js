@@ -24,30 +24,42 @@ const LOGO = `<img src="logo-ink.png" alt="{{brand.name}}">`;
 
 // ---------- not installed: how to get the app ----------
 let installEvt = null;
-addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; const b = $("installBtn"); if (b) b.classList.remove("hide"); });
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; });
 function showInstall() {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const iosOther = ios && /CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV/.test(ua);
+  const android = /Android/.test(ua);
+  const iosOther = ios && /CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV|GSA/.test(ua);
+  const desktop = !ios && !android;
+  const kind = ios ? "ios" : "android";
   const share = `<svg class="share-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>`;
+  const steps = ios
+    ? (iosOther ? `<div class="card" id="steps"><b>Open this page in Safari first.</b><p class="small mut" style="margin:6px 0 0">On iPhone, apps can only be added from Safari. Tap the button to copy the link, then paste it in Safari.</p></div>`
+      : `<div class="card" id="steps"><b>3 quick taps in Safari</b><ol class="steps" style="padding-left:20px;margin:10px 0 0">
+      <li>Tap the <b>Share</b> button ${share} at the bottom of the screen.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+      <li>Tap <b>Add</b>, then open <b>BBL</b> from your home screen.</li></ol></div>`)
+    : desktop ? `<div class="card" id="steps" style="text-align:center"><b>Scan with your phone</b><img src="qr-app.png" alt="QR code for the BBL app" style="width:220px;display:block;margin:12px auto 0"></div>`
+    : `<div class="card" id="steps"><b>On Android</b><ol class="steps" style="padding-left:20px;margin:10px 0 0"><li>Tap the <b>⋮</b> menu in Chrome.</li><li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li><li>Open <b>BBL</b> from your home screen.</li></ol></div>`;
   app.innerHTML = `<div class="top">${LOGO}<span class="chip">#{{brand.tagline}}</span></div>
     <h1 class="h h1">get the <span class="hl">bbl app.</span></h1>
-    <p style="font-size:19px;margin:12px 0 18px"><b>${APP_OFF}% off every order</b> you place in the app. Plus live order tracking, your points and your gift cards, all in one place.</p>
-    <div class="card ink"><div class="h h3" style="color:var(--butter)">it's free. no app store.</div>
-      <div class="small" style="margin-top:4px">It goes right on your home screen in about 10 seconds.</div></div>
-    ${ios ? (iosOther ? `<div class="card"><b>Open this page in Safari first.</b><p class="small mut" style="margin:6px 0 0">On iPhone, apps can only be added from Safari. Copy this link and paste it in Safari:<br><b>{{brand.domain}}/bbl</b></p></div>` : `
-    <div class="card"><b>On iPhone</b><ol class="steps" style="padding-left:20px;margin:10px 0 0">
-      <li>Tap the <b>Share</b> button ${share} at the bottom of Safari.</li>
-      <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
-      <li>Tap <b>Add</b>, then open <b>BBL</b> from your home screen.</li></ol></div>`) : `
-    <div class="card"><b>On Android</b>
-      <button class="btn dark full hide" id="installBtn" style="margin-top:10px">Install the BBL app</button>
-      <ol class="steps" style="padding-left:20px;margin:10px 0 0"><li>Tap the <b>⋮</b> menu in Chrome.</li><li>Tap <b>Install app</b> (or <b>Add to Home screen</b>).</li><li>Open <b>BBL</b> from your home screen.</li></ol></div>`}
+    <p style="font-size:18px;margin:10px 0 14px"><b>${APP_OFF}% off every order</b> in the app. Free, no app store. Here's how:</p>
+    <div class="howvid"><video id="howVid" src="how-${kind}.mp4" poster="how-${kind}.jpg" autoplay muted loop playsinline preload="auto" aria-label="How to add the BBL app to your home screen"></video></div>
+    <button class="btn dark full heaven" id="heaven">Take me to butter heaven 🧈</button>
+    ${steps}
     <div class="card"><b>What you get</b><div class="small" style="margin-top:6px;line-height:1.7">🧈 ${APP_OFF}% off every app order<br>⏱️ Order ahead, watch it go from grill to ready<br>🔁 Order your usual again in two taps<br>⭐ BBL Rewards points on every order<br>🎁 Your gift cards, ready at checkout</div></div>
-    <p class="small mut">Just want to order now? <a href="order.html">Order on the website</a></p>`;
-  if (installEvt) $("installBtn").classList.remove("hide");
-  const b = $("installBtn");
-  if (b) b.onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; };
+    <p class="small mut">Just want to order now? <a href="order.html">Order on the website</a></p>
+    <div id="shareHint" class="share-hint hide" role="dialog" aria-label="Add to Home Screen"><div class="sh-card"><b class="h h2">tap share ↓</b><p>Tap ${share} <b>Share</b> at the bottom of Safari, then <b>Add to Home Screen</b>, then <b>Add</b>.</p><button class="btn butter" id="shClose">Got it</button></div><div class="sh-arrow">⬇</div></div>`;
+  const v = $("howVid"); if (v) { v.muted = true; v.play().catch(() => {}); }
+  $("heaven").onclick = async () => {
+    const b = $("heaven");
+    if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => ({})); installEvt = null; if (r && r.outcome === "accepted") b.textContent = "Installed! Open BBL from your home screen 🧈"; return; }
+    if (ios && iosOther) { try { await navigator.clipboard.writeText("https://{{brand.domain}}/bbl"); b.textContent = "Link copied! Paste it in Safari"; } catch (e) { b.textContent = "Open {{brand.domain}}/bbl in Safari"; } return; }
+    if (ios) { $("shareHint").classList.remove("hide"); return; }
+    $("steps").scrollIntoView({ behavior: "smooth", block: "center" }); $("steps").classList.add("flash"); setTimeout(() => $("steps").classList.remove("flash"), 1600);
+  };
+  $("shClose").onclick = () => $("shareHint").classList.add("hide");
+  $("shareHint").onclick = (e) => { if (e.target.id === "shareHint") $("shareHint").classList.add("hide"); };
 }
 
 // ---------- sign in / join ----------
