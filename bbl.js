@@ -120,12 +120,13 @@ const tabs = { home: drawHome, popups: drawPopups, catering: drawCatering, order
 function tab(t) {
   if (!tabs[t]) t = "home";
   if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
-  setActive(["orders", "account"].includes(t) ? "more" : t); scrollTo(0, 0); tabs[t]();
+  setActive(["orders", "account", "catering"].includes(t) ? "more" : t); scrollTo(0, 0); tabs[t]();
 }
 // "Me" tab: My orders · Rewards · Account
 function drawMe(sub) {
   const segs = [["orders", "My orders"], ["account", "Account"]];
-  app.innerHTML = `<div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${k === sub}" class="${k === sub ? "on" : ""}" data-me="${k}">${l}</button>`).join("")}</div><div id="meBody"></div>`;
+  app.innerHTML = `<a class="card butter" href="#catering" data-tab="catering" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><span style="font-size:28px">🍽️</span><span style="flex:1"><b class="h h3">catering</b><br><span class="small" style="font-weight:600">No minimum · 15% back as BBL credit</span></span><span style="font-size:22px">›</span></a>
+    <div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${k === sub}" class="${k === sub ? "on" : ""}" data-me="${k}">${l}</button>`).join("")}</div><div id="meBody"></div>`;
   ({ orders: drawOrders, account: drawMore })[sub]();
 }
 app.addEventListener("click", (e) => { const b = e.target.closest("[data-me]"); if (b) { const k = b.dataset.me; history.replaceState(null, "", "#" + k); drawMe(k); } });
