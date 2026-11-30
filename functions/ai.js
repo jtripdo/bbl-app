@@ -59,4 +59,23 @@ async function caption(b) {
   return { caption: text.replace(/^["']|["']$/g, "").slice(0, 2200) };
 }
 
-module.exports = { generate, caption, AiError };
+// App-only special for the customer app: a short title + text (also used for the phone notification).
+async function special(b) {
+  const tone = TONES[b.tone] || TONES.fun;
+  const parts = [];
+  const m = /^data:(image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.photo || ""));
+  if (m && m[2].length < 400000) parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
+  parts.push({ text:
+    "Write an app-only special for the {{brand.name}} customer app (a Tampa biscuit sandwich spot). It shows as a card in the app and as a phone notification. " +
+    `Tone: ${tone}. ` +
+    "Only use the facts below. Never invent menu items, prices, discounts, dates or times. " +
+    (m ? "A photo is attached: you may describe what's visibly in it. " : "") +
+    "Reply with exactly two lines and nothing else:\nTITLE: (max 40 characters, may include one emoji)\nTEXT: (max 120 characters, one or two short sentences)\n\n" +
+    `Facts from the owner: ${clean(b.note, 400) || "(none)"}${b.title ? `\nCurrent title idea: ${clean(b.title, 60)}` : ""}` });
+  const out = await generate(parts, { temperature: 0.9, maxTokens: 200 });
+  const t = /TITLE:\s*(.+)/i.exec(out), x = /TEXT:\s*([\s\S]+)/i.exec(out);
+  if (!t) throw new AiError("The AI didn't give a usable answer. Try again.");
+  return { title: t[1].trim().replace(/^["']|["']$/g, "").slice(0, 60), body: (x ? x[1] : "").trim().replace(/^["']|["']$/g, "").slice(0, 280) };
+}
+
+module.exports = { generate, caption, special, AiError };

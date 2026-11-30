@@ -222,11 +222,14 @@ async function drawHome() {
   app.innerHTML = `<div class="top">${LOGO}<span class="chip">#{{brand.tagline}}</span></div>
     <h1 class="h h2">hey ${esc(first(a.name) || "there")}.</h1>
     <p class="mut" style="margin:4px 0 14px">What are we eating?</p>
+    <div id="hSpecials"></div>
     <a class="order-cta" href="order.html?app=1"><span class="off">${APP_OFF}% OFF</span>
       <div class="h h1">order now.</div><div style="font-weight:600;margin-top:6px">Pasta Packs or a pop-up · pickup ASAP or later</div></a>
     <div class="tiles"><a class="tile ink" href="#popups" data-tab="popups" id="hPop"><span class="tiny">NEXT POP-UP</span><b class="h h3">see dates</b><span class="small">Pre-order · directions</span></a>
       <a class="tile" href="#catering" data-tab="catering"><span class="tiny">CATERING</span><b class="h h3">feed a crowd</b><span class="small">No minimum · 15% back</span></a></div>
-    <div id="hActive"></div><div id="hPts"><div class="card mut small">Loading your rewards…</div></div>`;
+    <div id="hActive"></div><div id="hBell"></div><div id="hPts"><div class="card mut small">Loading your rewards…</div></div>`;
+  loadSpecials();
+  bellCard($("hBell"), true);
   account().then((m) => {
     const pct = Math.min(100, Math.round((m.points / m.rewardPoints) * 100));
     const left = Math.max(0, m.rewardPoints - m.points);
@@ -249,6 +252,66 @@ async function drawHome() {
     $("hPop").innerHTML = `<span class="tiny">NEXT POP-UP</span><b class="h h3">${esc(d.label)}</b><span class="small">${esc(p.location || p.title || "")}${p.time ? ` · ${esc(t12(p.time))}` : ""}</span>`;
   }).catch(() => {});
 }
+// ---------- app-only specials (made in the team app) ----------
+async function loadSpecials() {
+  try {
+    const { specials } = await api({ action: "appSpecials", token: appAcct().token });
+    if (!$("hSpecials") || !specials.length) return;
+    const want = new URLSearchParams(location.search).get("special");
+    $("hSpecials").innerHTML = specials.map((x) => `<div class="card special${x.id === want ? " flash" : ""}" id="sp-${esc(x.id)}">
+      ${x.img ? `<img src="${x.img}" alt="">` : ""}
+      <div class="sp-in"><span class="sp-badge">📱 APP ONLY</span><div class="h h2" style="margin-top:6px">${esc(x.title)}</div>
+      ${x.body ? `<p style="margin:6px 0 0">${esc(x.body)}</p>` : ""}
+      ${x.endMs ? `<div class="tiny mut" style="margin-top:6px">Ends ${new Date(x.endMs).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}</div>` : ""}
+      ${x.button && x.href ? `<a class="btn dark" style="margin-top:12px" href="${esc(x.href)}">${esc(x.button)}</a>` : ""}</div></div>`).join("");
+    if (want && $(`sp-${want}`)) $(`sp-${want}`).scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) { /* no specials */ }
+}
+
+// ---------- phone notifications for app specials ----------
+const FBV = "10.12.2";
+const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let fcm = null;
+async function messaging() {
+  if (fcm) return fcm;
+  const [{ initializeApp, getApps }, m, { firebaseConfig }] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-messaging.js`), import("./kds-config.js")]);
+  if (!(await m.isSupported())) throw new Error("This phone can't get notifications from the app.");
+  const app = getApps()[0] || initializeApp(firebaseConfig);
+  const reg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+  fcm = { m, msg: m.getMessaging(app), reg };
+  return fcm;
+}
+async function pushOn() {
+  const p = await Notification.requestPermission();
+  if (p !== "granted") throw new Error("Notifications are off. To allow them: iPhone Settings → Notifications → BBL.");
+  const f = await messaging();
+  const t = await f.m.getToken(f.msg, { serviceWorkerRegistration: f.reg });
+  await api({ action: "appPushOn", token: appAcct().token, pushToken: t });
+  try { localStorage.setItem("bbl-push", t); } catch (e) {}
+}
+async function pushOff() {
+  let t = ""; try { t = localStorage.getItem("bbl-push") || ""; localStorage.removeItem("bbl-push"); } catch (e) {}
+  await api({ action: "appPushOff", pushToken: t }).catch(() => {});
+}
+const pushIsOn = () => { try { return !!localStorage.getItem("bbl-push") && Notification.permission === "granted"; } catch (e) { return false; } };
+function bellCard(el, homeOnly) {
+  if (!el || !canPush()) return;
+  let hidden = false; try { hidden = localStorage.getItem("bbl-bell-hide") === "1"; } catch (e) {}
+  if (homeOnly && (pushIsOn() || hidden)) { el.innerHTML = ""; return; }
+  const on = pushIsOn();
+  el.innerHTML = `<div class="card${homeOnly ? " ink" : ""}"><div style="display:flex;gap:12px;align-items:center"><span style="font-size:26px">🔔</span>
+    <div style="flex:1"><b${homeOnly ? ' style="color:var(--butter)"' : ""}>${on ? "Notifications are on" : "Get app-only specials first"}</b><div class="small">${on ? "We'll tell you about app-only specials." : "Turn on notifications and we'll ping you when there's a deal."}</div></div></div>
+    <div class="ico-row" style="margin-top:10px"><button class="btn ${on ? "" : "butter"}" data-bell="${on ? "off" : "on"}">${on ? "Turn off" : "Turn on"}</button>${homeOnly ? `<button class="btn" data-bell="hide" style="background:transparent;color:inherit;border-color:currentColor">Not now</button>` : ""}</div>
+    <div class="small" data-bellmsg style="margin-top:8px"></div></div>`;
+  el.onclick = async (e) => {
+    const b = e.target.closest("[data-bell]"); if (!b) return;
+    if (b.dataset.bell === "hide") { try { localStorage.setItem("bbl-bell-hide", "1"); } catch (x) {} el.innerHTML = ""; return; }
+    b.disabled = true;
+    try { if (b.dataset.bell === "on") await pushOn(); else await pushOff(); bellCard(el, homeOnly); if (homeOnly && pushIsOn()) el.innerHTML = `<div class="card ok">🔔 You're in. We'll ping you with app-only specials.</div>`; }
+    catch (x) { b.disabled = false; el.querySelector("[data-bellmsg]").textContent = x.message; }
+  };
+}
+
 async function drawOrders() {
   $("meBody").innerHTML = `<div id="oList"><p class="mut">Loading…</p></div>`;
   try {
@@ -304,13 +367,15 @@ function drawMore() {
       <a href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener">📸 Instagram @{{brand.instagram}} <span class="go">›</span></a>
       <a href="{{brand.facebook}}" target="_blank" rel="noopener">👍 Facebook <span class="go">›</span></a>
       <a href="mailto:{{brand.email}}">✉️ {{brand.email}} <span class="go">›</span></a></div>
+    <div id="aBell"></div>
     <div class="card"><div class="small mut">Signed in as <b>${esc(a.name || "")}</b> · ${esc(pretty(a.phone || ""))}</div>
       <button class="btn full" id="signOut" style="margin-top:10px">Sign out</button></div>
     <p class="tiny mut" style="text-align:center">{{brand.name}} · #{{brand.tagline}}</p>`;
+  bellCard($("aBell"), false);
   $("signOut").onclick = async () => {
     if (!confirm("Sign out of the BBL app?")) return;
     await api({ action: "appSignOut", token: appAcct().token }).catch(() => {});
-    setAcct(null); ACC = ORD = null; location.replace("bbl.html");
+    await pushOff(); setAcct(null); ACC = ORD = null; location.replace("bbl.html");
   };
 }
 app.addEventListener("click", (e) => { const a = e.target.closest("[data-tab]"); if (a) { e.preventDefault(); tab(a.dataset.tab); } });
