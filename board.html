@@ -149,6 +149,7 @@ async function loadWall(){
   if(next)cards.push(`<div class="card"><div class="k">Next pop-up</div><h3>${esc(next.title&&next.title!=='Pop-up'?next.title:'find the lab')}</h3><div class="big">${esc(day(next.date))}${next.time?' · '+esc(t12(next.time)):''}</div>${next.location?`<div class="s">${esc(next.location)}</div>`:''}</div>`);
   (CFG.upsells||[]).filter(u=>u.title).forEach(u=>cards.push(`<div class="card"><div class="k">Add it on</div><h3>${esc(u.title)}</h3>${u.text?`<div class="s">${esc(u.text)}</div>`:''}${u.price?`<div class="big">${esc(u.price)}</div>`:''}</div>`));
   const qr=CFG.qr||'order';
+  if(CFG.appCard!==false)cards.push(`<div class="card"><div class="k">The BBL app</div><h3>15% off every order.</h3><div class="qr"><img src="qr-app.png" alt="QR code for the BBL app"></div><div class="s">Scan to get the app. Free, no app store.</div></div>`);
   if(qr!=='off')cards.push(`<div class="card"><div class="k">${qr==='rewards'?'BBL Rewards':'Skip the line'}</div><h3>${qr==='rewards'?'scan to join rewards.':'scan to order ahead.'}</h3><div class="qr"><img src="${qr==='rewards'?'qr-rewards.png':'qr-order.png'}" alt="QR code"></div><div class="s">${qr==='rewards'?'1 point per $1. 100 points = a free biscuit sandwich.':'Order on your phone and we\'ll call your name.'}</div></div>`);
   else cards.push(`<div class="card"><div class="k">BBL Rewards</div><h3>eat biscuits. earn biscuits.</h3><div class="s">1 point per $1, double at pop-ups. 100 points = a free biscuit sandwich.</div></div>`);
   const reels=CFG.reels!==false;

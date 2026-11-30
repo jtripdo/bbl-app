@@ -114,7 +114,7 @@ async function join({ phone, name, email, birthday, ref, alerts, source }) {
       mail.layout("welcome to bbl rewards", `<p>Hi ${mail.esc(m.name || "there")}! You're in, and we added <b>${JOIN_BONUS} bonus points</b> to get you started.</p>
       <p>Earn ${POINTS_PER_DOLLAR} point for every $1 (double at our pop-ups). <b>${REWARD_POINTS} points = a ${REWARD_NAME}.</b> Just use your phone number when you order.</p>
       <p>Share your code <b>${m.refCode}</b>: when a friend joins with it and places their first order, you both get ${REFERRAL_BONUS} points.</p>
-      ${mail.button(`${mail.SITE}/rewards.html`, "See my points")}`)).catch(() => {});
+      ${mail.button(`${mail.SITE}/rewards.html`, "See my points")}${source === "app" ? "" : appPromo()}`)).catch(() => {});
   }
   return { created, points: m.points };
 }
@@ -435,7 +435,7 @@ async function onOrder(order) {
 async function orderConfirmed(order) {
   if (!order || !order.id) return;
   const paid = order.state === "COMPLETED" || (order.tenders || []).length > 0;
-  if (!paid || order.state === "CANCELED" || !order.source || order.source.name !== "BBL Online") return;
+  if (!paid || order.state === "CANCELED" || !order.source || !["BBL Online", "BBL App"].includes(order.source.name)) return;
   const meta = order.metadata || {};
   const f = (order.fulfillments || [])[0] || {};
   const d = f.pickup_details || {};
@@ -450,7 +450,12 @@ async function orderConfirmed(order) {
   const when = d.schedule_type === "SCHEDULED" && ts ? new Date(ts).toLocaleString("en-US", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "2-digit" }) : "in about 15 minutes";
   await mail.send({ email: m.email, name: m.name }, `Order #${n} is in the kitchen queue`,
     mail.layout("we got your order", `<p>Hi ${mail.esc(m.name ? m.name.split(" ")[0] : "there")}, order <b>#${n}</b> is confirmed. Pickup ${mail.esc(when)}${String(d.note || "").startsWith("Pop-up: ") ? " · " + mail.esc(d.note.replace(/^Pop-up: /, "")) : ""}.</p>
-    <p>Watch it go from received to cooking to ready, live:</p>${mail.button(`${mail.SITE}/track.html?o=${encodeURIComponent(order.id)}`, "Track my order")}`)).catch(() => {});
+    <p>Watch it go from received to cooking to ready, live:</p>${mail.button(`${mail.SITE}/track.html?o=${encodeURIComponent(order.id)}`, "Track my order")}${meta.app === "1" ? "" : appPromo()}`)).catch(() => {});
+}
+
+// "Get the app" box for customer emails (skipped when they already ordered in the app).
+function appPromo() {
+  return `<div style="background:#1F1A14;color:#FBF8F2;border-radius:14px;padding:14px 16px;margin:18px 0 6px"><b style="color:#F4B931;font-size:16px">📱 Get 15% off every order</b><br><span style="font-size:14px">Order in the free BBL app. It goes right on your home screen, no app store needed.</span><br>${mail.button(`${mail.SITE}/bbl.html`, "Get the BBL app")}</div>`;
 }
 
 // Kitchen bumped the ticket: tell members their order is ready (+ review ask).
@@ -465,7 +470,7 @@ async function orderReady(order) {
   await mail.send({ email: m.email, name: m.name }, `Order #${n} is ready`,
     mail.layout("your order is ready", `<p>Hi ${mail.esc(m.name ? m.name.split(" ")[0] : "there")}, order <b>#${n}</b> is hot and waiting for you.</p>
     <p>You have <b>${m.points} points</b>${m.points >= REWARD_POINTS ? ` — enough for a ${REWARD_NAME}!` : ` (${REWARD_POINTS - m.points} to go until a ${REWARD_NAME}).`}</p>
-    ${require("./growth").ratingBlock(order.id, "order")}`));
+    ${require("./growth").ratingBlock(order.id, "order")}${meta.app === "1" ? "" : appPromo()}`));
 }
 
 // ---------- pop-up alerts ----------

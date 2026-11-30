@@ -50,7 +50,8 @@ export async function showBoardSettings(){
 
     <div class="sec">QR code</div>
     <div class="card"><p class="mut small">A card in the photo rotation with a code people in line can scan.</p>
-      <select id="qr">${[['order','Order ahead online'],['rewards','Join BBL Rewards'],['off','No QR code']].map(([v,l])=>`<option value="${v}" ${c.qr===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <select id="qr">${[['order','Order ahead online'],['rewards','Join BBL Rewards'],['off','No QR code']].map(([v,l])=>`<option value="${v}" ${c.qr===v?'selected':''}>${l}</option>`).join('')}</select>
+      <label class="ib" style="gap:8px;margin-top:10px"><input type="checkbox" id="ac" style="width:auto" ${c.appCard!==false?'checked':''}> Also show the "Get the BBL app · 15% off" QR card</label></div>
 
     <div class="sec">Live extras</div>
     <div class="card">
@@ -67,7 +68,7 @@ export async function showBoardSettings(){
     document.querySelectorAll('[data-u]').forEach(el=>{c.upsells[+el.dataset.u][el.dataset.f]=el.value.trim();});
     c.dayparts.on=$('#dp').checked;c.dayparts.switch=$('#dps').value||'11:00';
     document.querySelectorAll('[data-dp]').forEach(el=>{c.dayparts.cats[el.dataset.dp]=el.value;});
-    c.qr=$('#qr').value;
+    c.qr=$('#qr').value;c.appCard=$('#ac').checked;
     c.low={on:$('#lo').checked,at:Math.max(1,Math.min(20,+$('#loa').value||5))};
     c.popular={on:$('#po').checked,min:Math.max(1,Math.min(50,+$('#pom').value||5))};
     c.reels=$('#rl').checked;
