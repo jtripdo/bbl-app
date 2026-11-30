@@ -218,7 +218,36 @@ async function countSlot(order) {
   else if (order.state === "CANCELED") await ref.set({ orders: { [order.id]: FieldValue.delete() } }, { merge: true }).catch(() => {});
 }
 
+// ---------- on/off switch (team app): all online ordering, or one location ----------
+// settings/ordering: { on: true|false, off: { [locationId]: true }, message }
+let swCache = { at: 0, v: null };
+async function orderingSwitch() {
+  if (swCache.v && Date.now() - swCache.at < 15000) return swCache.v;
+  const s = await db().collection("settings").doc("ordering").get().catch(() => null);
+  const d = s && s.exists ? s.data() : {};
+  swCache = { at: Date.now(), v: { on: d.on !== false, off: d.off || {}, message: d.message || "" } };
+  return swCache.v;
+}
+async function setOrdering(b, who) {
+  const cur = await orderingSwitch();
+  const v = { on: b.on === undefined ? cur.on : !!b.on, off: { ...cur.off }, message: b.message === undefined ? cur.message : String(b.message || "").trim().slice(0, 160) };
+  if (b.locationId) { if (b.locationOn === false) v.off[b.locationId] = true; else delete v.off[b.locationId]; }
+  const { FieldValue } = require("firebase-admin/firestore");
+  await db().collection("settings").doc("ordering").set({ ...v, by: (who && who.name) || "", at: FieldValue.serverTimestamp() });
+  swCache = { at: 0, v: null };
+  return getOrdering();
+}
+async function getOrdering() {
+  const sw = await orderingSwitch();
+  const locs = await onlineLocations().catch(() => []);
+  return { ...sw, locations: locs.map((l) => ({ id: l.id, name: l.name || "", on: !sw.off[l.id] })) };
+}
 async function availabilityFor(loc) {
+  const sw = await orderingSwitch();
+  if (!sw.on || sw.off[loc.id]) {
+    return { openNow: false, asap: false, canOrder: false, slots: [], popups: [], nextOpen: "", hoursToday: "", hasHours: true, paused: true,
+      pauseMessage: sw.message || "Online ordering is paused right now. Come see us in person!" };
+  }
   if (loc.id === POP_UPS) return popupAvailability(loc, await popupEvents().catch(() => []), Date.now(), await fullSlots().catch(() => ({})));
   return availability(loc);
 }
@@ -339,4 +368,4 @@ async function status(orderId) {
   };
 }
 
-module.exports = { stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
+module.exports = { getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
