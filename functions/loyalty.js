@@ -130,7 +130,7 @@ async function peek(phone) {
 }
 
 // Email a 6-digit code to the member; the code proves it's them.
-async function sendCode(phone) {
+async function sendCode(phone, opts = {}) {
   const p = phone10(phone);
   const m = await getMember(p);
   if (!m || !m.email) throw new RewardsError("We couldn't find BBL Rewards for that phone number.");
@@ -141,7 +141,7 @@ async function sendCode(phone) {
   await ref.set({ hash: hash(p + code), exp: Date.now() + 15 * 60000, tries: 0, sentAt: Date.now() });
   try {
     await mail.send({ email: m.email, name: m.name }, `Your BBL Rewards code: ${code}`,
-      mail.layout("your rewards code", `<p>Your code is</p><p style="font-size:32px;font-weight:800;letter-spacing:.2em;margin:6px 0">${code}</p><p style="color:#7A7064">It works for 15 minutes. Didn't ask for it? Ignore this email.</p>`), "code");
+      mail.layout("your rewards code", `<p>Your code is</p><p style="font-size:32px;font-weight:800;letter-spacing:.2em;margin:6px 0">${code}</p><p style="color:#7A7064">It works for 15 minutes. Didn't ask for it? Ignore this email.</p>`), opts.app ? "appcode" : "code");
   } catch (e) {
     await ref.delete().catch(() => {}); // didn't go out: don't lock them out
     throw e;

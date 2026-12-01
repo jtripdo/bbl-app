@@ -125,8 +125,8 @@ app.addEventListener("click", async (e) => {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) throw new Error("Please add a valid email. Your sign-in code goes there.");
       await api({ action: "appJoin", phone: SI.phone, name, email, birthday: $("jBday").value.trim(), ref: $("jRef").value.trim(), alerts: true });
       SI.info = await api({ action: "peek", phone: SI.phone });
-      await api({ action: "sendCode", phone: SI.phone }); SI.codeSent = true;
-    } else if (b.id === "siSend") { await api({ action: "sendCode", phone: SI.phone }); SI.codeSent = true; }
+      await api({ action: "appSendCode", phone: SI.phone }); SI.codeSent = true;
+    } else if (b.id === "siSend") { await api({ action: "appSendCode", phone: SI.phone }); SI.codeSent = true; }
     else if (b.id === "siVerify") {
       const { token } = await api({ action: "appVerify", phone: SI.phone, code: $("siCode").value });
       setAcct({ token, phone: SI.phone, name: (SI.info && SI.info.name) || "" });

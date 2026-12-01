@@ -293,6 +293,9 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
       // ---- customer app ----
       case "appJoin": return res.json(await loyalty.join({ ...b, source: "app" }));
       case "appGate": return res.json({ ok: await appSpecials.canUseApp(b.phone) });
+      // App sign-in code: sent even with the website "Rewards codes" switch off, but only to people allowed in the app
+      // (testers before launch, anyone after Go live), and only when they ask for it.
+      case "appSendCode": if (!(await appSpecials.canUseApp(b.phone))) throw new loyalty.RewardsError("The BBL app is almost here! It isn't open yet."); return res.json(await loyalty.sendCode(b.phone, { app: true }));
       case "appVerify": if (!(await appSpecials.canUseApp(b.phone))) throw new loyalty.RewardsError("The BBL app is almost here! It isn't open yet."); return res.json(await loyalty.verifyCode(b.phone, b.code, { app: true }));
       case "appSignOut": return res.json(await loyalty.signOutToken(b.token));
       case "myOrders": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await online.myOrders(p)); }
