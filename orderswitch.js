@@ -9,7 +9,7 @@ export function mountOrderSwitch(el){
     const on=st.on;
     el.innerHTML=`<div class="card" style="margin-bottom:12px;box-shadow:inset 4px 0 0 ${on?'#7fc48a':'#ef8a6f'},var(--shadow)">
       <div style="display:flex;align-items:center;gap:12px">
-        <div style="flex:1"><b>Online ordering</b><div class="small ${on?'good':'bad'}">${on?'ON: the website is taking orders':'OFF: the website is not taking orders'}</div></div>
+        <div style="flex:1"><b>Online ordering</b><div class="small ${on?'good':'bad'}">${on?'ON: the website is taking orders':'OFF: no counter orders on the website. Scheduled pop-ups still take orders (uncheck Pop Ups below to stop those too).'}</div></div>
         <button class="btn" id="osToggle" style="min-width:96px;${on?'':'background:#7fc48a;color:#1F1A14'}">${on?'Turn off':'Turn on'}</button>
       </div>
       <details style="margin-top:8px"><summary class="small mut">Locations and message</summary>
@@ -26,7 +26,7 @@ export function mountOrderSwitch(el){
   };
   el.onclick=e=>{
     if(e.target.id==='osToggle'){
-      if(st.on&&!confirm('Turn OFF online ordering? Customers won\'t be able to order on the website until you turn it back on.'))return;
+      if(st.on&&!confirm('Turn OFF online ordering? Customers won\'t be able to order counter pickup on the website until you turn it back on. Scheduled pop-ups still take orders.'))return;
       e.target.disabled=true;save({on:!st.on},st.on?'Online ordering is off.':'Online ordering is on.');
     }
     if(e.target.id==='osMsgSave'){save({message:$('#osMsg').value},'Message saved.');}

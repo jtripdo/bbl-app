@@ -245,7 +245,10 @@ async function getOrdering() {
 }
 async function availabilityFor(loc) {
   const sw = await orderingSwitch();
-  if (!sw.on || sw.off[loc.id]) {
+  // The main switch pauses the counter, not pop-ups: scheduled pop-ups keep taking orders
+  // unless the Pop Ups location itself is turned off.
+  const pausedHere = sw.off[loc.id] || (!sw.on && loc.id !== POP_UPS);
+  if (pausedHere) {
     return { openNow: false, asap: false, canOrder: false, slots: [], popups: [], nextOpen: "", hoursToday: "", hasHours: true, paused: true,
       pauseMessage: sw.message || "Online ordering is paused right now. Come see us in person!" };
   }
