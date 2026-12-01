@@ -119,3 +119,16 @@ select:focus, input:focus, textarea:focus { outline: 2px solid var(--butter); ou
 .social.big a{width:52px;height:52px;background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .social.big svg{width:24px;height:24px}
 .social.big a:hover{background:var(--butter);color:var(--ink);border-color:var(--butter)}
+
+/* Faded biscuit photo at the top of every page (the homepage uses its own version in home.css) */
+body { position: relative; z-index: 0; }
+body::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 760px; z-index: -1; pointer-events: none;
+  background: url(hero-bg.jpg) center 62% / cover no-repeat; opacity: .2;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,.25), #000 75%), linear-gradient(#000 45%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, rgba(0,0,0,.25), #000 75%), linear-gradient(#000 45%, transparent); mask-composite: intersect;
+}
+body:has(.h-hero.photo-bg)::before { content: none; }
+@media (max-width: 700px) {
+  body::before { height: 620px; opacity: .24; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
+}
