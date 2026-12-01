@@ -26,10 +26,10 @@ html, body, .site-head, .subbar, .sheet { background: var(--page); }
 .way-name, .store-title b, .store-name, .item .name, .sheet h2, .pkg .name, .step h3,
 .promo h3, .ev-name, .none-title, .cal-head h2, .soon-card h3, .addons-title, .sent h3,
 .where b, .totals .grand, .done-when, .pkg .price b, .badge-date b, .next-sticker b {
-  font-family: var(--display); font-weight: 600; letter-spacing: -0.01em; text-transform: lowercase;
+  font-family: var(--display); font-weight: 600; letter-spacing: 0; text-transform: lowercase;
 }
-.hero h1, .c-hero h1, .h-hero h1 { font-weight: 700; line-height: 1.04; letter-spacing: -0.015em; }
-.h2, .page-title, .cta-title { font-weight: 700; letter-spacing: -0.01em; line-height: 1.02; }
+.hero h1, .c-hero h1, .h-hero h1 { font-weight: 700; line-height: 1.04; letter-spacing: 0; }
+.h2, .page-title, .cta-title { font-weight: 700; letter-spacing: 0; line-height: 1.02; }
 /* Highlight sits only behind its own words, never over the line above */
 .hl {
   background: linear-gradient(to bottom, transparent 0 18%, var(--butter) 18% 94%, transparent 94%);

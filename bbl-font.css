@@ -1,0 +1,5 @@
+/* BBL Lab — Buttermilk Biscuit Lab's house font, used on every page.
+   Loaded last in each page's <head> so it wins over older font settings. */
+@font-face{font-family:"BBL Lab";src:url("fonts/BBLLab-Regular.woff") format("woff"),url("fonts/BBLLab-Regular.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:swap}
+:root{--display:"BBL Lab","Arial Narrow",sans-serif!important;--body:"BBL Lab","Arial Narrow",sans-serif!important;--mono:"BBL Lab","Arial Narrow",sans-serif!important}
+*,*::before,*::after{font-family:"BBL Lab","Arial Narrow",sans-serif!important;font-synthesis:none!important}

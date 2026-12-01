@@ -4,7 +4,7 @@
 
 .h-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 48px; padding-top: 64px; padding-bottom: 80px; }
 .h-hero-text { flex: 1 1 500px; min-width: 0; }
-.h-hero h1 { font-family: var(--display); font-weight: 800; font-size: clamp(54px, 9vw, 124px); line-height: .9; letter-spacing: -.045em; margin-top: 24px; }
+.h-hero h1 { font-family: var(--display); font-weight: 800; font-size: clamp(54px, 9vw, 124px); line-height: .9; letter-spacing: 0; margin-top: 24px; }
 .h-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 
 .h-art { flex: 1 1 400px; min-width: 0; display: flex; justify-content: center; }
@@ -23,7 +23,7 @@
 
 .marquee-band { background: var(--ink); color: var(--cream); overflow: hidden; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); margin-bottom: 88px; }
 .marquee { display: flex; width: max-content; gap: 40px; padding: 18px 0; font-family: var(--display); font-weight: 800; font-size: 32px;
-  letter-spacing: -.02em; white-space: nowrap; animation: slide 28s linear infinite; }
+  letter-spacing: 0; white-space: nowrap; animation: slide 28s linear infinite; }
 .marquee i { color: var(--butter); font-style: normal; }
 @keyframes slide { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .marquee, .art-badge { animation: none; } }
@@ -38,7 +38,7 @@
 .way.dark { background: var(--ink); color: var(--cream); }
 .way .num { font-family: var(--mono); font-size: 14px; }
 .way.dark .num, .way.dark .go { color: var(--butter); }
-.way-name { font-family: var(--display); font-weight: 800; font-size: 38px; letter-spacing: -.03em; line-height: 1; }
+.way-name { font-family: var(--display); font-weight: 800; font-size: 38px; letter-spacing: 0; line-height: 1; }
 .way p { margin: 0; font-size: 17px; line-height: 1.5; flex-grow: 1; }
 .go { font-weight: 700; }
 
@@ -54,7 +54,7 @@
   padding: clamp(32px, 6vw, 76px); display: flex; flex-wrap: wrap; gap: 36px; align-items: center; justify-content: space-between; }
 .cta-text { flex: 1 1 480px; min-width: 0; }
 .ink-eyebrow { color: var(--ink); }
-.cta-title { font-family: var(--display); font-weight: 800; font-size: clamp(42px, 6vw, 82px); letter-spacing: -.04em; line-height: .95; margin-top: 14px; }
+.cta-title { font-family: var(--display); font-weight: 800; font-size: clamp(42px, 6vw, 82px); letter-spacing: 0; line-height: .95; margin-top: 14px; }
 .cta-text p { font-size: 19px; line-height: 1.5; margin: 18px 0 0; max-width: 520px; }
 .cta-btns { display: flex; flex-direction: column; gap: 10px; }
 .call { font-weight: 700; text-align: center; padding: 10px; }

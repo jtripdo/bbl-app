@@ -11,7 +11,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
 input { -webkit-user-select: text; user-select: text; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; }
-h1, h2 { margin: 0; font-family: var(--display); font-weight: 700; text-transform: lowercase; letter-spacing: -0.01em; line-height: 1.02; }
+h1, h2 { margin: 0; font-family: var(--display); font-weight: 700; text-transform: lowercase; letter-spacing: 0; line-height: 1.02; }
 .hide { display: none !important; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); min-height: 1.4em; font-size: 18px; }

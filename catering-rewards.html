@@ -25,14 +25,13 @@
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://{{brand.domain}}/"},{"@type":"ListItem","position":2,"name":"Catering Rewards","item":"https://{{brand.domain}}/catering-rewards.html"}]}]}</script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;600;700&family=Inter:wght@400;500;600;700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="order.css?v=20261125h">
   <link rel="stylesheet" href="catering.css?v=20261125h">
   <link rel="stylesheet" href="theme.css?v=20261201a">
 <meta name="bbl-version" content="dev">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Who gets the credit?","acceptedAnswer":{"@type":"Answer","text":"The person who placed the catering order, tied to the phone number on the order. If you're new, we'll set up your free BBL Rewards account automatically."}},{"@type":"Question","name":"When does it show up?","acceptedAnswer":{"@type":"Answer","text":"The day after your event. We'll email you the amount and when it expires."}},{"@type":"Question","name":"What counts toward the $150?","acceptedAnswer":{"@type":"Answer","text":"Your food total after any discounts, not counting tax, tip or delivery. Orders of $150 or more earn 15% of that total."}},{"@type":"Question","name":"Where can I use it?","acceptedAnswer":{"@type":"Answer","text":"At our self-order kiosk, on online orders (pickup at Pasta Packs or our pop-ups), and at any pop-up, where we'll look you up by phone. Use up to $20 per order, or half the order, whichever is less, so your credit keeps treating you visit after visit."}},{"@type":"Question","name":"Can I use it on catering?","acceptedAnswer":{"@type":"Answer","text":"No. Credit is for treating yourself, so it can't be used on catering orders or online carts with catering items."}},{"@type":"Question","name":"Does it expire?","acceptedAnswer":{"@type":"Answer","text":"Yes, 12 months after it's added. We'll send a reminder 30 days before."}},{"@type":"Question","name":"Do catering orders also earn points?","acceptedAnswer":{"@type":"Answer","text":"Catering earns credit instead of points. Your everyday orders keep earning points: 1 per $1, double at pop-ups, and 100 points gets you a free biscuit sandwich. More about BBL Rewards."}}]}</script>
+  <link rel="preload" href="fonts/BBLLab-Regular.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="bbl-font.css?v=20261201f">
 </head>
 <body>
   <header class="site-head">
@@ -53,7 +52,7 @@
     <style>
     .cr-hero{padding-top:34px;padding-bottom:18px;display:grid;gap:26px;align-items:center}
     @media(min-width:900px){.cr-hero{grid-template-columns:1.2fr 1fr}}
-    .cr-hero h1{font-family:var(--display,"Antonio",sans-serif);text-transform:lowercase;font-size:clamp(52px,9vw,104px);line-height:.95;margin:10px 0 14px;letter-spacing:-.01em}
+    .cr-hero h1{font-family:var(--display,"Antonio",sans-serif);text-transform:lowercase;font-size:clamp(52px,9vw,104px);line-height:.95;margin:10px 0 14px;letter-spacing:0}
     .cr-big{background:#1F1A14;color:#FBF8F2;border-radius:28px;padding:28px;position:relative;overflow:hidden}
     .cr-big .n{font-family:var(--display,"Antonio",sans-serif);font-size:clamp(110px,22vw,190px);line-height:.85;color:#F4B931}
     .cr-big .n small{font-size:.4em;vertical-align:top;margin-left:4px}

@@ -3,7 +3,7 @@
 .cal-card { flex: 3 1 560px; min-width: 0; background: var(--paper); border: 2px solid var(--ink); border-radius: 28px;
   box-shadow: 8px 8px 0 var(--ink); padding: clamp(18px, 3vw, 34px); }
 .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.cal-head h2 { font-family: var(--display); font-weight: 800; font-size: clamp(26px, 3.5vw, 42px); letter-spacing: -.03em; text-align: center; }
+.cal-head h2 { font-family: var(--display); font-weight: 800; font-size: clamp(26px, 3.5vw, 42px); letter-spacing: 0; text-align: center; }
 .icon-btn { width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); font-size: 26px; font-weight: 800; line-height: 1; }
 .icon-btn:hover { background: var(--butter); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
@@ -26,7 +26,7 @@
 .gold { color: var(--butter); }
 .ev { margin-top: 14px; }
 .ev + .ev { padding-top: 16px; border-top: 1px solid var(--brown); }
-.ev-name { font-family: var(--display); font-weight: 800; font-size: 32px; letter-spacing: -.03em; line-height: 1; }
+.ev-name { font-family: var(--display); font-weight: 800; font-size: 32px; letter-spacing: 0; line-height: 1; }
 .ev-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 17px; }
 .ev-row a { color: var(--cream); }
 .ev-row svg { flex-shrink: 0; margin-top: 2px; }
@@ -48,5 +48,5 @@
 .promo { background: var(--paper); border: 2px solid var(--ink); border-radius: 28px; box-shadow: 6px 6px 0 var(--ink);
   padding: 34px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 .promo.butter-bg { background: var(--butter); }
-.promo h3 { font-family: var(--display); font-weight: 800; font-size: 34px; letter-spacing: -.03em; line-height: 1; margin: 0; }
+.promo h3 { font-family: var(--display); font-weight: 800; font-size: 34px; letter-spacing: 0; line-height: 1; margin: 0; }
 .promo p { margin: 0; font-size: 17px; line-height: 1.5; }

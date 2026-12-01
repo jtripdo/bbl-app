@@ -16,10 +16,10 @@ const ago=ms=>{if(!ms)return'—';const d=Math.floor((Date.now()-ms)/86400000);r
 const STYLE=`<style>
 .ly-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .ly-kpi{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
-.ly-kpi b{display:block;font-size:26px;letter-spacing:-.02em}
+.ly-kpi b{display:block;font-size:26px;letter-spacing:0}
 .ly-row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:8px;box-shadow:var(--shadow);cursor:pointer}
 .ly-row .t{flex:1}.ly-pts{font-size:20px;font-weight:800}
-.ly-big{font-size:54px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.ly-big{font-size:54px;font-weight:800;letter-spacing:0;line-height:1}
 .ly-bar{height:10px;border-radius:999px;background:var(--card2);overflow:hidden;margin:8px 0}
 .ly-bar i{display:block;height:100%;background:var(--acc)}
 .ly-h td{padding:8px 4px;border-top:1px solid var(--line);font-size:14px;vertical-align:top}

@@ -27,7 +27,7 @@ const fcClass=p=>p>=35?'bad':p>=28?'warn':'good';
 const STYLE=`<style>
 .bo-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
 .bo-kpi{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
-.bo-kpi b{display:block;font-size:24px;letter-spacing:-.02em;margin-top:2px}
+.bo-kpi b{display:block;font-size:24px;letter-spacing:0;margin-top:2px}
 .bo-t{width:100%;border-collapse:collapse;font-size:14px}
 .bo-t th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:700;padding:6px 4px}
 .bo-t td{padding:9px 4px;border-top:1px solid var(--line);vertical-align:top}

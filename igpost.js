@@ -5,7 +5,7 @@ import {db,S,esc,collection,query,where,getDocs,growthApi} from './core.js';
 const dayLong=k=>new Date(k+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
 const t12=hm=>{const [h,m]=String(hm||'').split(':').map(Number);return isNaN(h)?'':`${((h+11)%12)+1}${m?':'+String(m).padStart(2,'0'):''}${h<12?'am':'pm'}`;};
 const img=src=>new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src;});
-const W=1080,H=1350,F='-apple-system,Helvetica,Arial,sans-serif';
+const W=1080,H=1350,F='"BBL Lab","Arial Narrow",sans-serif';
 const isMgr=()=>S.role==='owner'||S.role==='manager';
 
 function wrap(ctx,text,max){const words=String(text).split(/\s+/);const lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>max&&cur){lines.push(cur);cur=w;}else cur=t;}if(cur)lines.push(cur);return lines;}
@@ -14,6 +14,7 @@ const hours=e=>e.time?`${t12(e.time)}${e.endTime?' – '+t12(e.endTime):''}`:'';
 
 // style: 'card' (BBL design) | 'photo' (your photo + details) | 'plain' (just your photo)
 export async function drawPost(e,{style='card',photo=null}={}){
+  try{await document.fonts.load('64px "BBL Lab"');}catch(_){}
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.textAlign='center';
   if(photo&&style==='plain'){cover(x,photo,0,0,W,H);return c;}
   if(photo&&style==='photo'){

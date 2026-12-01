@@ -2,8 +2,6 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BBL Menu Board</title><meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Antonio:wght@600;700&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#1F1A14;--ink2:#2A231C;--paper:#FBF8F2;--khaki:{{brand.colors.page}};--butter:{{brand.colors.butter}};--mut:#B9AE9C;--k:1}
 *{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%}
@@ -58,7 +56,9 @@ body{background:var(--ink);color:var(--paper);font-family:Inter,system-ui,sans-s
   .card h3{font-size:7.5vw}.card .s{font-size:2.5vw}.card .big{font-size:5vw}.card .qr{width:24vw}
 }
 @media (prefers-reduced-motion:reduce){.slide.on>img{animation:none}}
-</style><meta name="bbl-version" content="dev"><script src="update.js"></script></head>
+</style><meta name="bbl-version" content="dev"><script src="update.js"></script>  <link rel="preload" href="fonts/BBLLab-Regular.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="bbl-font.css?v=20261201f">
+</head>
 <body>
 <div class="wrap">
   <section class="menu"><div class="head"><img src="logo-dark.png" alt="{{brand.name}}" id="logo"><h1>menu</h1></div><div class="cats" id="cats"></div></section>
