@@ -18,7 +18,7 @@ class IgError extends Error {}
 const ready = () => !!(process.env.IG_APP_ID && process.env.IG_APP_SECRET);
 // Second way in: Facebook Login through the Facebook Page linked to @{{brand.instagram}}.
 // Uses the Meta app's own App ID / secret (FB_APP_ID, FB_APP_SECRET). No Instagram tester invite needed.
-const FB = "https://graph.facebook.com/v21.0";
+const FB = "https://graph.facebook.com/v24.0";
 const FB_SCOPE = "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management";
 const fbReady = () => !!(process.env.FB_APP_ID && process.env.FB_APP_SECRET);
 
@@ -43,7 +43,7 @@ async function startFb(who) {
   const state = crypto.randomBytes(18).toString("base64url");
   await db().collection("private").doc("igstate_" + state).set({ uid: who.uid, name: who.name || "", via: "fb", exp: Date.now() + 15 * 60000 });
   const q = new URLSearchParams({ client_id: process.env.FB_APP_ID, redirect_uri: REDIRECT, response_type: "code", scope: FB_SCOPE, state });
-  return { url: "https://www.facebook.com/v21.0/dialog/oauth?" + q };
+  return { url: "https://www.facebook.com/v24.0/dialog/oauth?" + q };
 }
 
 // Facebook gives a user token; the Page token made from a long-lived user token doesn't expire.
