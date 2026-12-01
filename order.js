@@ -76,7 +76,7 @@ async function loadStores() {
 
 function drawStores(list = S.stores, single = false) {
   const extra = single ? `<p class="muted">${list[0].id === POP_UPS
-    ? "Pop-up ordering opens when the pop-up starts. Check the <a href=\"popups.html\">pop-up calendar</a> for the next date."
+    ? (list[0].paused ? ui.esc(list[0].pauseMessage) : "No pop-ups are open for pre-order right now. As soon as one is on the <a href=\"popups.html\">pop-up calendar</a>, you can pre-order here.")
     : "This location isn't taking orders right now."} <a href="order.html">See all locations</a></p>` : "";
   $("storeList").innerHTML = list.map((s) => {
     let badge, sub;

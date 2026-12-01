@@ -43,6 +43,7 @@ export function showEvents(){
   $('#ea').onclick=()=>{
     const title=$('#et').value.trim(),date=$('#ed').value;
     if(!title||!date){alert('Please enter an event name and date.');return;}
+    if($('#epu').checked&&$('#epre').checked&&!$('#etm').value){alert('Add a start time so customers can pre-order pickup times for this pop-up.');return;}
     addDoc(collection(db,'events'),{title,date,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,needsAnnounce:$('#epu').checked,preorder:$('#epre').checked,by:S.me,at:serverTimestamp(),active:true});
     ['et','ed','etm','ete','el','en'].forEach(i=>$('#'+i).value='');$('#epu').checked=false;$('#epre').checked=true;
     document.querySelector('details.add').open=false;
