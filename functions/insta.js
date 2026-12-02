@@ -19,7 +19,7 @@ const ready = () => !!(process.env.IG_APP_ID && process.env.IG_APP_SECRET);
 // Second way in: Facebook Login through the Facebook Page linked to @{{brand.instagram}}.
 // Uses the Meta app's own App ID / secret (FB_APP_ID, FB_APP_SECRET). No Instagram tester invite needed.
 const FB = "https://graph.facebook.com/v24.0";
-const FB_SCOPE = "instagram_basic,instagram_content_publish,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management";
+const FB_SCOPE = "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management";
 const fbReady = () => !!(process.env.FB_APP_ID && process.env.FB_APP_SECRET);
 
 async function status() {
