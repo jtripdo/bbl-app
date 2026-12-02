@@ -50,7 +50,7 @@ const STYLE=`<style>
 .bo-line{display:grid;grid-template-columns:1fr 78px 92px 30px;gap:6px;align-items:start}
 .bo-line select{grid-column:1/-1;margin:-4px 0 10px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}
 .bo-line input{margin-bottom:6px}
-.bo-ing{display:grid;grid-template-columns:1fr 84px 30px;gap:6px;align-items:start}.bo-ing.u{grid-template-columns:1fr 70px 56px 26px;align-items:center}.bo-ing .un{font-size:13px;color:var(--mut,#7a6f5f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bo-chk{display:flex!important;align-items:center;gap:8px;margin-top:10px}.bo-chk input{width:auto!important;margin:0}
+.bo-ing{display:grid;grid-template-columns:1fr 84px 30px;gap:6px;align-items:start}.bo-ing.u{grid-template-columns:1fr 66px 64px 24px;align-items:center}.bo-ing select.un{padding:8px 4px;font-size:14px;min-width:0}.bo-ing .un{font-size:13px;color:var(--mut,#7a6f5f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bo-chk{display:flex!important;align-items:center;gap:8px;margin-top:10px}.bo-chk input{width:auto!important;margin:0}
 .bo-ing input{margin-bottom:6px}
 .bo-pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--card2)}
 .bo-range{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -67,13 +67,22 @@ function watchProducts(cb){
 const prodOpts=list=>list.map(p=>`<option value="${esc(p.name)}">`).join('');
 const findProd=(list,name)=>list.find(p=>(p.name||'').toLowerCase()===String(name||'').trim().toLowerCase());
 
+// Units: recipes can be written in grams (or cups, tsp…) while invoices buy by the lb (or qt, gal…).
+// Weight converts to weight and volume to volume; anything else (each, case, slice) must match.
+const UNITS={g:['w',1],kg:['w',1000],oz:['w',28.3495],lb:['w',453.592],ml:['v',1],l:['v',1000],tsp:['v',4.92892],tbsp:['v',14.7868],cup:['v',236.588],floz:['v',29.5735],pt:['v',473.176],qt:['v',946.353],gal:['v',3785.41]};
+const ALIAS={gram:'g',grams:'g',gr:'g',kilo:'kg',kilos:'kg',kilogram:'kg',kilograms:'kg',ounce:'oz',ounces:'oz',lbs:'lb',pound:'lb',pounds:'lb',milliliter:'ml',milliliters:'ml',liter:'l',liters:'l',litre:'l',litres:'l',teaspoon:'tsp',teaspoons:'tsp',tablespoon:'tbsp',tablespoons:'tbsp',tbs:'tbsp',cups:'cup',c:'cup','fl oz':'floz','fl. oz':'floz','fluid ounce':'floz','fluid ounces':'floz',pint:'pt',pints:'pt',quart:'qt',quarts:'qt',qts:'qt',gallon:'gal',gallons:'gal',gals:'gal'};
+const normU=u=>{const x=String(u||'').trim().toLowerCase().replace(/\.$/,'');return ALIAS[x]||x;};
+const UNIT_LABEL={floz:'fl oz',l:'L',ml:'mL'};const uLabel=u=>UNIT_LABEL[u]||u;
+// qty in `from` → the same amount in `to` (null if they can't be converted)
+function convU(qty,from,to){const f=normU(from),t=normU(to);if(!f||!t||f===t)return qty;const a=UNITS[f],b=UNITS[t];return a&&b&&a[0]===b[0]?qty*a[1]/b[1]:null;}
+
 // Cost of one batch of a recipe and per portion (or per yield unit for a batch recipe).
 // An ingredient is a product ({productId, qty in its unit}) or a batch recipe ({recipeId, qty in its yield unit}).
 export function recipeCost(r,prods,recs=[],depth=0){
   let batch=0,missing=0;
   (r.ingredients||[]).forEach(i=>{
     if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);if(b&&b.id!==r.id&&depth<6){const c=recipeCost(b,prods,recs,depth+1);batch+=c.each*(Number(i.qty)||0);missing+=c.missing;}else missing++;return;}
-    const p=prods.find(x=>x.id===i.productId);if(p&&p.lastPrice)batch+=p.lastPrice*(Number(i.qty)||0);else missing++;
+    const p=prods.find(x=>x.id===i.productId);const q=p?convU(Number(i.qty)||0,i.unit,p.unit):null;if(p&&p.lastPrice&&q!==null)batch+=p.lastPrice*q;else missing++;
   });
   const portions=Math.max(1e-9,Number(r.portions)||1);
   return {batch,each:batch/portions,missing};
@@ -87,7 +96,7 @@ function scaledRows(r,make,prods,recs,open=true,depth=0){
     const q=(Number(i.qty)||0)*f;
     if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);if(!b)return;rows.push({name:b.name,qty:q,unit:yUnit(b),depth,batch:true});
       if(open&&depth<5&&b.id!==r.id)rows.push(...scaledRows(b,q,prods,recs,open,depth+1));return;}
-    const p=prods.find(x=>x.id===i.productId);rows.push({name:p?p.name:'?',qty:q,unit:p&&p.unit||'',depth});
+    const p=prods.find(x=>x.id===i.productId);rows.push({name:p?p.name:'?',qty:q,unit:uLabel(normU(i.unit||(p&&p.unit)||'')),depth});
   });
   return rows;
 }
@@ -351,22 +360,29 @@ export function showRecipeForm(id){
   const setType=()=>{$('#menuF').hidden=batch;$('#batchF').hidden=!batch;};setType();
   const findBat=n=>bats().find(r=>r.name.toLowerCase()===String(n||'').trim().toLowerCase());
   const unitOf=i=>{if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);return b?yUnit(b):'';}const p=prods.find(x=>x.id===i.productId);return p&&p.unit||'';};
-  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}"><span class="un">${esc(unitOf(i))}</span><button class="x" data-rmi>✕</button></div>`;};
-  const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value)};}).filter(i=>i.name);
+  // Weight-bought products default to your recipe weight unit (grams unless you change it).
+  let prefW='g',prefV='ml';try{prefW=localStorage.getItem('boRecipeW')||'g';prefV=localStorage.getItem('boRecipeV')||'ml';}catch(e){}
+  const unitChoices=p=>{const u=normU(p&&p.unit);const fam=UNITS[u]&&UNITS[u][0];return fam?Object.keys(UNITS).filter(k=>UNITS[k][0]===fam):u?[u]:[];};
+  const defUnit=p=>{const u=normU(p&&p.unit);const fam=UNITS[u]&&UNITS[u][0];return fam==='w'?prefW:fam==='v'?prefV:u;};
+  const unitCell=(p,b,cur)=>{if(b)return `<span class="un">${esc(yUnit(b))}</span>`;const ch=unitChoices(p);if(!p||!ch.length)return `<span class="un">${esc(p&&p.unit||'')}</span>`;const c=normU(cur)||defUnit(p);return `<select class="un" data-f="unit">${ch.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}${ch.includes(c)?'':`<option value="${esc(c)}" selected>${esc(c)} (can't convert)</option>`}</select>`;};
+  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}">${unitCell(p,b,i.unit||(p&&p.unit))}<button class="x" data-rmi>✕</button></div>`;};
+  const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);const us=r.querySelector('[data-f=unit]');return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value),unit:p?(us?us.value:normU(p.unit)):''};}).filter(i=>i.name);
   const cur=()=>({id,type:batch?'batch':'menu',ingredients:read(),portions:batch?(num($('#ryq').value)||1):(num($('#rpo').value)||1),yieldUnit:$('#ryu').value.trim()||'units'});
   const scale=()=>{
     const r=cur(),u=yUnit(r);$('#sxu').textContent=u;
     if(make===null||!$('#sx').value)$('#sx').value=amt(r.portions);
     const m=num($('#sx').value)||r.portions,c=recipeCost(r,prods,recs);
     const rows=scaledRows(r,m,prods,recs,$('#sxo').checked);
-    $('#sxr').innerHTML=rows.length?`<table class="bo-t">${rows.map(x=>`<tr><td style="padding-left:${x.depth*18}px">${x.depth?'↳ ':''}${x.batch?'<b>':''}${esc(x.name)}${x.batch?'</b>':''}</td><td class="r"><b>${amt(x.qty)}</b> ${esc(x.unit)}</td></tr>`).join('')}</table>
+    $('#sxr').innerHTML=rows.length?`<table class="bo-t">${rows.map(x=>`<tr><td style="padding-left:${x.depth*18}px">${x.depth?'↳ ':''}${x.batch?'<b>':''}${esc(x.name)}${x.batch?'</b>':''}</td><td class="r"><b>${amt(x.qty)}</b> ${esc(x.unit)}${x.unit==='g'&&x.qty>=1000?` <span class="mut small">(${amt(x.qty/1000)} kg)</span>`:x.unit==='mL'&&x.qty>=1000?` <span class="mut small">(${amt(x.qty/1000)} L)</span>`:''}</td></tr>`).join('')}</table>
       <div class="small mut" style="margin-top:6px">${amt(m/r.portions)}× the recipe · costs about ${money(c.each*m)}</div>`:'<p class="mut small">Add ingredients to scale.</p>';
   };
   const calc=()=>{
     const r=cur();const c=recipeCost(r,prods,recs);const price=num($('#rp').value);
     const unknown=r.ingredients.filter(i=>!i.productId&&!i.recipeId).map(i=>i.name);
+    const noConv=r.ingredients.filter(i=>{const p=i.productId&&prods.find(x=>x.id===i.productId);return p&&convU(1,i.unit,p.unit)===null;}).map(i=>i.name);
     $('#sum').innerHTML=`<div class="ih"><span>Batch cost</span><b>${money(c.batch)}</b></div><div class="ih"><span>Cost per ${esc(batch?String(yUnit(r)).replace(/s$/,''):'portion')}</span><b>${money(c.each)}</b></div>`+
       (!batch&&price?`<div class="ih"><span>Food cost</span><b class="${fcClass(pct(c.each,price))}">${pctTxt(pct(c.each,price))}</b></div><div class="ih"><span>Profit per portion</span><b>${money(price-c.each)}</b></div>`:'')+
+      (noConv.length?`<div class="warn small">Can't convert units for: ${noConv.map(esc).join(', ')}. Set that product's unit in Products & Prices (lb, oz, qt…).</div>`:'')+
       (unknown.length?`<div class="warn small">Not in your products or batch recipes yet: ${unknown.map(esc).join(', ')}. Enter an invoice with them, or make that batch recipe first.</div>`:'');
     scale();
   };
@@ -391,9 +407,10 @@ export function showRecipeForm(id){
   $('#ings').addEventListener('input',e=>{
     const rows=[...document.querySelectorAll('[data-i]')];
     if(rows[rows.length-1].querySelector('[data-f=name]').value.trim())$('#ings').insertAdjacentHTML('beforeend',ingHtml());
-    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);r.querySelector('.un').textContent=p&&p.unit?p.unit:b?yUnit(b):'';}
+    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);r.querySelector('.un').outerHTML=unitCell(p,b,p?defUnit(p):'');}
     calc();
   });
+  $('#ings').addEventListener('change',e=>{const u=e.target.closest('[data-f=unit]');if(u){const f=UNITS[u.value]&&UNITS[u.value][0];try{if(f==='w')localStorage.setItem('boRecipeW',u.value);if(f==='v')localStorage.setItem('boRecipeV',u.value);}catch(err){}if(f==='w')prefW=u.value;if(f==='v')prefV=u.value;calc();}});
   $('#ings').addEventListener('click',e=>{if(e.target.closest('[data-rmi]')){e.target.closest('[data-i]').remove();calc();}});
   ['rp','rpo','ryq','ryu'].forEach(i=>$('#'+i).oninput=()=>{make=null;calc();});
   $('#sx').oninput=()=>{make=num($('#sx').value);scale();};
@@ -406,7 +423,7 @@ export function showRecipeForm(id){
   $('#rsave').onclick=async()=>{
     const name=$('#rn').value.trim();if(!name){alert('Please enter a name.');return;}
     if(batch&&!(num($('#ryq').value)>0)){alert('How much does one batch make? (e.g. 100 biscuits)');return;}
-    const ings=read().filter(i=>i.productId||i.recipeId).map(({productId,recipeId,qty})=>recipeId?{recipeId,qty}:{productId,qty});
+    const ings=read().filter(i=>i.productId||i.recipeId).map(({productId,recipeId,qty,unit})=>recipeId?{recipeId,qty}:{productId,qty,unit});
     const d=batch?{type:'batch',name,yieldUnit:$('#ryu').value.trim()||'units',portions:num($('#ryq').value),ingredients:ings,steps:$('#rsteps').value.trim(),squareName:'',price:0}
       :{type:'menu',name,squareName:$('#rsq').value,price:num($('#rp').value),portions:Math.max(0.01,num($('#rpo').value)||1),ingredients:ings,steps:$('#rsteps').value.trim()};
     if(id)await updateDoc(doc(db,'boRecipes',id),{...d,editedBy:S.me,editedAt:serverTimestamp()});
