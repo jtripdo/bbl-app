@@ -90,6 +90,52 @@ export function showBills(){
   onSnapshot(collection(db,'boBillVendors'),s=>{vend={};s.docs.forEach(d=>vend[d.id]=d.data().category);});
 }
 
+// ---------- Other sales (outside Square) ----------
+const OS_TYPES=['Catering','Event or pop-up','Wholesale','Other'];
+const OS_PAY=['Check','Cash','Zelle / Venmo / Cash App','Bank transfer','Other'];
+export function showOtherSales(){
+  setView(topbar('Other sales','bo')+`<p class="mut small">Money you're paid outside Square, like catering paid by check, cash or Zelle. It's added to sales everywhere: the P&amp;L, reports and food cost. Don't add anything that was also rung up in Square, or it counts twice.</p>
+    <button class="btn full" id="osNew">+ Add a sale</button><div id="osForm"></div>
+    <div class="sec" style="display:flex;justify-content:space-between"><span id="osMonthL"></span><span><button class="link" id="osPrev">‹</button> <button class="link" id="osNext">›</button></span></div><div id="osList"><p class="mut">Loading…</p></div>`);
+  let list=[],m=monthOf(today());
+  const draw=()=>{
+    $('#osMonthL').textContent=monthName(m);
+    const here=list.filter(x=>monthOf(x.date)===m).sort((a,b)=>b.date.localeCompare(a.date));
+    const tot=here.reduce((a,x)=>a+(Number(x.amount)||0),0),tax=here.reduce((a,x)=>a+(Number(x.tax)||0),0);
+    $('#osList').innerHTML=here.length?`<div class="card"><div class="ih"><b>Sales this month</b><b>${money(tot)}</b></div>${tax?`<div class="ih small mut"><span>Sales tax collected (owed to Florida, not sales)</span><span>${money(tax)}</span></div>`:''}</div><div class="card" style="margin-top:8px">${here.map(x=>`<div class="ih" data-os="${x.id}" style="cursor:pointer"><span>${esc(x.customer||x.type)}<div class="small mut">${esc(x.date)} · ${esc(x.type)} · ${esc(x.method)}${x.ref?' #'+esc(x.ref):''}${x.note?' · '+esc(x.note):''}</div></span><b>${money(x.amount)}</b></div>`).join('')}</div>`:'<p class="mut small">No outside sales this month.</p>';
+    document.querySelectorAll('[data-os]').forEach(r=>r.onclick=()=>form(list.find(x=>x.id===r.dataset.os)));
+  };
+  const sel=(id,opts,cur)=>`<select id="${id}">${opts.map(o=>`<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  const form=(x={})=>{
+    $('#osForm').innerHTML=`<div class="card" style="margin-top:10px;border:2px solid #F4B931"><b>${x.id?'Edit sale':'New sale'}</b>
+      <input id="osC" placeholder="Customer (e.g. Tampa Prep, Smith wedding)" maxlength="60" value="${esc(x.customer||'')}">
+      <div class="two"><label class="small mut" style="display:block">Date of the sale/event<input type="date" id="osD" value="${x.date||today()}" style="width:100%"></label><label class="small mut" style="display:block">What was sold<br>${sel('osT',OS_TYPES,x.type||'Catering')}</label></div>
+      <label class="small mut" style="display:block">Sale amount: food, delivery and fees, <b>before sales tax and tip</b><input id="osA" inputmode="decimal" placeholder="$" value="${x.amount||''}" style="width:100%"></label>
+      <div class="two"><label class="small mut" style="display:block">Sales tax collected<input id="osX" inputmode="decimal" placeholder="$0" value="${x.tax||''}" style="width:100%"></label><label class="small mut" style="display:block">Tip / gratuity<input id="osG" inputmode="decimal" placeholder="$0" value="${x.tip||''}" style="width:100%"></label></div>
+      <div class="two"><label class="small mut" style="display:block">Paid by<br>${sel('osP',OS_PAY,x.method||'Check')}</label><label class="small mut" style="display:block">Check # / reference<input id="osR" maxlength="30" value="${esc(x.ref||'')}" style="width:100%"></label></div>
+      <input id="osN" placeholder="Note (optional)" maxlength="120" value="${esc(x.note||'')}">
+      <div class="small mut" id="osTot" style="margin-top:6px"></div>
+      <button class="btn sm" id="osSave" style="margin-top:8px">Save</button> ${x.id?'<button class="link" id="osDel">Delete</button>':''} <button class="link" id="osX2">Cancel</button> <span id="osMsg" class="small"></span></div>`;
+    const n=v=>Math.round((Number(String(v).replace(/[$,]/g,''))||0)*100)/100;
+    const tot=()=>{$('#osTot').textContent=`Customer paid ${money(n($('#osA').value)+n($('#osX').value)+n($('#osG').value))} in total. Only the sale amount counts as sales.`;};
+    ['osA','osX','osG'].forEach(i=>$('#'+i).oninput=tot);tot();
+    $('#osForm').scrollIntoView({behavior:'smooth'});
+    $('#osX2').onclick=()=>{$('#osForm').innerHTML='';};
+    if($('#osDel'))$('#osDel').onclick=async()=>{if(confirm('Delete this sale?')){await deleteDoc(doc(db,'boOtherSales',x.id));$('#osForm').innerHTML='';}};
+    $('#osSave').onclick=async()=>{
+      const d={customer:$('#osC').value.trim(),date:$('#osD').value,type:$('#osT').value,amount:n($('#osA').value),tax:n($('#osX').value),tip:n($('#osG').value),method:$('#osP').value,ref:$('#osR').value.trim(),note:$('#osN').value.trim()};
+      if(!d.date||!(d.amount>0)){$('#osMsg').innerHTML='<span class="bad">Add the date and the sale amount.</span>';return;}
+      if(x.id)await updateDoc(doc(db,'boOtherSales',x.id),{...d,editedBy:S.me,editedAt:serverTimestamp()});
+      else await addDoc(collection(db,'boOtherSales'),{...d,by:S.me,at:serverTimestamp()});
+      m=monthOf(d.date);$('#osForm').innerHTML='';draw();
+    };
+  };
+  $('#osNew').onclick=()=>form({});
+  $('#osPrev').onclick=()=>{m=prevMonth(m);draw();};
+  $('#osNext').onclick=()=>{const [y,mo]=m.split('-').map(Number);m=new Date(Date.UTC(y,mo,15)).toISOString().slice(0,7);draw();};
+  onSnapshot(collection(db,'boOtherSales'),s=>{list=s.docs.map(d=>({id:d.id,...d.data()}));draw();});
+}
+
 // ---------- the P&L statement ----------
 const COGS_MAP={'Proteins':'Food: proteins','Dairy & eggs':'Food: dairy & eggs','Produce':'Food: produce','Dry goods':'Food: dry goods','Frozen':'Food: frozen','Beverages':'Beverages','Paper & packaging':'Paper & packaging','Other':'Other purchases','Not coded':'Other purchases'};
 
@@ -103,7 +149,8 @@ async function monthData(m,all){
   const L={};const add=(sec,line,v,est)=>{if(!v)return;const k=sec+'|'+line;L[k]=L[k]||{sec,line,v:0,est:false};L[k].v+=v;if(est)L[k].est=true;};
   // Sales
   const S$=sales.days.reduce((a,d)=>a+d.sales,0)/100,C$=sales.days.reduce((a,d)=>a+(d.catering||0),0)/100;
-  add('Sales','Counter & pop-ups',S$-C$);add('Sales','Catering',C$);
+  const O$=sales.days.reduce((a,d)=>a+(d.outside||0),0)/100,OC$=sales.days.reduce((a,d)=>a+(d.outsideCatering||0),0)/100;
+  add('Sales','Counter & pop-ups',S$-C$-(O$-OC$));add('Sales','Catering',C$);add('Sales','Other sales (outside Square)',O$-OC$);
   const tips=sales.days.reduce((a,d)=>a+(d.tips||0),0)/100,gift=sales.days.reduce((a,d)=>a+(d.giftCards||0),0)/100;
   // Cost of goods: food invoices by section, plus bills coded to cost of goods, plus inventory change
   const invs=all.invoices.filter(i=>i.date>=from&&i.date<=to);
