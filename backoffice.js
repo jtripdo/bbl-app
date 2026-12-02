@@ -309,8 +309,20 @@ function shrink(file){
 // ---------- Products & prices ----------
 export function showProducts(){
   setView(STYLE+topbar('Products & Prices','bo')+`<input id="pq" placeholder="Search products" maxlength="60">
-  <p class="mut small">Prices update from your newest invoice. Set each product's unit (how you measure it in recipes and counts) and a section. Sections are remembered for every future invoice.</p><div id="sortBox"></div><div id="pl"></div>`);
+  <p class="mut small">Prices update from your newest invoice. Set each product's unit (how you measure it in recipes and counts) and a section. Sections are remembered for every future invoice.</p>
+  <details class="card" id="addP"><summary><b>+ Add a product</b> <span class="mut small">· stock on hand, not on an invoice yet</span></summary>
+    <input id="apn" placeholder="Name (e.g. H&amp;R Flour)" maxlength="80"><div class="two"><input id="apu" placeholder="Unit you buy it in (lb, each, qt…)" maxlength="12"><select id="apc"><option value="">Section…</option>${INV_CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>
+    <input id="app" inputmode="decimal" placeholder="Price per unit, if you know it (optional)"><button class="btn sm" id="apSave">Add</button> <span id="apMsg" class="small mut"></span></details>
+  <div id="sortBox"></div><div id="pl"></div>`);
   let list=[],open=null;
+  $('#apSave').onclick=async()=>{
+    const name=$('#apn').value.trim(),unit=normU($('#apu').value)||'each',price=num($('#app').value);
+    if(!name){alert('Give it a name.');return;}
+    if(findProd(list,name)){alert('"'+name+'" is already in your products.');return;}
+    const ref=await addDoc(collection(db,'boProducts'),{name,unit,category:$('#apc').value,vendor:price>0?'Manual price':'',lastPrice:price>0?price:null,prevPrice:null,lastDate:price>0?today():'',by:S.me,at:serverTimestamp(),active:true,addedFrom:'manual'});
+    if(price>0)await addDoc(collection(db,'boPrices'),{productId:ref.id,price,date:today(),vendor:'Manual price',at:serverTimestamp()});
+    $('#apn').value='';$('#app').value='';$('#apMsg').textContent='Added ✓';
+  };
   const draw=()=>{
     const q=($('#pq').value||'').trim().toLowerCase();
     const rows=list.filter(p=>!q||((p.name||'')+' '+(p.category||'')+' '+(p.vendor||'')).toLowerCase().includes(q));
@@ -324,7 +336,8 @@ export function showProducts(){
         $('#sortMsg').innerHTML=`<span class="good">Sorted ${n}.</span>`;}
       catch(x){$('#sortMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;$('#sortGo').disabled=false;}};
     const cats=[...new Set(list.map(p=>p.category).filter(Boolean))];
-    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}${p.packName&&p.packQty?` · 1 ${esc(p.packName)} = ${amt(p.packQty)} ${esc(p.unit||'')}`:''}</div>${(p.aliases||[]).length?`<div class="mut small">Also bought as: ${p.aliases.map(esc).join(', ')}</div>`:''}${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>0?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}">
+    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}${p.packName&&p.packQty?` · 1 ${esc(p.packName)} = ${amt(p.packQty)} ${esc(p.unit||'')}`:''}</div>${(p.aliases||[]).length?`<div class="mut small">Also bought as: ${p.aliases.map(esc).join(', ')}</div>`:''}${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}${!p.lastPrice?'<span class="bo-pill warn">Needs price</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>0?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}">
+      <div class="mut small" style="margin-top:6px">Price per ${esc(p.unit||'unit')}${p.lastPrice?'':' <span class="warn">(no price yet)</span>'}: <input id="emp" inputmode="decimal" placeholder="${p.lastPrice?money(p.lastPrice):'$'}" style="width:90px;display:inline-block"> <span class="small">sets today's price; your next invoice updates it</span></div>
       <div class="mut small" style="margin-top:6px">Comes in (optional): 1 <input id="epn" placeholder="case" maxlength="12" style="width:72px;display:inline-block" value="${esc(p.packName||'')}"> = <input id="epq" inputmode="decimal" placeholder="50" style="width:64px;display:inline-block" value="${p.packQty||''}"> ${esc(p.unit||'units')}</div><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button>
       <div class="sec" style="margin-top:10px">Same thing, different brand?</div><div class="mut small">Merge this into the product it's a brand of. Its prices, invoice names and recipes move over, and future invoices with this name count as that product.</div>
       <select id="mg"><option value="">Merge into…</option>${list.filter(x=>x.id!==p.id).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select> <button class="btn ghost sm" data-mg="${p.id}">Merge</button></td></tr>`:'');}).join('')+'</table></div>').join('')
@@ -337,7 +350,8 @@ export function showProducts(){
   $('#pq').oninput=draw;
   $('#pl').onclick=async e=>{
     const sv=e.target.closest('[data-sv]'),rm=e.target.closest('[data-rm]'),row=e.target.closest('[data-p]');
-    if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}const pq=num($('#epq').value),pn=normU($('#epn').value);await updateDoc(doc(db,'boProducts',sv.dataset.sv),{unit:$('#eu').value.trim(),category:$('#ec').value.trim(),name,packName:pq>0&&pn?pn:'',packQty:pq>0&&pn?pq:0,packUnit:normU($('#eu').value)});open=null;draw();return;}
+    if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}const mp=num($('#emp').value);if(mp>0){const cur=list.find(x=>x.id===sv.dataset.sv)||{};await updateDoc(doc(db,'boProducts',sv.dataset.sv),{lastPrice:mp,prevPrice:cur.lastPrice??null,lastDate:today(),vendor:'Manual price'});await addDoc(collection(db,'boPrices'),{productId:sv.dataset.sv,price:mp,date:today(),vendor:'Manual price',at:serverTimestamp()});}
+      const pq=num($('#epq').value),pn=normU($('#epn').value);await updateDoc(doc(db,'boProducts',sv.dataset.sv),{unit:$('#eu').value.trim(),category:$('#ec').value.trim(),name,packName:pq>0&&pn?pn:'',packQty:pq>0&&pn?pq:0,packUnit:normU($('#eu').value)});open=null;draw();return;}
     const mg=e.target.closest('[data-mg]');
     if(mg){const to=list.find(x=>x.id===$('#mg').value),from=list.find(x=>x.id===mg.dataset.mg);if(!to||!from){alert('Pick the product to merge into.');return;}
       if(!confirm(`Merge "${from.name}" into "${to.name}"? "${from.name}" will count as "${to.name}" from now on.`))return;
@@ -436,9 +450,10 @@ export function showRecipeForm(id){
   let prefW='g',prefV='ml';try{prefW=localStorage.getItem('boRecipeW')||'g';prefV=localStorage.getItem('boRecipeV')||'ml';}catch(e){}
   const unitChoices=p=>{const u=normU(p&&p.unit);const fam=UNITS[u]&&UNITS[u][0];return fam?Object.keys(UNITS).filter(k=>UNITS[k][0]===fam):u?[u]:[];};
   const defUnit=p=>{const u=normU(p&&p.unit);const fam=UNITS[u]&&UNITS[u][0];return fam==='w'?prefW:fam==='v'?prefV:u;};
-  const unitCell=(p,b,cur)=>{if(b)return `<span class="un">${esc(yUnit(b))}</span>`;const ch=unitChoices(p);if(!p||!ch.length)return `<span class="un">${esc(p&&p.unit||'')}</span>`;const c=normU(cur)||defUnit(p);return `<select class="un" data-f="unit">${ch.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}${ch.includes(c)?'':`<option value="${esc(c)}" selected>${esc(c)} (can't convert)</option>`}</select>`;};
-  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}">${unitCell(p,b,i.unit||(p&&p.unit))}<button class="x" data-rmi>✕</button></div>`;};
-  const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);const us=r.querySelector('[data-f=unit]');return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value),unit:p?(us?us.value:normU(p.unit)):''};}).filter(i=>i.name);
+  const ALLU=['g','kg','oz','lb','mL','L','tsp','tbsp','cup','floz','qt','gal','each','dozen'].map(normU);
+  const unitCell=(p,b,cur,name)=>{if(b)return `<span class="un">${esc(yUnit(b))}</span>`;if(!p&&name){const c=normU(cur)||prefW;return `<select class="un" data-f="unit" title="New item">${ALLU.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}</select>`;}const ch=unitChoices(p);if(!p||!ch.length)return `<span class="un">${esc(p&&p.unit||'')}</span>`;const c=normU(cur)||defUnit(p);return `<select class="un" data-f="unit">${ch.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}${ch.includes(c)?'':`<option value="${esc(c)}" selected>${esc(c)} (can't convert)</option>`}</select>`;};
+  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}">${unitCell(p,b,i.unit||(p&&p.unit),i.name)}<button class="x" data-rmi>✕</button></div>`;};
+  const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);const us=r.querySelector('[data-f=unit]');return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value),unit:p?(us?us.value:normU(p.unit)):(b?'':(us?us.value:''))};}).filter(i=>i.name);
   const cur=()=>({id,waste:num($('#rw').value),type:batch?'batch':'menu',ingredients:read(),portions:batch?(num($('#ryq').value)||1):(num($('#rpo').value)||1),yieldUnit:$('#ryu').value.trim()||'units'});
   const scale=()=>{
     const r=cur(),u=yUnit(r);$('#sxu').textContent=u;
@@ -454,8 +469,9 @@ export function showRecipeForm(id){
     const noConv=r.ingredients.filter(i=>{const p=i.productId&&prods.find(x=>x.id===i.productId);return p&&convU(1,i.unit,p.unit)===null;}).map(i=>i.name);
     $('#sum').innerHTML=`<div class="ih"><span>Batch cost</span><b>${money(c.batch)}</b></div>${wasteOf(r)?`<div class="ih small mut"><span>After ${amt(wasteOf(r)*100)}% waste you get</span><span>${amt(c.good)} ${esc(yUnit(r))}</span></div>`:''}<div class="ih"><span>Cost per ${esc(batch?String(yUnit(r)).replace(/s$/,''):'portion')}</span><b>${money(c.each)}</b></div>`+
       (!batch&&price?`<div class="ih"><span>Food cost</span><b class="${fcClass(pct(c.each,price))}">${pctTxt(pct(c.each,price))}</b></div><div class="ih"><span>Profit per portion</span><b>${money(price-c.each)}</b></div>`:'')+
+      (c.missing?`<div class="warn small">Cost is low: ${c.missing} ingredient${c.missing>1?'s have':' has'} no price yet, so ${c.missing>1?'they\'re':'it\'s'} counted as $0.</div>`:'')+
       (noConv.length?`<div class="warn small">Can't convert units for: ${noConv.map(esc).join(', ')}. Set that product's unit in Products & Prices (lb, oz, qt…).</div>`:'')+
-      (unknown.length?`<div class="warn small">Not in your products or batch recipes yet: ${unknown.map(esc).join(', ')}. Enter an invoice with them, or make that batch recipe first.</div>`:'');
+      (unknown.length?`<div class="warn small">New items: ${unknown.map(esc).join(', ')}. When you save, they're added to Products &amp; Prices with no price yet. Add the price there anytime, or it fills in from your next invoice.</div>`:'');
     scale();
   };
   const opts=()=>{$('#pl').innerHTML=prodOpts(prods)+bats().map(b=>`<option value="${esc(b.name)}">Batch · ${esc(yUnit(b))}</option>`).join('');};
@@ -479,7 +495,7 @@ export function showRecipeForm(id){
   $('#ings').addEventListener('input',e=>{
     const rows=[...document.querySelectorAll('[data-i]')];
     if(rows[rows.length-1].querySelector('[data-f=name]').value.trim())$('#ings').insertAdjacentHTML('beforeend',ingHtml());
-    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);r.querySelector('.un').outerHTML=unitCell(p,b,p?defUnit(p):'');}
+    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);{const cu=r.querySelector('[data-f=unit]');r.querySelector('.un').outerHTML=unitCell(p,b,p?defUnit(p):(cu?cu.value:''),e.target.value.trim());}}
     calc();
   });
   $('#ings').addEventListener('change',e=>{const u=e.target.closest('[data-f=unit]');if(u){const f=UNITS[u.value]&&UNITS[u.value][0];try{if(f==='w')localStorage.setItem('boRecipeW',u.value);if(f==='v')localStorage.setItem('boRecipeV',u.value);}catch(err){}if(f==='w')prefW=u.value;if(f==='v')prefV=u.value;calc();}});
@@ -495,6 +511,14 @@ export function showRecipeForm(id){
   $('#rsave').onclick=async()=>{
     const name=$('#rn').value.trim();if(!name){alert('Please enter a name.');return;}
     if(batch&&!(num($('#ryq').value)>0)){alert('How much does one batch make? (e.g. 100 biscuits)');return;}
+    // Stock on hand that's never been on an invoice: add it as a product now, price later.
+    const fresh=read().filter(i=>!i.productId&&!i.recipeId&&i.name);
+    for(const i of fresh){
+      const dup=findProd(prods,i.name);if(dup){i.productId=dup.id;continue;}
+      const fam=UNITS[normU(i.unit)]&&UNITS[normU(i.unit)][0];const unit=fam==='w'?'lb':fam==='v'?'qt':(normU(i.unit)||'each');
+      const ref=await addDoc(collection(db,'boProducts'),{name:i.name,unit,category:'',vendor:'',lastPrice:null,prevPrice:null,lastDate:'',by:S.me,at:serverTimestamp(),active:true,addedFrom:'recipe'});
+      i.productId=ref.id;prods.push({id:ref.id,name:i.name,unit});
+    }
     const ings=read().filter(i=>i.productId||i.recipeId).map(({productId,recipeId,qty,unit})=>recipeId?{recipeId,qty}:{productId,qty,unit});
     const waste=Math.min(90,Math.max(0,num($('#rw').value)));
     const d=batch?{type:'batch',waste,name,yieldUnit:$('#ryu').value.trim()||'units',portions:num($('#ryq').value),ingredients:ings,steps:$('#rsteps').value.trim(),squareName:'',price:0}
