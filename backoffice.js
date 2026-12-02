@@ -307,21 +307,38 @@ function shrink(file){
 }
 
 // ---------- Products & prices ----------
+// "How you bought it": 1 bag of 25 lb for $18.99 → $0.76/lb, and the bag size is remembered.
+const boughtHtml=(pre,p={})=>`<div class="bought"><div class="mut small" style="margin:8px 0 4px"><b>How you bought it</b> (optional)</div>
+  <div style="display:grid;grid-template-columns:48px 1fr 18px 64px 1fr;gap:5px;align-items:center"><input id="${pre}c" inputmode="decimal" value="1"><input id="${pre}k" placeholder="bag, case… or blank" maxlength="12" value="${esc(p.packName||'')}"><span class="small center">of</span><input id="${pre}s" inputmode="decimal" placeholder="25" value="${p.packQty||''}"><input id="${pre}u" placeholder="lb, each, qt" maxlength="12" value="${esc(p.unit||'')}"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-top:5px"><input id="${pre}p" inputmode="decimal" placeholder="$ paid"><input id="${pre}d" type="date" value="${today()}"><input id="${pre}v" placeholder="Where (optional)" maxlength="40"></div>
+  <div id="${pre}o" class="small mut" style="margin-top:4px"></div></div>`;
+function boughtRead(pre){
+  const n=num($('#'+pre+'c').value)||1,pk=normU($('#'+pre+'k').value),sz=num($('#'+pre+'s').value),u=normU($('#'+pre+'u').value),paid=num($('#'+pre+'p').value);
+  const qty=pk?n*sz:(sz||n);const per=paid>0&&qty>0?Math.round(paid/qty*10000)/10000:0;
+  return {pk,sz,u,paid,qty,per,date:$('#'+pre+'d').value||today(),vendor:$('#'+pre+'v').value.trim()};
+}
+function boughtWire(pre){
+  const f=()=>{const b=boughtRead(pre);$('#'+pre+'o').innerHTML=b.per&&b.u?`= <b>${money(b.per)} per ${esc(b.u)}</b>${b.pk&&b.sz?` · 1 ${esc(b.pk)} = ${amt(b.sz)} ${esc(b.u)} (remembered for invoices)`:''}`:b.paid?'Add the size and unit (e.g. 1 bag of 25 lb).':'';};
+  ['c','k','s','u','p'].forEach(k=>{const el=$('#'+pre+k);if(el)el.oninput=f;});f();
+}
 export function showProducts(){
   setView(STYLE+topbar('Products & Prices','bo')+`<input id="pq" placeholder="Search products" maxlength="60">
   <p class="mut small">Prices update from your newest invoice. Set each product's unit (how you measure it in recipes and counts) and a section. Sections are remembered for every future invoice.</p>
   <details class="card" id="addP"><summary><b>+ Add a product</b> <span class="mut small">· stock on hand, not on an invoice yet</span></summary>
-    <input id="apn" placeholder="Name (e.g. H&amp;R Flour)" maxlength="80"><div class="two"><input id="apu" placeholder="Unit you buy it in (lb, each, qt…)" maxlength="12"><select id="apc"><option value="">Section…</option>${INV_CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select></div>
-    <input id="app" inputmode="decimal" placeholder="Price per unit, if you know it (optional)"><button class="btn sm" id="apSave">Add</button> <span id="apMsg" class="small mut"></span></details>
+    <input id="apn" placeholder="Name (e.g. H&amp;R Flour)" maxlength="80"><select id="apc"><option value="">Section…</option>${INV_CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select>
+    ${boughtHtml('ap')}<button class="btn sm" id="apSave" style="margin-top:8px">Add</button> <span id="apMsg" class="small mut"></span></details>
   <div id="sortBox"></div><div id="pl"></div>`);
   let list=[],open=null;
+  boughtWire('ap');
   $('#apSave').onclick=async()=>{
-    const name=$('#apn').value.trim(),unit=normU($('#apu').value)||'each',price=num($('#app').value);
+    const name=$('#apn').value.trim(),b=boughtRead('ap'),unit=b.u||'each',price=b.per;
     if(!name){alert('Give it a name.');return;}
-    if(findProd(list,name)){alert('"'+name+'" is already in your products.');return;}
-    const ref=await addDoc(collection(db,'boProducts'),{name,unit,category:$('#apc').value,vendor:price>0?'Manual price':'',lastPrice:price>0?price:null,prevPrice:null,lastDate:price>0?today():'',by:S.me,at:serverTimestamp(),active:true,addedFrom:'manual'});
-    if(price>0)await addDoc(collection(db,'boPrices'),{productId:ref.id,price,date:today(),vendor:'Manual price',at:serverTimestamp()});
-    $('#apn').value='';$('#app').value='';$('#apMsg').textContent='Added ✓';
+    if(findProd(list,name)){alert('"'+name+'" is already in your products. Open it below to add what you paid.');return;}
+    if(b.paid&&!(b.qty>0&&b.u)){alert('Add the size and unit, like 1 bag of 25 lb.');return;}
+    const vend=b.vendor||(price>0?'Manual price':'');
+    const ref=await addDoc(collection(db,'boProducts'),{name,unit,category:$('#apc').value,vendor:vend,lastPrice:price>0?price:null,prevPrice:null,lastDate:price>0?b.date:'',...(b.pk&&b.sz?{packName:b.pk,packQty:b.sz,packUnit:unit}:{}),by:S.me,at:serverTimestamp(),active:true,addedFrom:'manual'});
+    if(price>0)await addDoc(collection(db,'boPrices'),{productId:ref.id,price,date:b.date,vendor:vend,paid:b.paid,at:serverTimestamp()});
+    $('#apn').value='';['c','k','s','u','p','v'].forEach(k=>{const el=$('#ap'+k);if(el)el.value=k==='c'?'1':'';});boughtWire('ap');$('#apMsg').textContent='Added ✓';
   };
   const draw=()=>{
     const q=($('#pq').value||'').trim().toLowerCase();
@@ -337,12 +354,13 @@ export function showProducts(){
       catch(x){$('#sortMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;$('#sortGo').disabled=false;}};
     const cats=[...new Set(list.map(p=>p.category).filter(Boolean))];
     $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}${p.packName&&p.packQty?` · 1 ${esc(p.packName)} = ${amt(p.packQty)} ${esc(p.unit||'')}`:''}</div>${(p.aliases||[]).length?`<div class="mut small">Also bought as: ${p.aliases.map(esc).join(', ')}</div>`:''}${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}${!p.lastPrice?'<span class="bo-pill warn">Needs price</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>0?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}">
-      <div class="mut small" style="margin-top:6px">Price per ${esc(p.unit||'unit')}${p.lastPrice?'':' <span class="warn">(no price yet)</span>'}: <input id="emp" inputmode="decimal" placeholder="${p.lastPrice?money(p.lastPrice):'$'}" style="width:90px;display:inline-block"> <span class="small">sets today's price; your next invoice updates it</span></div>
+      ${boughtHtml('ep',p)}
       <div class="mut small" style="margin-top:6px">Comes in (optional): 1 <input id="epn" placeholder="case" maxlength="12" style="width:72px;display:inline-block" value="${esc(p.packName||'')}"> = <input id="epq" inputmode="decimal" placeholder="50" style="width:64px;display:inline-block" value="${p.packQty||''}"> ${esc(p.unit||'units')}</div><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button>
       <div class="sec" style="margin-top:10px">Same thing, different brand?</div><div class="mut small">Merge this into the product it's a brand of. Its prices, invoice names and recipes move over, and future invoices with this name count as that product.</div>
       <select id="mg"><option value="">Merge into…</option>${list.filter(x=>x.id!==p.id).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select> <button class="btn ghost sm" data-mg="${p.id}">Merge</button></td></tr>`:'');}).join('')+'</table></div>').join('')
       :`<p class="mut center">${list.length?'No products match.':'No products yet. They\'re added automatically when you enter an invoice.'}</p>`;
     if(open){
+      boughtWire('ep');
       getHistory(open).then(h=>{const el=$('#ph');if(el)el.innerHTML=h.length?'<div class="sec" style="margin-top:6px">Price history</div>'+h.map(x=>`<div class="hl ih"><span>${esc(dlabel(x.date))} · ${esc(x.vendor||'')}${x.brand?' · '+esc(x.brand):''}</span><span>${money(x.price)}</span></div>`).join(''):'No price history yet.';});
     }
   };
@@ -350,7 +368,18 @@ export function showProducts(){
   $('#pq').oninput=draw;
   $('#pl').onclick=async e=>{
     const sv=e.target.closest('[data-sv]'),rm=e.target.closest('[data-rm]'),row=e.target.closest('[data-p]');
-    if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}const mp=num($('#emp').value);if(mp>0){const cur=list.find(x=>x.id===sv.dataset.sv)||{};await updateDoc(doc(db,'boProducts',sv.dataset.sv),{lastPrice:mp,prevPrice:cur.lastPrice??null,lastDate:today(),vendor:'Manual price'});await addDoc(collection(db,'boPrices'),{productId:sv.dataset.sv,price:mp,date:today(),vendor:'Manual price',at:serverTimestamp()});}
+    if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}const cur=list.find(x=>x.id===sv.dataset.sv)||{},bt=boughtRead('ep');
+      if(bt.paid&&!(bt.qty>0&&bt.u)){alert('Add the size and unit, like 1 bag of 25 lb.');return;}
+      if(bt.per>0){
+        // Price it in the product's own unit (bought in kg but product is per lb → converted).
+        const k=bt.u&&$('#eu').value?convU(1,$('#eu').value,bt.u):1;if(k===null){alert('That unit can\'t convert to '+$('#eu').value+'. Use the same kind of unit.');return;}
+        const per=Math.round(bt.per*(k||1)*10000)/10000,vend=bt.vendor||'Manual price';
+        const upd={lastPrice:per,prevPrice:cur.lastPrice??null,lastDate:bt.date,vendor:vend};if(cur.lastDate&&bt.date<cur.lastDate){delete upd.lastPrice;delete upd.prevPrice;delete upd.lastDate;delete upd.vendor;}
+        await updateDoc(doc(db,'boProducts',sv.dataset.sv),upd);
+        await addDoc(collection(db,'boPrices'),{productId:sv.dataset.sv,price:per,date:bt.date,vendor:vend,paid:bt.paid,at:serverTimestamp()});
+      }
+      // Pack size is stored in the product's own unit (1 jug of 1 gal on a per-qt product = 4 qt).
+      if(bt.pk&&bt.sz){const k2=bt.u&&$('#eu').value?convU(bt.sz,bt.u,$('#eu').value):bt.sz;if(k2!==null){$('#epn').value=bt.pk;$('#epq').value=Math.round(k2*10000)/10000;}}
       const pq=num($('#epq').value),pn=normU($('#epn').value);await updateDoc(doc(db,'boProducts',sv.dataset.sv),{unit:$('#eu').value.trim(),category:$('#ec').value.trim(),name,packName:pq>0&&pn?pn:'',packQty:pq>0&&pn?pq:0,packUnit:normU($('#eu').value)});open=null;draw();return;}
     const mg=e.target.closest('[data-mg]');
     if(mg){const to=list.find(x=>x.id===$('#mg').value),from=list.find(x=>x.id===mg.dataset.mg);if(!to||!from){alert('Pick the product to merge into.');return;}
