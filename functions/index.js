@@ -453,8 +453,9 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res)
     if (!mgr) return res.status(403).json({ error: "Managers only." });
     if (b.action === "mktInsights") return res.json(await marketing.insights(!!b.force));
     if (b.action === "mktQueue") return res.json(await marketing.queue());
-    if (["mktDraft", "mktDecide", "mktReport", "mktReviews"].includes(b.action)) {
+    if (["mktDraft", "mktDecide", "mktReport", "mktReviews", "mktInspo"].includes(b.action)) {
       if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can approve marketing." });
+      if (b.action === "mktInspo") return res.json(await marketing.setInspo(b.list));
       if (b.action === "mktReport") { await marketing.monthlyReport(false); return res.json(await marketing.queue()); }
       if (b.action === "mktReviews") { await marketing.reviewsSync(); return res.json(await marketing.queue()); }
       return res.json(b.action === "mktDraft" ? await marketing.draftWeek(who) : await marketing.decide(b, who));

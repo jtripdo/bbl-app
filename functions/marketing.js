@@ -9,6 +9,14 @@ const TZ = "{{brand.timezone}}";
 const COUNTER = "{{brand.square.counterLocation}}";
 const db = () => getFirestore();
 class MktError extends Error {}
+// Biscuit brands BBL studies and wants to sound like. The owner can change this list in the app.
+const INSPO = ["Callie's Hot Little Biscuit", "Bird Bird Biscuit", "Bomb Biscuit Co (@bombbiscuitsatl)", "Alamo Biscuit Co", "Biscuit Love", "Biscuit brunch spots"];
+async function inspo() { const s = await db().collection("marketing").doc("settings").get(); const l = s.exists && s.data().inspo; return Array.isArray(l) && l.length ? l : INSPO; }
+async function setInspo(list) {
+  const l = String(Array.isArray(list) ? list.join("\n") : list || "").split(/\n|,(?![^()]*\))/).map((x) => clean(x, 80).trim()).filter(Boolean).slice(0, 12);
+  await db().collection("marketing").doc("settings").set({ inspo: l.length ? l : INSPO }, { merge: true });
+  return queue();
+}
 const cents = (m) => (m && typeof m.amount === "number" ? m.amount : 0);
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, n);
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -170,6 +178,8 @@ async function draftWeek(who) {
     events.length ? `Upcoming pop-ups (they already get their own automatic posts): ${events.map((e) => `${e.name} on ${e.date} ${e.time} at ${e.location}`).join("; ")}.` : "No pop-ups on the calendar in the next 10 days.",
     `Menu items you may feature (use the exact name): ${items.slice(0, 40).map((i) => i.name).join(", ")}.`,
   ].join("\n");
+  const brands = await inspo();
+  const research = await researchWeek(sq, brands).catch((e) => { logger.warn("Research failed", { err: e.message }); return null; });
   const prompt =
     "You are the ad agency for {{brand.name}} (@{{brand.instagram}}), a Tampa biscuit sandwich spot with a counter inside Pasta Packs (4334 S Manhattan Ave), pop-ups around Tampa Bay, catering for any size event, online ordering at {{brand.domain}}, a customer app and BBL Rewards. " +
     "Using ONLY the facts below, plan this week's marketing. Never invent prices, discounts, deals, dates, times, places or menu items. Today is " + today + ". " +
@@ -184,6 +194,8 @@ async function draftWeek(who) {
     '"google":{"item":"exact menu item name or empty","text":"a Google Business post, 2-3 sentences, plain, mentions ordering online","why":"one short sentence"},' +
     '"newsletter":{"subject":"max 60 characters","body":"a short friendly email, 3 short paragraphs separated by blank lines, no prices or deals","why":"one short sentence"},' +
     '"winback":{"message":"one or two sentences to Rewards members who haven\'t visited in a while, saying a credit is waiting (do not state the amount)","why":"one short sentence"}}\n' +
+    `BBL wants to market like the biscuit brands it looks up to: ${brands.join(", ")}. Match that energy: confident, playful, craveable food-first content with a strong personality. Borrow their ideas, never their names or slogans. ` +
+    (research && research.inspiration.length ? "What those brands are doing lately: " + research.inspiration.join(" | ") + ". " : "") +
     "Make exactly 3 posts on different days, timed before busy hours, each with a different angle (a best seller, something slow selling more, rewards/app/catering). 2 reels. The special is an app-only shout-out with no discount.\n\nFacts:\n" + facts;
   const out = parseJson(await ai.generate([{ text: prompt }], { temperature: 0.8, maxTokens: 5000 }));
   const nextDay = (name, hhmm) => {
@@ -208,7 +220,6 @@ async function draftWeek(who) {
     const top = sorted[0];
     if (top.score >= avg * 1.4 && Date.now() - top.t < 21 * 86400000) add({ kind: "boost", link: top.link, img: top.img, cap: top.cap, budget: 15, days: 3, why: `This post got ${Math.round(top.score / Math.max(avg, 1) * 10) / 10}x your usual engagement. A small boost puts it in front of people near you.` });
   }
-  const research = await researchWeek(sq).catch((e) => { logger.warn("Research failed", { err: e.message }); return null; });
   if (research) for (const r of research.outreach) add({ kind: "outreach", ...r });
   batch.set(db().collection("marketing").doc("plan"), {
     weekOf, atMs: now,
@@ -218,6 +229,7 @@ async function draftWeek(who) {
     stories: (out.stories || []).slice(0, 7).map((x) => clean(x, 200)),
     seasonal: (out.seasonal || []).slice(0, 6).map((x) => clean(x, 240)),
     competitors: research ? research.competitors : [],
+    inspiration: research ? research.inspiration : [],
   });
   await batch.commit();
   if (n) await require("./push").notify("marketing", "📣 Marketing approvals ready", `${n} draft${n === 1 ? " is" : "s are"} waiting for your OK in the team app.`, "/app.html?go=marketing");
@@ -235,13 +247,14 @@ async function weekly() {
 // Local research with Google Search: what competitors are pushing, plus people worth pitching
 // (Tampa food creators, local press, and businesses that order catering). Nothing is sent: the
 // owner gets drafted messages to send himself.
-async function researchWeek(sq) {
+async function researchWeek(sq, brands) {
   const ai = require("./ai");
   const seen = new Set((await db().collection("mktQueue").where("kind", "==", "outreach").get()).docs.map((d) => String(d.data().name || "").toLowerCase()));
   const prompt =
     "Research for {{brand.name}}, a Tampa (South Tampa, 4334 S Manhattan Ave inside Pasta Packs) biscuit sandwich spot that also does pop-ups and catering for any size event with 24 hours notice. Use Google Search. " +
     "Reply with JSON only:\n" +
-    '{"competitors":["3 to 5 bullets: what other Tampa breakfast, brunch and biscuit spots are promoting right now and one idea BBL could borrow or counter. Name the spot."],' +
+    '{"inspiration":["4 to 6 bullets: what these biscuit brands are doing lately in their Instagram content and marketing (content style, launches, collabs, merch, events, promos) and exactly how BBL could adapt each idea. Name the brand. Brands: ' + brands.join(", ") + '"],' +
+    '"competitors":["3 to 5 bullets: what other Tampa breakfast, brunch and biscuit spots are promoting right now and one idea BBL could borrow or counter. Name the spot."],' +
     '"outreach":[{"type":"influencer|press|catering","name":"real person, outlet or business name","handle":"@instagram handle if any","url":"their website or profile URL that you found","why":"one sentence on why they fit","pitch":"a short, friendly first message from Joe at BBL, 3-4 sentences, no prices or discounts"}]}\n' +
     "Give 2 Tampa food Instagram creators, 1 local press outlet or food writer, and 3 Tampa businesses likely to order breakfast catering (offices near South Tampa, schools, event venues, real estate offices). Only include names you actually found. " +
     (seen.size ? "Skip these, already contacted: " + [...seen].slice(0, 60).join(", ") + ". " : "") +
@@ -250,6 +263,7 @@ async function researchWeek(sq) {
   const url = (u) => (/^https:\/\/[^\s"<>]+$/.test(String(u || "")) ? String(u).slice(0, 300) : "");
   return {
     competitors: (out.competitors || []).slice(0, 5).map((x) => clean(x, 300)),
+    inspiration: (out.inspiration || []).slice(0, 6).map((x) => clean(x, 300)),
     outreach: (out.outreach || []).filter((o) => o && o.name && o.pitch && !seen.has(String(o.name).toLowerCase())).slice(0, 6).map((o) => ({
       type: ["influencer", "press", "catering"].includes(o.type) ? o.type : "catering", name: clean(o.name, 100), handle: clean(o.handle, 60).replace(/[^@\w.]/g, ""), url: url(o.url), why: clean(o.why, 240), pitch: clean(o.pitch, 1200),
     })),
@@ -349,7 +363,7 @@ async function winback(x, amount, days, message, who) {
 async function queue() {
   const [s, plan, rep, rev, clicks] = await Promise.all([db().collection("mktQueue").orderBy("createdAt", "desc").limit(60).get(), ...["plan", "report", "reviews", "reviewClicks"].map((k) => db().collection("marketing").doc(k).get())]);
   const all = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-  return { plan: plan.exists ? plan.data() : null, report: rep.exists ? rep.data() : null, reviews: rev.exists ? rev.data() : null, reviewClicks: clicks.exists ? clicks.data().total || 0 : 0, pending: all.filter((x) => x.status === "pending").sort((a, b) => (a.postAt || a.startMs || 0) - (b.postAt || b.startMs || 0)), done: all.filter((x) => x.status !== "pending").slice(0, 15) };
+  return { inspo: await inspo(), plan: plan.exists ? plan.data() : null, report: rep.exists ? rep.data() : null, reviews: rev.exists ? rev.data() : null, reviewClicks: clicks.exists ? clicks.data().total || 0 : 0, pending: all.filter((x) => x.status === "pending").sort((a, b) => (a.postAt || a.startMs || 0) - (b.postAt || b.startMs || 0)), done: all.filter((x) => x.status !== "pending").slice(0, 15) };
 }
 
 async function jpegFrom(url) {
@@ -414,4 +428,4 @@ async function decide(b, who) {
   return queue();
 }
 
-module.exports = { insights, draftWeek, weekly, queue, decide, reviewGo, reviewsSync, monthlyReport, MktError };
+module.exports = { setInspo, insights, draftWeek, weekly, queue, decide, reviewGo, reviewsSync, monthlyReport, MktError };

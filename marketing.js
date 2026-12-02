@@ -42,9 +42,14 @@ function drawQueue(q){
     (P.reels&&P.reels.length?box('🎬 Reels to film',P.reels.map((r,i)=>`<div style="margin-top:8px"><b>Reel ${i+1}: ${esc(r.hook)}</b><div class="small">${esc(r.shots)}</div><div class="small mut">${esc(r.caption)}</div></div>`).join('')):'')+
     (P.stories&&P.stories.length?box('📱 Stories, day by day',ul(P.stories)):'')+
     (P.seasonal&&P.seasonal.length?box('📅 Coming up (next 6 weeks)',ul(P.seasonal)):'')+
-    (P.competitors&&P.competitors.length?box('👀 What competitors are doing',ul(P.competitors)):'')+
+    (P.inspiration&&P.inspiration.length?box('🔥 Ideas from the brands we study',ul(P.inspiration),true):'')+
+    (P.competitors&&P.competitors.length?box('👀 What Tampa competitors are doing',ul(P.competitors)):'')+
     `<div class="small mut">Planned ${when(P.atMs)}</div>`
     :`<p class="mut small">The first plan arrives Monday morning${owner()?', or tap "Make this week\'s drafts now"':''}.</p>`;
+  $('#mkPlan').insertAdjacentHTML('beforeend',`<details class="card" style="margin-top:8px"><summary><b>⭐ Brands we study</b> <span class="small mut">· ${esc((q.inspo||[]).length)}</span></summary>
+    <div class="small mut" style="margin:6px 0">Every week the AI looks at what these brands are doing and plans BBL's content in their style. One per line.</div>
+    <textarea id="mkInspo" rows="7" style="width:100%" ${owner()?'':'disabled'}>${esc((q.inspo||[]).join('\n'))}</textarea>${owner()?`<button class="btn ghost sm" id="mkInspoSave">Save list</button>`:''}</details>`);
+  if($('#mkInspoSave'))$('#mkInspoSave').onclick=async()=>{try{drawQueue(await growthApi('mktInspo',{list:$('#mkInspo').value}));}catch(e){alert(e.message);}};
   const R=q.report;
   $('#mkReport').innerHTML=R?`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${new Date(R.month+'-15').toLocaleDateString([], {month:'long',year:'numeric'})}</b><b style="font-size:28px">${esc(R.grade)}</b></div>
     <div class="small" style="margin-top:6px"><b>Wins</b></div>${ul(R.wins)}<div class="small" style="margin-top:6px"><b>Misses</b></div>${ul(R.misses)}<div class="small" style="margin-top:6px"><b>Next month</b></div>${ul(R.next)}</div>`
