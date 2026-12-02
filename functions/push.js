@@ -13,6 +13,7 @@ const KINDS = {
   handoff: { label: "Shift handoff notes", managers: false },
   catering: { label: "New catering orders and inquiries", managers: true },
   marketing: { label: "Marketing approvals ready", managers: true, ownerDefault: true },
+  prices: { label: "Invoice price changes", managers: true, ownerDefault: true },
 };
 const isMgr = (r) => r === "owner" || r === "manager";
 const idOf = (token) => crypto.createHash("sha256").update(token).digest("hex").slice(0, 40);
@@ -94,6 +95,17 @@ async function alertFor(who, kind, id) {
     const h = s.data();
     await s.ref.update({ alerted: true }).catch(() => {});
     return notify("handoff", `📝 Handoff from ${h.by}`, String(h.text || "New shift note").slice(0, 160), "/app.html");
+  }
+  if (kind === "prices") {
+    const s = await db().collection("boInvoices").doc(id).get();
+    if (!s.exists || s.data().alerted) return { sent: 0 };
+    const v = s.data(), ch = Array.isArray(v.changes) ? v.changes : [];
+    if (!ch.length) return { sent: 0 };
+    await s.ref.update({ alerted: true }).catch(() => {});
+    const up = ch.filter((c) => c.pct > 0), down = ch.filter((c) => c.pct < 0);
+    const net = ch.reduce((a, c) => a + (Number(c.impact) || 0), 0);
+    const top = [...ch].sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).slice(0, 3).map((c) => `${c.name} ${c.pct > 0 ? "▲" : "▼"}${Math.abs(c.pct).toFixed(1)}%`).join(", ");
+    return notify("prices", `💲 ${v.vendor || "Invoice"}: ${up.length} up, ${down.length} down`, `${net >= 0 ? "+" : "-"}$${Math.abs(net).toFixed(2)} on this invoice. ${top}`, "/app.html");
   }
   return { sent: 0 };
 }
