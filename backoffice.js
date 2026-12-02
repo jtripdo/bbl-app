@@ -322,18 +322,19 @@ const boughtHtml=(pre,p={})=>`<div class="bought"><div class="mut small" style="
   <div id="${pre}o" class="small mut" style="margin-top:4px"></div></div>`;
 function boughtRead(pre){
   const n=num($('#'+pre+'c').value)||1,pk=normU($('#'+pre+'k').value),sz=num($('#'+pre+'s').value),u=normU($('#'+pre+'u').value),paid=num($('#'+pre+'p').value);
-  const qty=pk?n*sz:(sz||n);const per=paid>0&&qty>0?Math.round(paid/qty*10000)/10000:0;
+  // Always count × size: 24 boxes of 1 lb = 24 lb, whether or not the box/bag name is filled in.
+  const qty=n*(sz>0?sz:1);const per=paid>0&&qty>0?Math.round(paid/qty*10000)/10000:0;
   return {pk,sz,u,paid,qty,per,date:$('#'+pre+'d').value||today(),vendor:$('#'+pre+'v').value.trim()};
 }
 function boughtWire(pre){
-  const f=()=>{const b=boughtRead(pre);$('#'+pre+'o').innerHTML=b.per&&b.u?`= <b>${money(b.per)} per ${esc(b.u)}</b>${b.pk&&b.sz?` · 1 ${esc(b.pk)} = ${amt(b.sz)} ${esc(b.u)} (remembered for invoices)`:''}`:b.paid?'Add the size and unit (e.g. 1 bag of 25 lb).':'';};
+  const f=()=>{const b=boughtRead(pre);$('#'+pre+'o').innerHTML=b.per&&b.u?`${amt(num($('#'+pre+'c').value)||1)} × ${amt(b.sz||1)} ${esc(b.u)} = ${amt(b.qty)} ${esc(b.u)} → <b>${money(b.per)} per ${esc(b.u)}</b>${b.pk&&b.sz?` · 1 ${esc(b.pk)} = ${amt(b.sz)} ${esc(b.u)} (remembered for invoices)`:''}`:b.paid?'Add the size and unit (e.g. 1 bag of 25 lb).':'';};
   ['c','k','s','u','p'].forEach(k=>{const el=$('#'+pre+k);if(el)el.oninput=f;});f();
 }
 export function showProducts(){
   setView(STYLE+topbar('Products & Prices','bo')+`<input id="pq" placeholder="Search products" maxlength="60">
   <p class="mut small">Prices update from your newest invoice. Set each product's unit (how you measure it in recipes and counts) and a section. Sections are remembered for every future invoice.</p>
   <details class="card" id="addP"><summary><b>+ Add a product</b> <span class="mut small">· stock on hand, not on an invoice yet</span></summary>
-    <input id="apn" placeholder="Name (e.g. H&amp;R Flour)" maxlength="80"><select id="apc"><option value="">Section…</option>${INV_CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select>
+    <input id="apn" placeholder="Name (e.g. H&amp;R Flour)" maxlength="80"><select id="apSec"><option value="">Section…</option>${INV_CATS.map(x=>`<option>${esc(x)}</option>`).join('')}</select>
     ${boughtHtml('ap')}<button class="btn sm" id="apSave" style="margin-top:8px">Add</button> <span id="apMsg" class="small mut"></span></details>
   <div id="sortBox"></div><div id="pl"></div>`);
   let list=[],open=null;
@@ -344,7 +345,7 @@ export function showProducts(){
     if(findProd(list,name)){alert('"'+name+'" is already in your products. Open it below to add what you paid.');return;}
     if(b.paid&&!(b.qty>0&&b.u)){alert('Add the size and unit, like 1 bag of 25 lb.');return;}
     const vend=b.vendor||(price>0?'Manual price':'');
-    const ref=await addDoc(collection(db,'boProducts'),{name,unit,category:$('#apc').value,vendor:vend,lastPrice:price>0?price:null,prevPrice:null,lastDate:price>0?b.date:'',...(b.pk&&b.sz?{packName:b.pk,packQty:b.sz,packUnit:unit}:{}),by:S.me,at:serverTimestamp(),active:true,addedFrom:'manual'});
+    const ref=await addDoc(collection(db,'boProducts'),{name,unit,category:$("#apSec").value,vendor:vend,lastPrice:price>0?price:null,prevPrice:null,lastDate:price>0?b.date:'',...(b.pk&&b.sz?{packName:b.pk,packQty:b.sz,packUnit:unit}:{}),by:S.me,at:serverTimestamp(),active:true,addedFrom:'manual'});
     if(price>0)await addDoc(collection(db,'boPrices'),{productId:ref.id,price,date:b.date,vendor:vend,paid:b.paid,at:serverTimestamp()});
     $('#apn').value='';['c','k','s','u','p','v'].forEach(k=>{const el=$('#ap'+k);if(el)el.value=k==='c'?'1':'';});boughtWire('ap');$('#apMsg').textContent='Added ✓';
   };
