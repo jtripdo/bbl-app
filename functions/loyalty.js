@@ -17,7 +17,7 @@ const JOIN_BONUS = 25;
 const REFERRAL_BONUS = 50;
 const BIRTHDAY_POINTS = Number(process.env.BIRTHDAY_POINTS || 100);
 const POP_UPS = "{{brand.square.popupsLocation}}"; // double points here
-const REVIEW_URL = process.env.REVIEW_URL || "{{brand.mapsUrl}}";
+const REVIEW_URL = "{{brand.reviewUrl}}";
 const TZ = "{{brand.timezone}}";
 // Catering credits: 15% back (as $ credit) on catering orders of $150+ food subtotal.
 const CREDIT_MIN = 15000;          // cents

@@ -12,7 +12,7 @@ const addDays = (k, n) => { const [y, m, d] = k.split("-").map(Number); return n
 const dayLong = (k) => new Date(k + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f<>]/g, " ").trim().slice(0, n);
 const emailOk = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(e || "").trim());
-const REVIEW_URL = process.env.REVIEW_URL || "{{brand.mapsUrl}}";
+const REVIEW_URL = "{{brand.reviewUrl}}";
 const FOLLOW_UP_DAYS = 2;
 class GrowthError extends Error {}
 
