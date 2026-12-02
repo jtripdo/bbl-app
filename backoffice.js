@@ -47,7 +47,7 @@ const STYLE=`<style>
 .bo-t .r{text-align:right;white-space:nowrap}
 .bo-up{color:#ef8a6f;font-weight:700}.bo-down{color:var(--ok);font-weight:700}
 .good{color:var(--ok)}.warn{color:var(--acc)}.bad{color:#ef8a6f}
-.bo-line{display:grid;grid-template-columns:1fr 78px 92px 30px;gap:6px;align-items:start}
+.bo-line{display:grid;grid-template-columns:1fr 52px 62px 76px 24px;gap:5px;align-items:start}.bo-line .pk{grid-column:1/-1;margin:-4px 0 10px;font-size:14px;display:flex;gap:6px;align-items:center}.bo-line .pk input{width:80px}
 .bo-line select{grid-column:1/-1;margin:-4px 0 10px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}.bo-line select.as{width:100%;max-width:100%;justify-self:stretch;border-color:#F4B931}
 .bo-line input{margin-bottom:6px}
 .bo-ing{display:grid;grid-template-columns:1fr 84px 30px;gap:6px;align-items:start}.bo-ing.u{grid-template-columns:1fr 66px 64px 24px;align-items:center}.bo-ing select.un{padding:8px 4px;font-size:14px;min-width:0}.bo-ing .un{font-size:13px;color:var(--mut,#7a6f5f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bo-chk{display:flex!important;align-items:center;gap:8px;margin-top:10px}.bo-chk input{width:auto!important;margin:0}
@@ -69,10 +69,17 @@ const findProd=(list,name)=>{const n=String(name||'').trim().toLowerCase();retur
 
 // Units: recipes can be written in grams (or cups, tsp…) while invoices buy by the lb (or qt, gal…).
 // Weight converts to weight and volume to volume; anything else (each, case, slice) must match.
-const UNITS={g:['w',1],kg:['w',1000],oz:['w',28.3495],lb:['w',453.592],ml:['v',1],l:['v',1000],tsp:['v',4.92892],tbsp:['v',14.7868],cup:['v',236.588],floz:['v',29.5735],pt:['v',473.176],qt:['v',946.353],gal:['v',3785.41]};
-const ALIAS={gram:'g',grams:'g',gr:'g',kilo:'kg',kilos:'kg',kilogram:'kg',kilograms:'kg',ounce:'oz',ounces:'oz',lbs:'lb',pound:'lb',pounds:'lb',milliliter:'ml',milliliters:'ml',liter:'l',liters:'l',litre:'l',litres:'l',teaspoon:'tsp',teaspoons:'tsp',tablespoon:'tbsp',tablespoons:'tbsp',tbs:'tbsp',cups:'cup',c:'cup','fl oz':'floz','fl. oz':'floz','fluid ounce':'floz','fluid ounces':'floz',pint:'pt',pints:'pt',quart:'qt',quarts:'qt',qts:'qt',gallon:'gal',gallons:'gal',gals:'gal'};
+const UNITS={each:['n',1],dozen:['n',12],g:['w',1],kg:['w',1000],oz:['w',28.3495],lb:['w',453.592],ml:['v',1],l:['v',1000],tsp:['v',4.92892],tbsp:['v',14.7868],cup:['v',236.588],floz:['v',29.5735],pt:['v',473.176],qt:['v',946.353],gal:['v',3785.41]};
+const ALIAS={'#':'lb',ea:'each',each:'each',pc:'each',pcs:'each',piece:'each',pieces:'each',doz:'dozen',dz:'dozen',cs:'case',cases:'case',bags:'bag',bg:'bag',bx:'box',boxes:'box',gram:'g',grams:'g',gr:'g',kilo:'kg',kilos:'kg',kilogram:'kg',kilograms:'kg',ounce:'oz',ounces:'oz',lbs:'lb',pound:'lb',pounds:'lb',milliliter:'ml',milliliters:'ml',liter:'l',liters:'l',litre:'l',litres:'l',teaspoon:'tsp',teaspoons:'tsp',tablespoon:'tbsp',tablespoons:'tbsp',tbs:'tbsp',cups:'cup',c:'cup','fl oz':'floz','fl. oz':'floz','fluid ounce':'floz','fluid ounces':'floz',pint:'pt',pints:'pt',quart:'qt',quarts:'qt',qts:'qt',gallon:'gal',gallons:'gal',gals:'gal'};
 const normU=u=>{const x=String(u||'').trim().toLowerCase().replace(/\.$/,'');return ALIAS[x]||x;};
 const UNIT_LABEL={floz:'fl oz',l:'L',ml:'mL'};const uLabel=u=>UNIT_LABEL[u]||u;
+// An invoice amount → the product's own unit. Packs (case, bag…) use the product's pack size.
+function toProductUnit(qty,unit,p){
+  const u=normU(unit),pu=normU(p&&p.unit);
+  if(!u||!pu||u===pu)return qty;
+  if(p.packName&&u===normU(p.packName)&&Number(p.packQty)>0){const inner=normU(p.packUnit||p.unit);const c=convU(qty*Number(p.packQty),inner,pu);return c;}
+  return convU(qty,u,pu);
+}
 // qty in `from` → the same amount in `to` (null if they can't be converted)
 function convU(qty,from,to){const f=normU(from),t=normU(to);if(!f||!t||f===t)return qty;const a=UNITS[f],b=UNITS[t];return a&&b&&a[0]===b[0]?qty*a[1]/b[1]:null;}
 
@@ -84,14 +91,16 @@ export function recipeCost(r,prods,recs=[],depth=0){
     if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);if(b&&b.id!==r.id&&depth<6){const c=recipeCost(b,prods,recs,depth+1);batch+=c.each*(Number(i.qty)||0);missing+=c.missing;}else missing++;return;}
     const p=prods.find(x=>x.id===i.productId);const q=p?convU(Number(i.qty)||0,i.unit,p.unit):null;if(p&&p.lastPrice&&q!==null)batch+=p.lastPrice*q;else missing++;
   });
-  const portions=Math.max(1e-9,Number(r.portions)||1);
-  return {batch,each:batch/portions,missing};
+  // Waste %: the share of a batch you usually lose (trim, scraps, burnt). Cost is spread over what's left.
+  const portions=Math.max(1e-9,Number(r.portions)||1),good=portions*(1-wasteOf(r));
+  return {batch,each:batch/good,missing,good};
 }
 const isBatch=r=>r&&r.type==='batch';
+function wasteOf(r){const w=Number(r&&r.waste)||0;return Math.min(0.9,Math.max(0,w/100));}
 const yUnit=r=>isBatch(r)?(r.yieldUnit||'units'):'portions';
 // Ingredient amounts for `make` yield units (or portions), with batch recipes broken down underneath.
 function scaledRows(r,make,prods,recs,open=true,depth=0){
-  const f=make/Math.max(1e-9,Number(r.portions)||1),rows=[];
+  const f=make/Math.max(1e-9,(Number(r.portions)||1)*(1-wasteOf(r))),rows=[];
   (r.ingredients||[]).forEach(i=>{
     const q=(Number(i.qty)||0)*f;
     if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);if(!b)return;rows.push({name:b.name,qty:q,unit:yUnit(b),depth,batch:true});
@@ -114,7 +123,7 @@ export function showBO(){
   <div class="grid" style="margin-top:14px">
     <button class="tile" data-go="boinv">Invoices</button>
     <button class="tile" data-go="boprod">Products & Prices</button>
-    <button class="tile" data-go="borec">Recipes &amp; Costing</button>
+    <button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bodefs">How numbers work</button>
     <button class="tile" data-go="bocount">Inventory Count</button>
     <button class="tile" data-go="boorder">Order Guide</button>
     <button class="tile" data-go="bocater">Catering Customers</button>
@@ -174,9 +183,9 @@ export function showInvoiceForm(id){
     <input id="iv" list="ivs" placeholder="Vendor (e.g. Sysco, Restaurant Depot)" maxlength="60"><datalist id="ivs"></datalist>
     <div class="two"><input id="idt" type="date"><input id="inum" placeholder="Invoice # (optional)" maxlength="40"></div>
   </div>
-  <p class="mut small">One line per product. Quantity is in the unit you use it in (lb, each, qt…), so a 40 lb case is 40. Enter the line total from the invoice.</p>
-  <div class="bo-line mut small" style="font-weight:700"><span>Product</span><span>Qty</span><span>Line total</span><span></span></div>
-  <div id="lines"></div><datalist id="pl"></datalist>
+  <p class="mut small">One line per product, entered the way the invoice shows it: 2 case, 50 lb, 12 each. Cases and bags convert using each product's pack size (set once, remembered). Enter the line total from the invoice.</p>
+  <div class="bo-line mut small" style="font-weight:700"><span>Product</span><span>Qty</span><span>Unit</span><span>Line total</span><span></span></div>
+  <div id="lines"></div><datalist id="pl"></datalist><datalist id="ul">${['lb','oz','kg','g','each','dozen','qt','gal','L','case','bag','box'].map(u=>`<option value="${u}">`).join('')}</datalist>
   <button class="link" id="addl">+ Add a line</button>
   <div class="card" style="margin-top:12px"><div class="ih"><span>Invoice total</span><b id="itot">$0.00</b></div><div id="icats" class="mut" style="margin-top:6px"></div><div id="new" class="mut small"></div></div>
   <button class="btn full" id="isave">${id?'Save changes':'Save invoice'}</button>
@@ -185,12 +194,18 @@ export function showInvoiceForm(id){
   let prods=[],inv=null;
   $('#idt').value=today();
   const catSel=c=>`<select data-f="cat" aria-label="Section"><option value="">Section…</option>${INV_CATS.map(x=>`<option ${x===c?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  const lineHtml=(l={})=>`<div class="bo-line" data-l data-unit="${esc(l.unit||'')}"><input data-f="name" list="pl" placeholder="Product" maxlength="80" value="${esc(l.name||'')}"><input data-f="qty" inputmode="decimal" placeholder="Qty" value="${l.qty??''}"><input data-f="total" inputmode="decimal" placeholder="$" value="${l.total??''}"><button class="x" data-rml>✕</button>${catSel(l.category||'')}<select data-f="as" class="as" hidden aria-label="Same product as"></select></div>`;
-  const read=()=>[...document.querySelectorAll('[data-l]')].map(r=>({as:r.querySelector('[data-f=as]').hidden?'':r.querySelector('[data-f=as]').value,unit:r.dataset.unit||'',name:r.querySelector('[data-f=name]').value.trim(),qty:num(r.querySelector('[data-f=qty]').value),total:num(r.querySelector('[data-f=total]').value),category:r.querySelector('[data-f=cat]').value})).filter(l=>l.name);
+  const lineHtml=(l={})=>`<div class="bo-line" data-l data-unit="${esc(l.unit||'')}"><input data-f="name" list="pl" placeholder="Product" maxlength="80" value="${esc(l.name||'')}"><input data-f="qty" inputmode="decimal" placeholder="Qty" value="${l.qty??''}"><input data-f="lu" list="ul" placeholder="unit" maxlength="12" value="${esc(l.unit||'')}"><input data-f="total" inputmode="decimal" placeholder="$" value="${l.total??''}"><button class="x" data-rml>✕</button>${catSel(l.category||'')}<select data-f="as" class="as" hidden aria-label="Same product as"></select></div>`;
+  const read=()=>[...document.querySelectorAll('[data-l]')].map(r=>({as:r.querySelector('[data-f=as]').hidden?'':r.querySelector('[data-f=as]').value,unit:normU(r.querySelector('[data-f=lu]').value),pack:num((r.querySelector('[data-f=pk]')||{}).value),name:r.querySelector('[data-f=name]').value.trim(),qty:num(r.querySelector('[data-f=qty]').value),total:num(r.querySelector('[data-f=total]').value),category:r.querySelector('[data-f=cat]').value})).filter(l=>l.name);
   const tally=()=>{
     const ls=read();$('#itot').textContent=money(ls.reduce((a,l)=>a+l.total,0));
     const by={};ls.forEach(l=>{const c=l.category||'Not coded';by[c]=(by[c]||0)+l.total;});
     $('#icats').innerHTML=Object.keys(by).length?Object.keys(by).sort().map(c=>`<div class="ih small"><span>${esc(c)}</span><span>${money(by[c])}</span></div>`).join(''):'';
+    // Bought by the case/bag but we don't know how much is in one yet: ask once.
+    document.querySelectorAll('[data-l]').forEach(r=>{const n=r.querySelector('[data-f=name]').value.trim(),u=normU(r.querySelector('[data-f=lu]').value);
+      const asId=(r.querySelector('[data-f=as]')||{}).value;const p=(asId&&prods.find(x=>x.id===asId))||findProd(prods,n);
+      const need=p&&u&&p.unit&&toProductUnit(1,u,p)===null;let box=r.querySelector('.pk');
+      if(!need){if(box)box.remove();return;}
+      if(!box){r.insertAdjacentHTML('beforeend',`<div class="pk"><span>How many ${esc(p.unit)} in 1 ${esc(u)}?</span><input data-f="pk" inputmode="decimal" placeholder="e.g. 50"></div>`);}});
     // A name we haven't bought before: ask if it's another brand of something we already have.
     document.querySelectorAll('[data-l]').forEach(r=>{const n=r.querySelector('[data-f=name]').value.trim(),sel=r.querySelector('[data-f=as]');const unseen=n&&!findProd(prods,n)&&prods.length;
       if(!unseen){sel.hidden=true;return;}
@@ -241,6 +256,8 @@ export function showInvoiceForm(id){
     if(!date){alert('Please pick the invoice date.');return;}
     if(!ls.length){alert('Add at least one line.');return;}
     if(ls.some(l=>!(l.qty>0)||!(l.total>=0))){alert('Each line needs a quantity and a line total.');return;}
+    const stuck=ls.filter(l=>{const p=(l.as&&prods.find(x=>x.id===l.as))||findProd(prods,l.name);return p&&l.unit&&p.unit&&toProductUnit(1,l.unit,p)===null&&!(l.pack>0);});
+    if(stuck.length){alert('Tell me how much is in one '+stuck[0].unit+' of '+stuck[0].name+' (the box under that line). It\'s remembered for next time.');return;}
     if(ls.some(l=>!l.category)&&!confirm('Some lines have no section (dry, produce…). Save anyway?'))return;
     $('#isave').disabled=true;$('#imsg').textContent='Saving…';
     try{
@@ -248,24 +265,26 @@ export function showInvoiceForm(id){
       for(const l of ls){
         let p=l.as?prods.find(x=>x.id===l.as):findProd(prods,l.name);
         if(p&&l.as&&!findProd([p],l.name)){const al=[...new Set([...(p.aliases||[]),l.name])].slice(0,30);await updateDoc(doc(db,'boProducts',p.id),{aliases:al});p.aliases=al;}
-        // Bought in a different unit than the product (e.g. kg vs lb)? Price it per the product's unit.
-        const k=p&&p.unit&&l.unit?convU(1,p.unit,l.unit):null;
-        const unitPrice=Math.round(l.total/l.qty*(k||1)*10000)/10000;
+        // Pack size entered on this invoice: remember it on the product.
+        if(p&&l.pack>0&&l.unit&&toProductUnit(1,l.unit,p)===null){const pk={packName:l.unit,packQty:l.pack,packUnit:normU(p.unit)};await updateDoc(doc(db,'boProducts',p.id),pk);Object.assign(p,pk);}
+        // Price per the product's own unit (2 cases of 50 lb at $60 → $0.60/lb).
+        const qP=p&&p.unit?toProductUnit(l.qty,l.unit,p):l.qty;
+        const unitPrice=Math.round(l.total/(qP||l.qty)*10000)/10000;
         if(!p){
           const ref=await addDoc(collection(db,'boProducts'),{name:l.name,unit:l.unit||'',category:l.category||'',vendor,lastPrice:unitPrice,prevPrice:null,lastDate:date,by:S.me,at:serverTimestamp(),active:true});
-          p={id:ref.id,name:l.name,unit:'',category:l.category||'',lastPrice:unitPrice,lastDate:date};prods.push(p);
+          p={id:ref.id,name:l.name,unit:l.unit||'',category:l.category||'',lastPrice:unitPrice,lastDate:date};prods.push(p);
         } else if(!p.lastDate||date>=p.lastDate){
           // Newest invoice sets the current price; older ones only go into history
           const upd={lastPrice:unitPrice,lastDate:date,vendor};
           if(p.lastPrice!==unitPrice)upd.prevPrice=p.lastPrice??null;
           // Any change at all from the last invoice, and what it cost (or saved) on this one.
-          if(!id&&p.lastPrice>0&&p.lastPrice!==unitPrice)changes.push({name:p.name,unit:p.unit||l.unit||'',old:p.lastPrice,now:unitPrice,pct:Math.round((unitPrice-p.lastPrice)/p.lastPrice*10000)/100,impact:Math.round((unitPrice-p.lastPrice)*l.qty*100)/100});
+          if(!id&&p.lastPrice>0&&p.lastPrice!==unitPrice)changes.push({name:p.name,unit:p.unit||l.unit||'',old:p.lastPrice,now:unitPrice,pct:Math.round((unitPrice-p.lastPrice)/p.lastPrice*10000)/100,impact:Math.round((unitPrice-p.lastPrice)*(qP||l.qty)*100)/100});
           await updateDoc(doc(db,'boProducts',p.id),upd);Object.assign(p,upd);
         }
         // The section chosen on the invoice becomes the product's section (Products & Prices groups by it).
         if(l.category&&p.category!==l.category){await updateDoc(doc(db,'boProducts',p.id),{category:l.category});p.category=l.category;}
         await addDoc(collection(db,'boPrices'),{productId:p.id,price:unitPrice,date,vendor,...(l.name.toLowerCase()!==p.name.toLowerCase()?{brand:l.name}:{}),at:serverTimestamp()});
-        lines.push({productId:p.id,name:p.name,qty:l.qty,total:l.total,unitPrice,category:l.category||''});
+        lines.push({productId:p.id,name:p.name,qty:l.qty,unit:l.unit||'',total:l.total,unitPrice,category:l.category||''});
       }
       const byCat={};lines.forEach(l=>{const c=l.category||'Not coded';byCat[c]=Math.round(((byCat[c]||0)+l.total)*100)/100;});
       const d={vendor,date,number:$('#inum').value.trim(),lines,byCategory:byCat,total:Math.round(lines.reduce((a,l)=>a+l.total,0)*100)/100};
@@ -305,7 +324,8 @@ export function showProducts(){
         $('#sortMsg').innerHTML=`<span class="good">Sorted ${n}.</span>`;}
       catch(x){$('#sortMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;$('#sortGo').disabled=false;}};
     const cats=[...new Set(list.map(p=>p.category).filter(Boolean))];
-    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}</div>${(p.aliases||[]).length?`<div class="mut small">Also bought as: ${p.aliases.map(esc).join(', ')}</div>`:''}${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>0?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}"><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button>
+    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}${p.packName&&p.packQty?` · 1 ${esc(p.packName)} = ${amt(p.packQty)} ${esc(p.unit||'')}`:''}</div>${(p.aliases||[]).length?`<div class="mut small">Also bought as: ${p.aliases.map(esc).join(', ')}</div>`:''}${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>0?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}">
+      <div class="mut small" style="margin-top:6px">Comes in (optional): 1 <input id="epn" placeholder="case" maxlength="12" style="width:72px;display:inline-block" value="${esc(p.packName||'')}"> = <input id="epq" inputmode="decimal" placeholder="50" style="width:64px;display:inline-block" value="${p.packQty||''}"> ${esc(p.unit||'units')}</div><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button>
       <div class="sec" style="margin-top:10px">Same thing, different brand?</div><div class="mut small">Merge this into the product it's a brand of. Its prices, invoice names and recipes move over, and future invoices with this name count as that product.</div>
       <select id="mg"><option value="">Merge into…</option>${list.filter(x=>x.id!==p.id).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select> <button class="btn ghost sm" data-mg="${p.id}">Merge</button></td></tr>`:'');}).join('')+'</table></div>').join('')
       :`<p class="mut center">${list.length?'No products match.':'No products yet. They\'re added automatically when you enter an invoice.'}</p>`;
@@ -317,7 +337,7 @@ export function showProducts(){
   $('#pq').oninput=draw;
   $('#pl').onclick=async e=>{
     const sv=e.target.closest('[data-sv]'),rm=e.target.closest('[data-rm]'),row=e.target.closest('[data-p]');
-    if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}await updateDoc(doc(db,'boProducts',sv.dataset.sv),{unit:$('#eu').value.trim(),category:$('#ec').value.trim(),name});open=null;draw();return;}
+    if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}const pq=num($('#epq').value),pn=normU($('#epn').value);await updateDoc(doc(db,'boProducts',sv.dataset.sv),{unit:$('#eu').value.trim(),category:$('#ec').value.trim(),name,packName:pq>0&&pn?pn:'',packQty:pq>0&&pn?pq:0,packUnit:normU($('#eu').value)});open=null;draw();return;}
     const mg=e.target.closest('[data-mg]');
     if(mg){const to=list.find(x=>x.id===$('#mg').value),from=list.find(x=>x.id===mg.dataset.mg);if(!to||!from){alert('Pick the product to merge into.');return;}
       if(!confirm(`Merge "${from.name}" into "${to.name}"? "${from.name}" will count as "${to.name}" from now on.`))return;
@@ -343,6 +363,25 @@ export function showProducts(){
 async function getHistory(pid){
   const s=await getDocs(query(collection(db,'boPrices'),where('productId','==',pid)));
   return s.docs.map(dd).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,12);
+}
+
+// ---------- How numbers are calculated ----------
+export function showNumbersHelp(){
+  const D=[
+    ['Net food sales','Square orders marked completed: total after discounts and refunds, minus sales tax and tips. Gift card sales are left out (that food is counted when the card is spent). Catering is included and also shown on its own line.'],
+    ['Orders','Completed Square orders that include food. A gift-card-only sale is not an order.'],
+    ['Recipe cost','Each ingredient × its price from your newest invoice, converted to the product\'s unit (grams → lb, cases → lb using the pack size). Batch recipes (like biscuit dough) are costed the same way, then per unit.'],
+    ['Waste %','The share of a batch you usually lose. Cost is spread over what\'s left: a $49 batch of 100 biscuits with 5% waste = $49 ÷ 95 = $0.52 a biscuit. Scaling adds the extra so you still end up with the amount you asked for.'],
+    ['Ideal food cost %','What sold (by item and size) × each item\'s recipe cost, ÷ net food sales. Items without a recipe aren\'t included, so check "Recipes cover X% of sales".'],
+    ['Actual food cost %','Inventory at the start + purchases − inventory at the end, ÷ net food sales. Needs two inventory counts.'],
+    ['Purchases','Invoice totals by invoice date, before tax.'],
+    ['Labor','Square time clock hours (minus unpaid breaks) × the hourly rate on each shift in Square. Not included: overtime premium, payroll taxes, tips, and anyone who doesn\'t clock in (like owners).'],
+    ['Prime cost','Food cost + labor, ÷ net food sales. Food cost is the actual one when you have counts, otherwise the ideal one, otherwise purchases. Aim for under 60%.'],
+    ['Price changes','Every change from the last invoice for that product, up or down, in its own unit. A switch to a different brand counts as a price change.'],
+    ['Pop-up profit','Square sales at the Pop Ups location that day − recipe food cost − labor − fees you enter. Items without a recipe use the same food cost % as the costed ones.'],
+    ['Marketing numbers','Same sales rules as above, for the last 4 weeks compared with the 4 weeks before. "Online orders that day" next to a post counts all website, app and kiosk orders that day: a hint, not proof the post caused them.'],
+  ];
+  setView(STYLE+topbar('How numbers work','bo')+`<p class="mut small">Every screen uses these same rules, so the numbers always match.</p>`+D.map(([t,d])=>`<div class="card" style="margin-bottom:8px"><b>${esc(t)}</b><div class="small" style="margin-top:4px">${esc(d)}</div></div>`).join(''));
 }
 
 // ---------- Recipe costing ----------
@@ -371,6 +410,7 @@ export function showRecipeForm(id){
     <div id="menuF"><label class="mut small">Square item (links sales to this recipe)</label>
     <select id="rsq"><option value="">Loading Square menu…</option></select>
     <div class="two"><div><label class="mut small">Menu price</label><input id="rp" inputmode="decimal" placeholder="$"></div><div><label class="mut small">Portions per batch</label><input id="rpo" inputmode="decimal" value="1"></div></div></div>
+    <label class="mut small">Waste % <span class="small">(share you usually lose: trim, scraps, burnt; 0 if none)</span></label><input id="rw" inputmode="decimal" placeholder="0" style="max-width:120px">
     <div id="batchF" hidden><label class="mut small">One batch makes</label><div class="two"><input id="ryq" inputmode="decimal" placeholder="100"><input id="ryu" placeholder="biscuits" maxlength="20"></div></div>
   </div>
   <div class="sec">Ingredients for one batch</div>
@@ -397,20 +437,20 @@ export function showRecipeForm(id){
   const unitCell=(p,b,cur)=>{if(b)return `<span class="un">${esc(yUnit(b))}</span>`;const ch=unitChoices(p);if(!p||!ch.length)return `<span class="un">${esc(p&&p.unit||'')}</span>`;const c=normU(cur)||defUnit(p);return `<select class="un" data-f="unit">${ch.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}${ch.includes(c)?'':`<option value="${esc(c)}" selected>${esc(c)} (can't convert)</option>`}</select>`;};
   const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}">${unitCell(p,b,i.unit||(p&&p.unit))}<button class="x" data-rmi>✕</button></div>`;};
   const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);const us=r.querySelector('[data-f=unit]');return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value),unit:p?(us?us.value:normU(p.unit)):''};}).filter(i=>i.name);
-  const cur=()=>({id,type:batch?'batch':'menu',ingredients:read(),portions:batch?(num($('#ryq').value)||1):(num($('#rpo').value)||1),yieldUnit:$('#ryu').value.trim()||'units'});
+  const cur=()=>({id,waste:num($('#rw').value),type:batch?'batch':'menu',ingredients:read(),portions:batch?(num($('#ryq').value)||1):(num($('#rpo').value)||1),yieldUnit:$('#ryu').value.trim()||'units'});
   const scale=()=>{
     const r=cur(),u=yUnit(r);$('#sxu').textContent=u;
     if(make===null||!$('#sx').value)$('#sx').value=amt(r.portions);
     const m=num($('#sx').value)||r.portions,c=recipeCost(r,prods,recs);
     const rows=scaledRows(r,m,prods,recs,$('#sxo').checked);
     $('#sxr').innerHTML=rows.length?`<table class="bo-t">${rows.map(x=>`<tr><td style="padding-left:${x.depth*18}px">${x.depth?'↳ ':''}${x.batch?'<b>':''}${esc(x.name)}${x.batch?'</b>':''}</td><td class="r"><b>${amt(x.qty)}</b> ${esc(x.unit)}${x.unit==='g'&&x.qty>=1000?` <span class="mut small">(${amt(x.qty/1000)} kg)</span>`:x.unit==='mL'&&x.qty>=1000?` <span class="mut small">(${amt(x.qty/1000)} L)</span>`:''}</td></tr>`).join('')}</table>
-      <div class="small mut" style="margin-top:6px">${amt(m/r.portions)}× the recipe · costs about ${money(c.each*m)}</div>`:'<p class="mut small">Add ingredients to scale.</p>';
+      <div class="small mut" style="margin-top:6px">${amt(m/(r.portions*(1-wasteOf(r))))}× the recipe${wasteOf(r)?` (includes ${amt(wasteOf(r)*100)}% extra for waste)`:''} · costs about ${money(c.each*m)}</div>`:'<p class="mut small">Add ingredients to scale.</p>';
   };
   const calc=()=>{
     const r=cur();const c=recipeCost(r,prods,recs);const price=num($('#rp').value);
     const unknown=r.ingredients.filter(i=>!i.productId&&!i.recipeId).map(i=>i.name);
     const noConv=r.ingredients.filter(i=>{const p=i.productId&&prods.find(x=>x.id===i.productId);return p&&convU(1,i.unit,p.unit)===null;}).map(i=>i.name);
-    $('#sum').innerHTML=`<div class="ih"><span>Batch cost</span><b>${money(c.batch)}</b></div><div class="ih"><span>Cost per ${esc(batch?String(yUnit(r)).replace(/s$/,''):'portion')}</span><b>${money(c.each)}</b></div>`+
+    $('#sum').innerHTML=`<div class="ih"><span>Batch cost</span><b>${money(c.batch)}</b></div>${wasteOf(r)?`<div class="ih small mut"><span>After ${amt(wasteOf(r)*100)}% waste you get</span><span>${amt(c.good)} ${esc(yUnit(r))}</span></div>`:''}<div class="ih"><span>Cost per ${esc(batch?String(yUnit(r)).replace(/s$/,''):'portion')}</span><b>${money(c.each)}</b></div>`+
       (!batch&&price?`<div class="ih"><span>Food cost</span><b class="${fcClass(pct(c.each,price))}">${pctTxt(pct(c.each,price))}</b></div><div class="ih"><span>Profit per portion</span><b>${money(price-c.each)}</b></div>`:'')+
       (noConv.length?`<div class="warn small">Can't convert units for: ${noConv.map(esc).join(', ')}. Set that product's unit in Products & Prices (lb, oz, qt…).</div>`:'')+
       (unknown.length?`<div class="warn small">Not in your products or batch recipes yet: ${unknown.map(esc).join(', ')}. Enter an invoice with them, or make that batch recipe first.</div>`:'');
@@ -420,7 +460,7 @@ export function showRecipeForm(id){
   let gotP=false,gotR=false;
   watchProducts(l=>{prods=l;gotP=true;opts();if(gotR&&!document.querySelector('[data-i]'))init();calc();});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live);gotR=true;
-    if(id&&!rec){const r=recs.find(x=>x.id===id);if(r){rec=r;batch=isBatch(r);setType();const h=document.querySelector('#view h1,#view h2,.topbar h1');if(h)h.textContent=batch?'Edit batch recipe':'Edit menu item';$('#rn').value=r.name||'';$('#rp').value=r.price||'';$('#rpo').value=r.portions||1;$('#ryq').value=batch?r.portions||'':'';$('#ryu').value=r.yieldUnit||'';$('#rsteps').value=r.steps||'';fillMenu();}}
+    if(id&&!rec){const r=recs.find(x=>x.id===id);if(r){rec=r;batch=isBatch(r);setType();const h=document.querySelector('#view h1,#view h2,.topbar h1');if(h)h.textContent=batch?'Edit batch recipe':'Edit menu item';$('#rn').value=r.name||'';$('#rp').value=r.price||'';$('#rpo').value=r.portions||1;$('#ryq').value=batch?r.portions||'':'';$('#ryu').value=r.yieldUnit||'';$('#rsteps').value=r.steps||'';$('#rw').value=r.waste||'';fillMenu();}}
     opts();if(gotP&&!document.querySelector('[data-i]'))init();calc();}));
   const init=()=>{
     if(id&&!rec)return;
@@ -429,7 +469,7 @@ export function showRecipeForm(id){
   };
   const fillMenu=()=>{
     const want=(rec&&rec.squareName)||'';
-    const o2=menu.flatMap(m=>(m.variations.length>1?m.variations:[{name:'',price:(m.variations[0]||{}).price||0}]).map(v=>({label:m.name+(v.name&&m.variations.length>1?' · '+v.name:''),name:m.name,price:v.price})));
+    const o2=menu.flatMap(m=>(m.variations.length>1?m.variations:[{name:'',price:(m.variations[0]||{}).price||0}]).map(v=>({label:m.name+(v.name&&m.variations.length>1?' · '+v.name:''),name:m.name+(v.name&&m.variations.length>1?' · '+v.name:''),price:v.price})));
     $('#rsq').innerHTML='<option value="">Not linked</option>'+o2.map(o=>`<option value="${esc(o.name)}" data-price="${o.price}" ${o.name===want?'selected':''}>${esc(o.label)}${o.price?' · '+money(o.price/100):''}</option>`).join('')+(want&&!o2.some(o=>o.name===want)?`<option selected value="${esc(want)}">${esc(want)}</option>`:'');
   };
   squareMenu().then(m=>{menu=m;fillMenu();});
@@ -442,7 +482,7 @@ export function showRecipeForm(id){
   });
   $('#ings').addEventListener('change',e=>{const u=e.target.closest('[data-f=unit]');if(u){const f=UNITS[u.value]&&UNITS[u.value][0];try{if(f==='w')localStorage.setItem('boRecipeW',u.value);if(f==='v')localStorage.setItem('boRecipeV',u.value);}catch(err){}if(f==='w')prefW=u.value;if(f==='v')prefV=u.value;calc();}});
   $('#ings').addEventListener('click',e=>{if(e.target.closest('[data-rmi]')){e.target.closest('[data-i]').remove();calc();}});
-  ['rp','rpo','ryq','ryu'].forEach(i=>$('#'+i).oninput=()=>{make=null;calc();});
+  ['rp','rpo','ryq','ryu','rw'].forEach(i=>$('#'+i).oninput=()=>{make=null;calc();});
   $('#sx').oninput=()=>{make=num($('#sx').value);scale();};
   $('#sxo').onchange=scale;
   document.querySelectorAll('[data-mult]').forEach(b=>b.onclick=()=>{const r=cur();make=r.portions*Number(b.dataset.mult);$('#sx').value=amt(make);scale();});
@@ -454,8 +494,9 @@ export function showRecipeForm(id){
     const name=$('#rn').value.trim();if(!name){alert('Please enter a name.');return;}
     if(batch&&!(num($('#ryq').value)>0)){alert('How much does one batch make? (e.g. 100 biscuits)');return;}
     const ings=read().filter(i=>i.productId||i.recipeId).map(({productId,recipeId,qty,unit})=>recipeId?{recipeId,qty}:{productId,qty,unit});
-    const d=batch?{type:'batch',name,yieldUnit:$('#ryu').value.trim()||'units',portions:num($('#ryq').value),ingredients:ings,steps:$('#rsteps').value.trim(),squareName:'',price:0}
-      :{type:'menu',name,squareName:$('#rsq').value,price:num($('#rp').value),portions:Math.max(0.01,num($('#rpo').value)||1),ingredients:ings,steps:$('#rsteps').value.trim()};
+    const waste=Math.min(90,Math.max(0,num($('#rw').value)));
+    const d=batch?{type:'batch',waste,name,yieldUnit:$('#ryu').value.trim()||'units',portions:num($('#ryq').value),ingredients:ings,steps:$('#rsteps').value.trim(),squareName:'',price:0}
+      :{type:'menu',waste,name,squareName:$('#rsq').value,price:num($('#rp').value),portions:Math.max(0.01,num($('#rpo').value)||1),ingredients:ings,steps:$('#rsteps').value.trim()};
     if(id)await updateDoc(doc(db,'boRecipes',id),{...d,editedBy:S.me,editedAt:serverTimestamp()});
     else await addDoc(collection(db,'boRecipes'),{...d,by:S.me,at:serverTimestamp(),active:true});
     document.querySelector('[data-go=borec]').click();
@@ -616,11 +657,12 @@ export function showPL(){
   };
   const render=(from,to,sales,invs,counts,lab)=>{
     const S$=sales.days.reduce((a,d)=>a+d.sales,0)/100,orders=sales.days.reduce((a,d)=>a+d.orders,0);
+    const C$=sales.days.reduce((a,d)=>a+(d.catering||0),0)/100,G$=sales.days.reduce((a,d)=>a+(d.giftCards||0),0)/100;
     const P$=invs.reduce((a,i)=>a+(Number(i.total)||0),0);
     // Theoretical cost: what sold × recipe cost
     const recBy={};recs.filter(r=>!isBatch(r)).forEach(r=>{if(r.squareName)recBy[r.squareName.toLowerCase()]=r;recBy[r.name.toLowerCase()]=recBy[r.name.toLowerCase()]||r;});
     let theo=0,covered=0;
-    const itemRows=sales.items.map(it=>{const r=recBy[it.name.toLowerCase()];const each=r?recipeCost(r,prods,recs).each:null;if(r){theo+=each*it.qty;covered+=it.sales;}return {...it,each};});
+    const itemRows=sales.items.map(it=>{const r=(it.size&&recBy[(it.name+' · '+it.size).toLowerCase()])||recBy[it.name.toLowerCase()];const each=r?recipeCost(r,prods,recs).each:null;if(r){theo+=each*it.qty;covered+=it.sales;}return {...it,each};});
     // Actual cost: opening count + purchases − closing count
     const open=counts.filter(c=>c.date<from)[0],close=counts.filter(c=>c.date<=to&&c.date>=from)[0];
     const actual=open&&close?open.value+invs.filter(i=>i.date>open.date&&i.date<=close.date).reduce((a,i)=>a+(Number(i.total)||0),0)-close.value:null;
@@ -633,7 +675,7 @@ export function showPL(){
     const days=Object.values(byDay).sort((a,b)=>b.date.localeCompare(a.date));
     $('#pl').innerHTML=`
     <div class="bo-kpis">
-      <div class="bo-kpi"><span class="mut small">Net sales</span><b>${money0(S$)}</b><span class="mut small">${orders} orders</span></div>
+      <div class="bo-kpi"><span class="mut small">Net food sales</span><b>${money0(S$)}</b><span class="mut small">${orders} orders${C$?` · catering ${money0(C$)}`:''}</span></div>
       <div class="bo-kpi"><span class="mut small">Purchases</span><b>${money0(P$)}</b><span class="mut small ${S$?fcClass(pct(P$,S$)):''}">${S$?pctTxt(pct(P$,S$))+' of sales':''}</span></div>
       <div class="bo-kpi"><span class="mut small">Ideal food cost</span><b class="${S$?fcClass(pct(theo,S$)):''}">${S$&&theo?pctTxt(pct(theo,S$)):'—'}</b><span class="mut small">${theo?money0(theo)+' from recipes':'cost your menu items'}</span></div>
       <div class="bo-kpi"><span class="mut small">Labor</span><b class="${S$&&!lab.error?fcClass(pct(L$,S$)):''}">${lab.error?'—':money0(L$)}</b><span class="mut small">${lab.error?'Couldn\'t read Square time clock':`${lab.hours} hrs · ${S$?pctTxt(pct(L$,S$)):'—'} of sales`}</span></div>
@@ -641,6 +683,7 @@ export function showPL(){
       <div class="bo-kpi"><span class="mut small">Actual food cost</span><b class="${actual!=null&&S$?fcClass(pct(actual,S$)):''}">${actual!=null&&S$?pctTxt(pct(actual,S$)):'—'}</b><span class="mut small">${actual!=null?money0(actual)+' used':'needs counts before & during'}</span></div>
     </div>
     ${S$&&covered<S$*0.7&&recs.length?`<p class="mut small">Recipes cover ${pctTxt(pct(covered,S$))} of sales. Cost more menu items for a fuller ideal food cost.</p>`:''}
+    ${C$||G$?`<p class="mut small">Counter &amp; pop-ups ${money0(S$-C$)} + catering ${money0(C$)} = ${money0(S$)} food sales.${G$?` Gift cards sold (${money0(G$)}) aren't counted: that food counts when the card is spent.`:''}</p>`:''}
     ${sales.partial?'<p class="warn small">Very busy range: only part of the sales loaded. Pick a shorter range.</p>':''}
     <div class="sec">Daily P&L</div>
     <div class="card"><table class="bo-t"><tr><th>Day</th><th class="r">Sales</th><th class="r">Purch.</th><th class="r">Labor</th><th class="r">Left</th></tr>
@@ -648,7 +691,7 @@ export function showPL(){
     </table></div>
     <div class="sec">What sold</div>
     <div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Sold</th><th class="r">Sales</th><th class="r">Food cost</th></tr>
-      ${itemRows.length?itemRows.slice(0,40).map(it=>{const fc=it.each!=null&&it.sales?pct(it.each*it.qty,it.sales/100):null;return `<tr><td>${esc(it.name)}</td><td class="r">${Math.round(it.qty*100)/100}</td><td class="r">${money0(it.sales/100)}</td><td class="r ${fc!=null?fcClass(fc):'mut'}">${fc!=null?pctTxt(fc):'—'}</td></tr>`;}).join(''):'<tr><td colspan="4" class="mut">No items sold in this range.</td></tr>'}
+      ${itemRows.length?itemRows.slice(0,40).map(it=>{const fc=it.each!=null&&it.sales?pct(it.each*it.qty,it.sales/100):null;return `<tr><td>${esc(it.name)}${it.size?` <span class="mut small">${esc(it.size)}</span>`:''}</td><td class="r">${Math.round(it.qty*100)/100}</td><td class="r">${money0(it.sales/100)}</td><td class="r ${fc!=null?fcClass(fc):'mut'}">${fc!=null?pctTxt(fc):'—'}</td></tr>`;}).join(''):'<tr><td colspan="4" class="mut">No items sold in this range.</td></tr>'}
     </table></div>
     <p class="mut small">Ideal food cost = what sold × each item's recipe cost. Actual food cost = last count before the range + purchases − latest count in the range. Labor comes from Square's time clock (hours × pay rate; no taxes, overtime or salaries). Prime cost uses actual food cost when you have counts, otherwise ideal or purchases. Left = sales − purchases − labor (rent and other costs not included).</p>`;
   };
@@ -667,7 +710,7 @@ export function showPopupProfit(){
   const recBy=()=>{const m={};recs.filter(r=>!isBatch(r)).forEach(r=>{if(r.squareName)m[r.squareName.toLowerCase()]=r;m[r.name.toLowerCase()]=m[r.name.toLowerCase()]||r;});return m;};
   const calc=(e,st)=>{
     const rb=recBy();let food=0,covered=0;
-    st.items.forEach(it=>{const r=rb[it.name.toLowerCase()];if(r){food+=recipeCost(r,prods,recs).each*it.qty;covered+=it.sales;}});
+    st.items.forEach(it=>{const r=(it.size&&rb[(it.name+' · '+it.size).toLowerCase()])||rb[it.name.toLowerCase()];if(r){food+=recipeCost(r,prods,recs).each*it.qty;covered+=it.sales;}});
     const sales=st.sales/100,labor=st.labor?st.labor.cents/100:0,fees=Number(e.popupFee)||0;
     // Items without a recipe: assume the same food cost % as the costed ones.
     const foodEst=covered>0?food*(st.sales/covered):0;

@@ -144,7 +144,7 @@ async function weeklyBuild(end = addDays(todayKey(), -1)) {
   const purchases = inv.docs.filter((d) => d.data().date <= end).reduce((a, d) => a + Math.round((Number(d.data().total) || 0) * 100), 0);
   const best = s.days.slice().sort((a, b) => b.sales - a.sales)[0];
   const coming = ev.docs.map((d) => d.data()).filter((e) => e.active !== false && e.date <= next).sort((a, b) => a.date.localeCompare(b.date));
-  return { start, end, net, prev, orders, top: s.items.slice(0, 5), lab, laborCents: lab.error ? 0 : lab.cents, purchases, best, coming, inquiries: inq.docs.length, newMembers: (mem.docs || []).length };
+  return { start, end, net, prev, orders, top: s.items.slice(0, 5).map((it) => ({ ...it, name: it.size ? it.name + " · " + it.size : it.name })), lab, laborCents: lab.error ? 0 : lab.cents, purchases, best, coming, inquiries: inq.docs.length, newMembers: (mem.docs || []).length };
 }
 function weeklyHtml(r) {
   const $ = (c) => "$" + Math.round((c || 0) / 100).toLocaleString("en-US");
