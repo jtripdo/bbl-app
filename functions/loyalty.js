@@ -9,7 +9,10 @@ const mail = require("./mail");
 const POINTS_PER_DOLLAR = 1;
 const REWARD_POINTS = 100;
 const REWARD_NAME = "free biscuit sandwich";
-const REWARD_MATCH = new RegExp(process.env.REWARD_MATCH || "sandwich", "i");
+// What the free biscuit sandwich covers: any item whose name or Square category says "sandwich" or
+// "biscuit" (BBL's sandwiches live in the "Biscuits" category), but not catering boxes or trays.
+const REWARD_MATCH = new RegExp(process.env.REWARD_MATCH || "sandwich|biscuit", "i");
+const REWARD_SKIP = /cater|box|dozen|tray|platter|pack of/i;
 const JOIN_BONUS = 25;
 const REFERRAL_BONUS = 50;
 const BIRTHDAY_POINTS = Number(process.env.BIRTHDAY_POINTS || 100);
@@ -378,7 +381,7 @@ function rewardValue(menu, cart) {
     const item = menu.items.find((i) => i.variations.some((v) => v.id === line.variationId));
     if (!item) continue;
     const names = [item.name, ...(item.categoryNames || [])].join(" ");
-    if (!REWARD_MATCH.test(names)) continue;
+    if (!REWARD_MATCH.test(names) || REWARD_SKIP.test(names)) continue;
     const v = item.variations.find((x) => x.id === line.variationId);
     const mods = item.modifierLists.flatMap((l) => l.modifiers).filter((x) => (line.modifierIds || []).includes(x.id));
     best = Math.max(best, (v.price || 0) + mods.reduce((a, x) => a + (x.price || 0), 0));
