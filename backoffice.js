@@ -50,7 +50,7 @@ const STYLE=`<style>
 .bo-line{display:grid;grid-template-columns:1fr 78px 92px 30px;gap:6px;align-items:start}
 .bo-line select{grid-column:1/-1;margin:-4px 0 10px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}
 .bo-line input{margin-bottom:6px}
-.bo-ing{display:grid;grid-template-columns:1fr 84px 30px;gap:6px;align-items:start}
+.bo-ing{display:grid;grid-template-columns:1fr 84px 30px;gap:6px;align-items:start}.bo-ing.u{grid-template-columns:1fr 70px 56px 26px;align-items:center}.bo-ing .un{font-size:13px;color:var(--mut,#7a6f5f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bo-chk{display:flex!important;align-items:center;gap:8px;margin-top:10px}.bo-chk input{width:auto!important;margin:0}
 .bo-ing input{margin-bottom:6px}
 .bo-pill{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--card2)}
 .bo-range{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -326,7 +326,7 @@ export function showRecipeCosts(){
 
 export function showRecipeForm(id){
   let batch=id==='new-batch';if(batch)id=null;
-  setView(STYLE+topbar(id?'Edit recipe':batch?'New batch recipe':'Cost a menu item','borec')+`
+  setView(STYLE+topbar(id?'Edit recipe':batch?'New batch recipe':'New menu item','borec')+`
   <div class="card">
     <input id="rn" placeholder="Name (e.g. Biscuit dough)" maxlength="80">
     <div id="menuF"><label class="mut small">Square item (links sales to this recipe)</label>
@@ -335,7 +335,7 @@ export function showRecipeForm(id){
     <div id="batchF" hidden><label class="mut small">One batch makes</label><div class="two"><input id="ryq" inputmode="decimal" placeholder="100"><input id="ryu" placeholder="biscuits" maxlength="20"></div></div>
   </div>
   <div class="sec">Ingredients for one batch</div>
-  <div class="bo-ing mut small" style="font-weight:700"><span>Product or batch recipe</span><span>Amount</span><span></span></div>
+  <div class="bo-ing u mut small" style="font-weight:700"><span>Product or batch recipe</span><span>Amount</span><span>Unit</span><span></span></div>
   <div id="ings"></div><datalist id="pl"></datalist>
   <button class="link" id="addi">+ Add an ingredient</button>
   <div class="card" style="margin-top:12px" id="sum"></div>
@@ -343,7 +343,7 @@ export function showRecipeForm(id){
   <div class="sec">Scale it up or down</div>
   <div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Make</span><input id="sx" inputmode="decimal" style="width:90px"><b id="sxu">portions</b></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${['¼','½','1','2','3','4','10'].map(m=>`<button class="btn ghost sm" data-mult="${m==='¼'?0.25:m==='½'?0.5:m}">${m}×</button>`).join('')}</div>
-    <label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="sxo" checked> Break down batch recipes too</label>
+    <label class="small bo-chk"><input type="checkbox" id="sxo" checked> Break down batch recipes too</label>
     <div id="sxr" style="margin-top:8px"></div></div>
   <button class="btn full" id="rsave">Save</button>${id?'<button class="link" id="rdel">Remove this recipe</button>':''}`);
   let prods=[],recs=[],rec=null,menu=[],make=null;
@@ -351,7 +351,7 @@ export function showRecipeForm(id){
   const setType=()=>{$('#menuF').hidden=batch;$('#batchF').hidden=!batch;};setType();
   const findBat=n=>bats().find(r=>r.name.toLowerCase()===String(n||'').trim().toLowerCase());
   const unitOf=i=>{if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);return b?yUnit(b):'';}const p=prods.find(x=>x.id===i.productId);return p&&p.unit||'';};
-  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="${esc(unitOf(i)||'Amount')}" value="${i.qty??''}"><button class="x" data-rmi>✕</button></div>`;};
+  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}"><span class="un">${esc(unitOf(i))}</span><button class="x" data-rmi>✕</button></div>`;};
   const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value)};}).filter(i=>i.name);
   const cur=()=>({id,type:batch?'batch':'menu',ingredients:read(),portions:batch?(num($('#ryq').value)||1):(num($('#rpo').value)||1),yieldUnit:$('#ryu').value.trim()||'units'});
   const scale=()=>{
@@ -374,7 +374,7 @@ export function showRecipeForm(id){
   let gotP=false,gotR=false;
   watchProducts(l=>{prods=l;gotP=true;opts();if(gotR&&!document.querySelector('[data-i]'))init();calc();});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live);gotR=true;
-    if(id&&!rec){const r=recs.find(x=>x.id===id);if(r){rec=r;batch=isBatch(r);setType();$('#rn').value=r.name||'';$('#rp').value=r.price||'';$('#rpo').value=r.portions||1;$('#ryq').value=batch?r.portions||'':'';$('#ryu').value=r.yieldUnit||'';$('#rsteps').value=r.steps||'';fillMenu();}}
+    if(id&&!rec){const r=recs.find(x=>x.id===id);if(r){rec=r;batch=isBatch(r);setType();const h=document.querySelector('#view h1,#view h2,.topbar h1');if(h)h.textContent=batch?'Edit batch recipe':'Edit menu item';$('#rn').value=r.name||'';$('#rp').value=r.price||'';$('#rpo').value=r.portions||1;$('#ryq').value=batch?r.portions||'':'';$('#ryu').value=r.yieldUnit||'';$('#rsteps').value=r.steps||'';fillMenu();}}
     opts();if(gotP&&!document.querySelector('[data-i]'))init();calc();}));
   const init=()=>{
     if(id&&!rec)return;
@@ -391,7 +391,7 @@ export function showRecipeForm(id){
   $('#ings').addEventListener('input',e=>{
     const rows=[...document.querySelectorAll('[data-i]')];
     if(rows[rows.length-1].querySelector('[data-f=name]').value.trim())$('#ings').insertAdjacentHTML('beforeend',ingHtml());
-    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);r.querySelector('[data-f=qty]').placeholder=p&&p.unit?p.unit:b?yUnit(b):'Amount';}
+    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);r.querySelector('.un').textContent=p&&p.unit?p.unit:b?yUnit(b):'';}
     calc();
   });
   $('#ings').addEventListener('click',e=>{if(e.target.closest('[data-rmi]')){e.target.closest('[data-i]').remove();calc();}});
