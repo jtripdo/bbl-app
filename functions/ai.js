@@ -12,15 +12,18 @@ async function generate(parts, { temperature = 0.8, maxTokens = 800 } = {}) {
     const r = await fetch(url, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { temperature, maxOutputTokens: maxTokens } }),
+      // Newer Gemini models "think" first, and that thinking counts toward maxOutputTokens.
+      // Leave plenty of room so the answer itself never gets cut off.
+      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { temperature, maxOutputTokens: maxTokens + 6000 } }),
     });
     const d = await r.json().catch(() => ({}));
     if (r.status === 404) { lastErr = `model ${model} not found`; continue; }
     if (r.status === 403) throw new AiError("AI isn't turned on yet. Enable the Vertex AI API for the Firebase project.");
     if (!r.ok) throw new AiError(`AI error ${r.status}. Try again in a minute.`);
-    const text = (((d.candidates || [])[0] || {}).content || {}).parts?.map((p) => p.text || "").join("").trim() || "";
-    if (text) return text;
-    lastErr = "empty answer";
+    const c = (d.candidates || [])[0] || {};
+    const text = (c.content || {}).parts?.filter((p) => !p.thought).map((p) => p.text || "").join("").trim() || "";
+    if (text && c.finishReason !== "MAX_TOKENS") return text;
+    lastErr = text ? "answer was cut off" : "empty answer";
   }
   throw new AiError("The AI couldn't write that right now (" + lastErr + "). Try again.");
 }
