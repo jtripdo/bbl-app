@@ -1,6 +1,6 @@
 // Back Office → Bills & expenses, and the monthly P&L statement (restaurant-standard layout, like
-// QuickBooks): Sales → Cost of goods → Gross profit → Labor → Prime cost → Operating expenses →
-// Occupancy → Net operating income → Owner pay → Net income. Every line shows % of sales and last month.
+// QuickBooks): Sales → Cost of goods → Gross profit → Labor (hourly wages, overtime, owner salaries, payroll
+// taxes) → Prime cost → Operating expenses → Occupancy → Net operating income → Net income. Every line shows % of sales and last month.
 import {db,S,$,esc,setView,topbar,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,serverTimestamp,query,where,setDoc,auth} from './core.js';
 
 const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/backOffice';
@@ -118,19 +118,20 @@ async function monthData(m,all){
   all.runs.forEach(r=>{const days=[];for(let t=Date.parse(r.periodFrom+'T12:00:00Z');t<=Date.parse(r.periodTo+'T12:00:00Z');t+=86400000)days.push(new Date(t).toISOString().slice(0,10));
     const inM=days.filter(d=>d>=from&&d<=lastDay(m));if(!inM.length)return;const k=inM.length/days.length,T=r.totals;
     inM.forEach(d=>covered.add(d));
-    add('Labor','Staff wages',T.staffWages*k);add('Labor','Overtime',T.staffOvertime*k);add('Labor','Payroll taxes',T.employerTaxes*k);add('Labor','Benefits',T.benefits*k);add('Operating','Payroll service fees',T.fees*k);
-    add('Owner','Owner pay',T.ownerPay*k);});
+    add('Labor','Hourly wages',T.staffWages*k);add('Labor','Overtime',T.staffOvertime*k);add('Labor','Payroll taxes',T.employerTaxes*k);add('Labor','Benefits',T.benefits*k);add('Operating','Payroll service fees',T.fees*k);
+    add('Labor','Owner salaries',T.ownerPay*k);});
   let estDays=0;
   // Time clock estimate, split the same way payroll is: regular wages, and overtime at 1.5× (premium = 0.5×).
-  (lab.days||[]).forEach(d=>{if(covered.has(d.date))return;estDays++;add('Labor','Staff wages',(d.wages-2*d.overtime)/100,true);add('Labor','Overtime',3*d.overtime/100,true);add('Labor','Payroll taxes',d.taxes/100,true);});
+  (lab.days||[]).forEach(d=>{if(covered.has(d.date))return;estDays++;add('Labor','Hourly wages',(d.wages-2*d.overtime)/100,true);add('Labor','Overtime',3*d.overtime/100,true);add('Labor','Payroll taxes',d.taxes/100,true);});
   const daysIn=Math.round((Date.parse(to)-Date.parse(from))/86400000)+1,uncovered=[...Array(daysIn).keys()].filter(i=>!covered.has(new Date(Date.parse(from+'T12:00:00Z')+i*86400000).toISOString().slice(0,10))).length;
-  if(lab.ownerCents&&uncovered)add('Owner','Owner pay',lab.ownerCents/100*uncovered/daysIn,true);
+  // Owner salaries (from Pay settings) for days without a recorded payroll, with their payroll taxes.
+  if(uncovered)(lab.ownerPay||[]).forEach(o=>{add('Labor','Owner salaries',o.pay/100*uncovered/daysIn,true);add('Labor','Payroll taxes',o.taxes/100*uncovered/daysIn,true);});
   return {m,from,to,lines:L,tips,gift,notpl,partial:to<lastDay(m),labErr:lab.error||'',covered:covered.size,estDays,feesOk:!!fees};
 }
 
-const SECTIONS=[['Sales','Sales'],['COGS','Cost of goods sold'],['Labor','Labor'],['Operating','Operating expenses'],['Occupancy','Occupancy'],['Other','Other expenses'],['Owner','Owner pay']];
+const SECTIONS=[['Sales','Sales'],['COGS','Cost of goods sold'],['Labor','Labor'],['Operating','Operating expenses'],['Occupancy','Occupancy'],['Other','Other expenses']];
 function totals(d){const t={};SECTIONS.forEach(([k])=>t[k]=0);Object.values(d.lines).forEach(l=>t[l.sec]+=l.v);
-  t.gross=t.Sales-t.COGS;t.prime=t.COGS+t.Labor;t.noi=t.gross-t.Labor-t.Operating-t.Occupancy;t.beforeOwner=t.noi-t.Other;t.net=t.beforeOwner-t.Owner;return t;}
+  t.gross=t.Sales-t.COGS;t.prime=t.COGS+t.Labor;t.noi=t.gross-t.Labor-t.Operating-t.Occupancy;t.net=t.noi-t.Other;return t;}
 
 export function showStatement(){
   setView(topbar('P&L statement','bo')+`<style>.bo-tot td{border-top:1.5px solid currentColor;font-weight:700}.bo-net td{font-size:17px}@media print{header,nav,.topbar,#stM,#stCsv,#stPrint,button{display:none!important}body::before{display:none}}</style><div style="display:flex;gap:8px;align-items:center"><input type="month" id="stM" value="${monthOf(today())}" style="max-width:200px"><button class="btn ghost sm" id="stCsv">⬇︎ CSV</button><button class="btn ghost sm" id="stPrint">🖨︎ Print</button></div><div id="st"><p class="mut">Loading…</p></div>`);
@@ -163,7 +164,7 @@ export function showStatement(){
       <tr><td colspan="4"><b>Occupancy</b></td></tr>${lines('Occupancy')}${tot('Total occupancy','Occupancy')}
       ${tot('Net operating income','noi')}
       ${ta.Other||(tb&&tb.Other)?`<tr><td colspan="4"><b>Other expenses</b></td></tr>${lines('Other')}`:''}
-      ${lines('Owner')}${tot('Net income','net','bo-tot bo-net')}</table></div>
+      ${tot('Net income','net','bo-tot bo-net')}</table></div>
       <div class="small mut" style="margin-top:6px">
         ${a.estDays?`⚠︎ Labor marked <span class="warn">est.</span> is from the time clock until that pay period's finished payroll is recorded (Back Office → Payroll). `:''}
         ${a.labErr?`Labor couldn't load: ${esc(a.labErr)}. `:''}${a.feesOk?'':'Square card fees couldn\'t load. '}
