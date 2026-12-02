@@ -80,6 +80,15 @@ function toProductUnit(qty,unit,p){
   if(p.packName&&u===normU(p.packName)&&Number(p.packQty)>0){const inner=normU(p.packUnit||p.unit);const c=convU(qty*Number(p.packQty),inner,pu);return c;}
   return convU(qty,u,pu);
 }
+// A product switched to a different kind of unit (lb → slice): recipes that used it in the old kind
+// (e.g. "1 g") now use the new unit with the same amount, and we list them so they can be checked.
+async function switchRecipeUnits(productId,unit){
+  const rs=await getDocs(collection(db,'boRecipes')),changed=[];
+  for(const d of rs.docs){const ings=d.data().ingredients||[];let hit=false;
+    const next=ings.map(i=>{if(i.productId===productId&&i.unit&&convU(1,i.unit,unit)===null){hit=true;return {...i,unit};}return i;});
+    if(hit){await updateDoc(d.ref,{ingredients:next});changed.push(d.data().name||'a recipe');}}
+  return changed;
+}
 // qty in `from` → the same amount in `to` (null if they can't be converted)
 function convU(qty,from,to){const f=normU(from),t=normU(to);if(!f||!t||f===t)return qty;const a=UNITS[f],b=UNITS[t];return a&&b&&a[0]===b[0]?qty*a[1]/b[1]:null;}
 
@@ -352,16 +361,17 @@ export function showProducts(){
     const ex=findProd(list,name);
     if(ex){
       if(!(price>0)){alert('"'+ex.name+'" is already in your products. Add what you paid to update its price.');show(ex.id);return;}
-      const k=ex.unit&&b.u?convU(1,ex.unit,b.u):1;
-      if(k===null){alert('"'+ex.name+'" is measured in '+ex.unit+', which doesn\'t convert from '+b.u+'. Open it below and change its unit, or use '+ex.unit+'.');show(ex.id);return;}
+      let k=ex.unit&&b.u?convU(1,ex.unit,b.u):1,switched=false;
+      if(k===null){if(!confirm(`Price "${ex.name}" per ${b.u} instead of per ${ex.unit}? Recipes that use it will switch to ${b.u}.`)){show(ex.id);return;}k=1;switched=true;}
       const per=Math.round(price*(k||1)*10000)/10000,vend=b.vendor||'Manual price',upd={};
       if(!ex.lastDate||b.date>=ex.lastDate)Object.assign(upd,{lastPrice:per,prevPrice:ex.lastPrice??null,lastDate:b.date,vendor:vend});
-      if(!ex.unit)upd.unit=b.u;
+      if(!ex.unit||switched)upd.unit=b.u;
       if(!ex.category&&$('#apSec').value)upd.category=$('#apSec').value;
-      if(b.pk&&b.sz){const q=ex.unit?convU(b.sz,b.u,ex.unit):b.sz;if(q!==null)Object.assign(upd,{packName:b.pk,packQty:Math.round(q*10000)/10000,packUnit:normU(ex.unit||b.u)});}
+      if(b.pk&&b.sz){const q=ex.unit&&!switched?convU(b.sz,b.u,ex.unit):b.sz;if(q!==null)Object.assign(upd,{packName:b.pk,packQty:Math.round(q*10000)/10000,packUnit:normU(ex.unit||b.u)});}
       await updateDoc(doc(db,'boProducts',ex.id),upd);
       await addDoc(collection(db,'boPrices'),{productId:ex.id,price:per,date:b.date,vendor:vend,paid:b.paid,at:serverTimestamp()});
-      clear();$('#apMsg').textContent=`Updated "${ex.name}" ✓ ${money(per)}/${ex.unit||b.u}`;show(ex.id);return;
+      const fixed=switched?await switchRecipeUnits(ex.id,b.u):[];
+      clear();$('#apMsg').textContent=`Updated "${ex.name}" ✓ ${money(per)}/${switched?b.u:(ex.unit||b.u)}${fixed.length?` · now in ${b.u} in: ${fixed.join(', ')} (check the amounts)`:''}`;show(ex.id);return;
     }
     const vend=b.vendor||(price>0?'Manual price':'');
     const ref=await addDoc(collection(db,'boProducts'),{name,unit,category:$("#apSec").value,vendor:vend,lastPrice:price>0?price:null,prevPrice:null,lastDate:price>0?b.date:'',...(b.pk&&b.sz?{packName:b.pk,packQty:b.sz,packUnit:unit}:{}),by:S.me,at:serverTimestamp(),active:true,addedFrom:'manual'});
@@ -396,11 +406,11 @@ export function showProducts(){
   $('#pq').oninput=draw;
   $('#pl').onclick=async e=>{
     const sv=e.target.closest('[data-sv]'),rm=e.target.closest('[data-rm]'),row=e.target.closest('[data-p]');
-    if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}const cur=list.find(x=>x.id===sv.dataset.sv)||{},bt=boughtRead('ep');
+    if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}const cur=list.find(x=>x.id===sv.dataset.sv)||{},bt=boughtRead('ep');let switchTo='';
       if(bt.paid&&!(bt.qty>0&&bt.u)){alert('Add the size and unit, like 1 bag of 25 lb.');return;}
       if(bt.per>0){
         // Price it in the product's own unit (bought in kg but product is per lb → converted).
-        const k=bt.u&&$('#eu').value?convU(1,$('#eu').value,bt.u):1;if(k===null){alert('That unit can\'t convert to '+$('#eu').value+'. Use the same kind of unit.');return;}
+        let k=bt.u&&$('#eu').value?convU(1,$('#eu').value,bt.u):1;if(k===null){if(!confirm(`Price "${cur.name}" per ${bt.u} instead of per ${$('#eu').value}? Recipes that use it will switch to ${bt.u}.`))return;$('#eu').value=bt.u;k=1;switchTo=bt.u;}
         const per=Math.round(bt.per*(k||1)*10000)/10000,vend=bt.vendor||'Manual price';
         const upd={lastPrice:per,prevPrice:cur.lastPrice??null,lastDate:bt.date,vendor:vend};if(cur.lastDate&&bt.date<cur.lastDate){delete upd.lastPrice;delete upd.prevPrice;delete upd.lastDate;delete upd.vendor;}
         await updateDoc(doc(db,'boProducts',sv.dataset.sv),upd);
@@ -408,7 +418,7 @@ export function showProducts(){
       }
       // Pack size is stored in the product's own unit (1 jug of 1 gal on a per-qt product = 4 qt).
       if(bt.pk&&bt.sz){const k2=bt.u&&$('#eu').value?convU(bt.sz,bt.u,$('#eu').value):bt.sz;if(k2!==null){$('#epn').value=bt.pk;$('#epq').value=Math.round(k2*10000)/10000;}}
-      const pq=num($('#epq').value),pn=normU($('#epn').value);await updateDoc(doc(db,'boProducts',sv.dataset.sv),{unit:$('#eu').value.trim(),category:$('#ec').value.trim(),name,packName:pq>0&&pn?pn:'',packQty:pq>0&&pn?pq:0,packUnit:normU($('#eu').value)});open=null;draw();return;}
+      const pq=num($('#epq').value),pn=normU($('#epn').value);await updateDoc(doc(db,'boProducts',sv.dataset.sv),{unit:$('#eu').value.trim(),category:$('#ec').value.trim(),name,packName:pq>0&&pn?pn:'',packQty:pq>0&&pn?pq:0,packUnit:normU($('#eu').value)});{const nu=normU($('#eu').value);if(nu&&cur.unit&&convU(1,cur.unit,nu)===null){const fx=await switchRecipeUnits(sv.dataset.sv,nu);if(fx.length)alert(`"${cur.name}" is now per ${nu}. These recipes now use ${nu}, so check the amounts: ${fx.join(', ')}`);}}open=null;draw();return;}
     const mg=e.target.closest('[data-mg]');
     if(mg){const to=list.find(x=>x.id===$('#mg').value),from=list.find(x=>x.id===mg.dataset.mg);if(!to||!from){alert('Pick the product to merge into.');return;}
       if(!confirm(`Merge "${from.name}" into "${to.name}"? "${from.name}" will count as "${to.name}" from now on.`))return;
@@ -508,7 +518,7 @@ export function showRecipeForm(id){
   const unitChoices=p=>{const u=normU(p&&p.unit);const fam=UNITS[u]&&UNITS[u][0];return fam?Object.keys(UNITS).filter(k=>UNITS[k][0]===fam):u?[u]:[];};
   const defUnit=p=>{const u=normU(p&&p.unit);const fam=UNITS[u]&&UNITS[u][0];return fam==='w'?prefW:fam==='v'?prefV:u;};
   const ALLU=['g','kg','oz','lb','mL','L','tsp','tbsp','cup','floz','qt','gal','each','dozen'].map(normU);
-  const unitCell=(p,b,cur,name)=>{if(b)return `<span class="un">${esc(yUnit(b))}</span>`;if(!p&&name){const c=normU(cur)||prefW;return `<select class="un" data-f="unit" title="New item">${ALLU.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}</select>`;}const ch=unitChoices(p);if(!p||!ch.length)return `<span class="un">${esc(p&&p.unit||'')}</span>`;const c=normU(cur)||defUnit(p);return `<select class="un" data-f="unit">${ch.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}${ch.includes(c)?'':`<option value="${esc(c)}" selected>${esc(c)} (can't convert)</option>`}</select>`;};
+  const unitCell=(p,b,cur,name)=>{if(b)return `<span class="un">${esc(yUnit(b))}</span>`;if(!p&&name){const c=normU(cur)||prefW;return `<select class="un" data-f="unit" title="New item">${ALLU.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}</select>`;}const ch=unitChoices(p);if(!p||!ch.length)return `<span class="un">${esc(p&&p.unit||'')}</span>`;let c=normU(cur)||defUnit(p),fix=false;if(!ch.includes(c)){c=normU(p.unit)||ch[0];fix=true;}return `<select class="un" data-f="unit" ${fix?'style="border-color:#e0a020" title="Changed to match how this product is priced; check the amount"':''}>${ch.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}</select>`;};
   const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}">${unitCell(p,b,i.unit||(p&&p.unit),i.name)}<button class="x" data-rmi>✕</button></div>`;};
   const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);const us=r.querySelector('[data-f=unit]');return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value),unit:p?(us?us.value:normU(p.unit)):(b?'':(us?us.value:''))};}).filter(i=>i.name);
   const cur=()=>({id,waste:num($('#rw').value),type:batch?'batch':'menu',ingredients:read(),portions:batch?(num($('#ryq').value)||1):(num($('#rpo').value)||1),yieldUnit:$('#ryu').value.trim()||'units'});
