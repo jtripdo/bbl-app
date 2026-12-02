@@ -3,66 +3,89 @@
 <title>BBL Menu Board</title><meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="/favicon.png?v=2">
 <style>
-:root{--ink:#1F1A14;--ink2:#2A231C;--paper:#FBF8F2;--khaki:{{brand.colors.page}};--butter:{{brand.colors.butter}};--mut:#B9AE9C;--k:1}
+:root{--ink:#1F1A14;--ink2:#2A231C;--paper:#FBF8F2;--khaki:{{brand.colors.page}};--butter:{{brand.colors.butter}};--brown:#5A5045;--mut:#B9AE9C;--k:1;--gap:.7vw}
 *{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%}
-body{background:var(--ink);color:var(--paper);font-family:Inter,system-ui,sans-serif;overflow:hidden;cursor:none}
-.wrap{display:grid;grid-template-columns:60% 40%;height:100vh}
-/* ---------- menu ---------- */
-.menu{padding:4vw 4.4vw 3vw;display:flex;flex-direction:column;gap:2.4vw;overflow:hidden}
+body{background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;overflow:hidden;cursor:none}
+/* Layout (landscape): menu | rewards over catering, Instagram banner across the bottom. White lines between. */
+.wrap{display:grid;grid-template-columns:62fr 38fr;grid-template-rows:1fr 25vh;gap:var(--gap);height:100vh;background:#fff}
+.menu{grid-row:1;grid-column:1}.side{grid-row:1;grid-column:2;display:grid;grid-template-rows:1fr 1fr;gap:var(--gap)}.banner{grid-row:2;grid-column:1/-1}
+/* ---------- menu: the website look (khaki + faded biscuit photo) ---------- */
+.menu{position:relative;isolation:isolate;background:var(--khaki);padding:2.6vw 3.4vw 2vw;display:flex;flex-direction:column;gap:1.6vw;overflow:hidden}
+.menu::before{content:"";position:absolute;inset:0;z-index:-1;background:url(hero-bg.jpg) center 60%/cover no-repeat;opacity:.2;-webkit-mask-image:linear-gradient(#000 35%,transparent 85%);mask-image:linear-gradient(#000 35%,transparent 85%)}
 .head{display:flex;align-items:center;gap:1.4vw;flex:none}
-.head img{height:5vw;cursor:auto}
-.head h1{font:700 5vw/1 Antonio,sans-serif;text-transform:lowercase;margin:0}
-.cats{flex:1;min-height:0;overflow:hidden;columns:2;column-gap:4vw;font-size:calc(1vw * var(--k))}
-.cat{break-inside:avoid;margin-bottom:2.2em}
-.cat h2{font:500 1.05em/1 Inter,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--butter);margin:0 0 1.1em}
-.it{padding:.5em 0 .7em;break-inside:avoid}
-.it .r{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
+.head img{height:4.6vw;cursor:auto}
+.head h1{font:700 4.6vw/1 Antonio,sans-serif;text-transform:lowercase;margin:0}
+.head .where{margin-left:auto;font:700 1.7vw/1.1 Antonio,sans-serif;text-transform:lowercase;color:var(--brown);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.head h1 span{background:linear-gradient(to bottom,transparent 18%,var(--butter) 18% 94%,transparent 94%);padding:0 .08em}
+.cats{flex:1;min-height:0;overflow:hidden;font-size:calc(1vw * var(--k));--cols:1}
+.cat{margin-bottom:1.6em}
+/* Items fill left to right in even columns, so names and prices line up across each row */
+.cat .grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));column-gap:3.4vw;align-items:start}
+.cat h2{display:inline-block;font:700 1.15em/1 Antonio,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:var(--butter);padding:.35em .6em .3em;border-radius:.3em;margin:0 0 .9em}
+.it{padding:.45em 0 .65em;break-inside:avoid;border-bottom:1px solid rgba(31,26,20,.14)}
+.it .r{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:1.2em}
 .it b{font-size:1.75em;font-weight:600;line-height:1.2}
-.it .p{font:700 2em Antonio,sans-serif;color:var(--butter);white-space:nowrap}
-.it .d{color:var(--mut);font-size:1.08em;line-height:1.35;margin-top:.3em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.it .t{font:500 .82em Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--butter);margin-top:.45em}
-.it.out{opacity:.35}.it.out b{text-decoration:line-through}
+.it .p{font:700 2em Antonio,sans-serif;color:var(--ink);white-space:nowrap;text-align:right;min-width:2.4em}
+.it .d{color:var(--brown);font-size:1.08em;line-height:1.35;margin-top:.3em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.it .t{font:600 .82em Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--brown);margin-top:.45em}
+.it.out{opacity:.4}.it.out b{text-decoration:line-through}
 .it.out .p{font-size:1em;font-family:Inter,sans-serif;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
-.empty{font:700 3vw Antonio,sans-serif;color:var(--mut);text-transform:lowercase}
-/* ---------- photo side ---------- */
-.wall{position:relative;overflow:hidden;background:var(--ink2)}
-.slide{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease}
-.slide.on{opacity:1}
-.slide>img,.slide>video{width:100%;height:100%;object-fit:cover;transform:scale(1);will-change:transform}
-.slide.on>img{animation:zoom 10s linear forwards}
-@keyframes zoom{to{transform:scale(1.07)}}
-.tagcard{position:absolute;left:2.6vw;right:2.6vw;bottom:2.6vw;background:var(--ink);border-radius:1.4vw;padding:1.8vw 2vw}
-.tagcard .k,.card .k{font:500 .95vw Inter,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--butter)}
-.tagcard .r{display:flex;justify-content:space-between;align-items:baseline;gap:1.4vw;margin-top:.5vw}
-.tagcard h3{font:700 3.4vw/1.05 Antonio,sans-serif;text-transform:lowercase;margin:0}
-.tagcard .p{font:700 3.4vw Antonio,sans-serif;color:var(--butter)}
-.card{position:absolute;inset:0;padding:4vw 3.6vw;display:flex;flex-direction:column;justify-content:center;gap:1.4vw;background:var(--ink2)}
-.card.butter{background:var(--butter);color:var(--ink)}.card.butter .k{color:var(--ink)}
-.card h3{font:700 4.6vw/1.05 Antonio,sans-serif;text-transform:lowercase;margin:0}
-.card .s{font-size:1.45vw;line-height:1.45;color:var(--mut)}.card.butter .s{color:var(--ink)}
-.card .big{font:700 3vw/1.1 Antonio,sans-serif;color:var(--butter)}.card.butter .big{color:var(--ink)}
-.card img.sp{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:1.2vw}
-.card .qr{width:15vw;background:var(--paper);border-radius:1.2vw;padding:.8vw}
-.card .qr img{width:100%;display:block}
+.empty{font:700 3vw Antonio,sans-serif;color:var(--brown);text-transform:lowercase}
+/* ---------- rewards + catering: black panels ---------- */
+.panel{position:relative;background:var(--ink);color:var(--paper);padding:2vw 2.4vw;display:flex;gap:1.8vw;align-items:center;overflow:hidden}
+.panel .tx{flex:1;display:flex;flex-direction:column;gap:.7vw}
+.panel .k{font:600 .95vw Inter,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--butter)}
+.panel h3{font:700 3.3vw/1.02 Antonio,sans-serif;text-transform:lowercase;margin:0}
+.panel h3 span{color:var(--ink);background:var(--butter);padding:0 .1em}
+.panel ul{margin:.2vw 0 0;padding:0;list-style:none;font-size:1.25vw;line-height:1.5;color:#E3D6B6}
+.panel ul li::before{content:"";display:inline-block;width:.55vw;height:.55vw;border-radius:50%;background:var(--butter);margin-right:.7vw;vertical-align:.12vw}
+.panel .qr{flex:none;width:10.5vw;text-align:center}
+.panel .qr div{background:var(--paper);border-radius:1vw;padding:.6vw}
+.panel .qr img{width:100%;display:block}
+.panel .qr small{display:block;margin-top:.5vw;font:600 .9vw Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--butter)}
+.panel .slot{position:absolute;inset:0;padding:inherit;display:flex;gap:1.8vw;align-items:center;opacity:0;transition:opacity 1.2s ease}
+.panel .slot.on{opacity:1}
+/* ---------- Instagram banner: photos with bold white lines between ---------- */
+.banner{position:relative;background:#fff;overflow:hidden}
+.strip{position:absolute;inset:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--gap);opacity:0;transition:opacity 1.4s ease}
+.strip.on{opacity:1}
+.strip>*{position:relative;overflow:hidden;background:var(--ink2)}
+.strip img{width:100%;height:100%;object-fit:cover;display:block}
+.strip .info{background:var(--ink);color:var(--paper);padding:1.4vw 1.6vw;display:flex;flex-direction:column;justify-content:center;gap:.4vw}
+.strip .info .k{font:600 .85vw Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--butter)}
+.strip .info h4{font:700 2.3vw/1.02 Antonio,sans-serif;text-transform:lowercase;margin:0}
+.strip .info .s{font-size:1.05vw;line-height:1.35;color:#E3D6B6}
+.strip .info .big{font:700 1.8vw Antonio,sans-serif;color:var(--butter)}
+.strip .ig{position:absolute;left:.8vw;bottom:.7vw;font:700 1vw Inter,sans-serif;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.6)}
 /* ---------- setup ---------- */
-.pick{position:fixed;inset:0;background:var(--ink);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:18px;cursor:auto;z-index:9}
+.pick{position:fixed;inset:0;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:18px;cursor:auto;z-index:9}
 .pick button{font:600 20px Inter,sans-serif;padding:16px 26px;border-radius:999px;border:0;background:var(--butter);color:var(--ink);min-width:280px}
-.err{position:fixed;bottom:12px;left:12px;font-size:12px;color:var(--mut);z-index:5}
+.err{position:fixed;bottom:12px;left:12px;font-size:12px;color:var(--brown);z-index:5;background:var(--paper);padding:2px 6px;border-radius:6px}
+.err:empty{display:none}
 @media (orientation:portrait){
-  .wrap{grid-template-columns:1fr;grid-template-rows:1fr 34vh}
+  .wrap{grid-template-columns:1fr 1fr;grid-template-rows:1fr 22vh 16vh}
+  .menu{grid-column:1/-1}.side{grid-row:2;grid-column:1/-1;grid-template-rows:1fr;grid-template-columns:1fr 1fr}.banner{grid-row:3}
   .head img{height:9vw}.head h1{font-size:9vw}
   .cats{font-size:calc(1.7vw * var(--k))}
-  .tagcard h3,.tagcard .p{font-size:6vw}.tagcard .k,.card .k{font-size:1.7vw}
-  .card h3{font-size:7.5vw}.card .s{font-size:2.5vw}.card .big{font-size:5vw}.card .qr{width:24vw}
+  .panel h3{font-size:5vw}.panel .k{font-size:1.6vw}.panel ul{font-size:1.9vw}.panel .qr{width:16vw}.panel .qr small{font-size:1.4vw}
+  .strip .info h4{font-size:3.6vw}.strip .info .k{font-size:1.4vw}.strip .info .s{font-size:1.7vw}
 }
-@media (prefers-reduced-motion:reduce){.slide.on>img{animation:none}}
+@media (prefers-reduced-motion:reduce){.strip,.panel .slot{transition:none}}
 </style><meta name="bbl-version" content="dev"><script src="update.js"></script>  <link rel="preload" href="fonts/BBLLab-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="bbl-font.css?v=20261201f">
 </head>
 <body>
 <div class="wrap">
-  <section class="menu"><div class="head"><img src="logo-dark.png" alt="{{brand.name}}" id="logo"><h1>menu</h1></div><div class="cats" id="cats"></div></section>
-  <aside class="wall" id="wall" aria-label="Photos and news"></aside>
+  <section class="menu"><div class="head"><img src="logo-ink.png" alt="{{brand.name}}" id="logo"><h1><span>menu</span></h1><div class="where" id="where"></div></div><div class="cats" id="cats"></div></section>
+  <div class="side">
+    <section class="panel" id="rewardsPanel" aria-label="Rewards"></section>
+    <section class="panel" id="cateringPanel" aria-label="Catering">
+      <div class="tx"><div class="k">Catering</div><h3>feed 10<br>or <span>1,000.</span></h3>
+        <ul><li>No minimum · 24 hours notice</li><li>Pickup or delivery around Tampa</li><li>15% back in BBL credit on $150+</li></ul></div>
+      <div class="qr"><div><img src="qr-catering.png" alt="QR code for catering"></div><small>Scan to book</small></div>
+    </section>
+  </div>
+  <section class="banner" id="banner" aria-label="Instagram"></section>
 </div>
 <div class="err" id="err"></div>
 <script type="module">
@@ -72,7 +95,11 @@ const money=c=>(c/100).toFixed(c%100?2:0);
 const $=id=>document.getElementById(id);
 window.bblSafeToReload=()=>true; // a menu board can refresh any time
 const q=new URLSearchParams(location.search);
-let loc=q.get('loc')||(()=>{try{return localStorage.getItem('bbl-board-loc')}catch(e){return null}})();
+// Each TV shows one location's menu: pick it on first start, or link straight to board.html?loc=popups / ?loc=pastapacks
+const POP_UPS='{{brand.square.popupsLocation}}';
+const ALIAS={popups:POP_UPS,popup:POP_UPS,'pop-ups':POP_UPS,pastapacks:'{{brand.square.counterLocation}}'};
+let loc=ALIAS[(q.get('loc')||'').toLowerCase()]||q.get('loc')||(()=>{try{return localStorage.getItem('bbl-board-loc')}catch(e){return null}})();
+if(q.get('loc'))try{localStorage.setItem('bbl-board-loc',loc)}catch(e){}
 const site=import('./special.js').catch(()=>null);
 
 async function pick(){
@@ -85,15 +112,19 @@ async function pick(){
 // ---------- menu: shrinks to always fit the screen ----------
 // Try each column count and keep the one that allows the biggest text.
 function fitWith(el,cols){
-  el.style.columns=cols;let k=1.8;el.style.setProperty('--k',k);
+  // Start no bigger than 1.3 so a short menu stays tidy instead of huge
+  el.style.setProperty('--cols',cols);let k=cols===1?1.7:1.3;el.style.setProperty('--k',k);
   while(k>0.5&&(el.scrollHeight>el.clientHeight+2||el.scrollWidth>el.clientWidth+2)){k-=0.04;el.style.setProperty('--k',k.toFixed(2));}
   return k;
 }
 function fit(){
   // Two columns reads cleanest; only go to three when a long menu would get too small.
   const el=$('cats');const land=innerWidth>innerHeight;
-  const k2=fitWith(el,land?2:1);
-  if(k2<0.72)fitWith(el,land?3:2);
+  const n=el.querySelectorAll('.it').length;
+  // A short menu reads best as one clean list; longer menus use two (or three) even columns.
+  let cols=land&&n>5?2:1;
+  let k=fitWith(el,cols);
+  if(k<0.72&&cols<(land?3:2))fitWith(el,cols+1);
 }
 let CFG={},HERO='',HEROSLIDE=null;
 let APPLIVE=false; // the app QR card shows once the app is live (team app → App Specials → Go live)
@@ -112,6 +143,15 @@ async function loadMenu(){
       fetch(`${FN}/kioskMenu?loc=${encodeURIComponent(loc)}`).then(r=>r.json()),
       mod?mod.getBoard():{cfg:{},heroImg:''},
       fetch(`${FN}/boardInfo?loc=${encodeURIComponent(loc)}`).then(r=>r.json()).catch(()=>({left:{},popular:[]}))]);
+    // Pop-up TV: special items only show when today's (or the next) pop-up includes them.
+    let curPop=null;
+    if(loc===POP_UPS){
+      const st=await fetch(`${FN}/onlineStores`).then(r=>r.json()).catch(()=>({stores:[]}));
+      const ps=((st.stores||[]).find(x=>x.id===POP_UPS)||{}).popups||[];
+      curPop=ps.find(p=>p.today)||ps[0]||null;
+    }
+    const limited=new Set(m.popupLimited||[]),extras=new Set((curPop&&curPop.extras)||[]);
+    $('where').textContent=loc===POP_UPS?(curPop?`${curPop.today?'today':curPop.day} · ${curPop.place||curPop.title}`:'pop-up'):'';
     if(m.error)throw new Error(m.error);
     CFG=b.cfg||{};HERO=b.heroImg||'';
     const low=CFG.low||{on:true,at:5},pop=CFG.popular||{on:true,min:5},tags=CFG.tags||{};
@@ -121,14 +161,14 @@ async function loadMenu(){
       if(low.on&&counts.length){const n=counts.reduce((a,b)=>a+b,0);if(n>0&&n<=low.at)c.push(`only ${n} left`);}
       if(pop.on&&(sold[i.name]||0)>=pop.min)c.push(`popular today`);
       return c.length?`<div class="t">${c.map(esc).join(' · ')}</div>`:'';};
-    const shown=m.items.filter(i=>!/cater/i.test((i.categoryNames||[]).join(' '))&&dayOk(i.categoryId));
+    const shown=m.items.filter(i=>!/cater/i.test((i.categoryNames||[]).join(' '))&&dayOk(i.categoryId)&&(!limited.has(i.id)||extras.has(i.id)));
     const hero=CFG.hero&&CFG.hero.itemId&&shown.find(i=>i.id===CFG.hero.itemId&&!i.variations.every(v=>v.soldOut));
     const himg=hero?(HERO||hero.image):'';
     HEROSLIDE=hero?{name:hero.name,price:priceOf(hero),label:CFG.hero.label||'lab favorite',img:himg}:null;
     let count=0;
     const html=m.categories.map(c=>{const its=shown.filter(i=>i.categoryId===c.id);if(!its.length)return '';count+=its.length;
-      return `<div class="cat"><h2>${esc(c.name)}</h2>${its.map(i=>{const out=i.variations.every(v=>v.soldOut);
-        return `<div class="it ${out?'out':''}"><div class="r"><b>${esc(i.name)}</b><span class="p">${out?'sold out':priceOf(i)}</span></div>${i.description?`<div class="d">${esc(i.description)}</div>`:''}${chips(i)}</div>`;}).join('')}</div>`;}).join('');
+      return `<div class="cat"><h2>${esc(c.name)}</h2><div class="grid">${its.map(i=>{const out=i.variations.every(v=>v.soldOut);
+        return `<div class="it ${out?'out':''}"><div class="r"><b>${esc(i.name)}</b><span class="p">${out?'sold out':priceOf(i)}</span></div>${i.description?`<div class="d">${esc(i.description)}</div>`:''}${chips(i)}</div>`;}).join('')}</div></div>`;}).join('');
     $('cats').className='cats';
     $('cats').innerHTML=html||'<p class="empty">menu coming soon.</p>';
     $('err').textContent='';
@@ -137,43 +177,46 @@ async function loadMenu(){
   }catch(e){$('err').textContent='Menu update failed, retrying… ('+e.message+')';}
 }
 
-// ---------- photo wall: Instagram photos with info cards mixed in ----------
-let slides=[],idx=-1,timer=0,sig='';
+// ---------- rewards panel (+ the app once it's live) ----------
+let pslides=[],pidx=-1,ptimer=0,psig='';
+function drawRewards(){
+  const qr=CFG.qr||'order';
+  const list=[`<div class="tx"><div class="k">BBL Rewards</div><h3>eat biscuits.<br>earn <span>biscuits.</span></h3>
+    <ul><li>1 point for every $1</li><li>Double points at pop-ups</li><li>100 points = a free biscuit sandwich</li></ul></div>
+    <div class="qr"><div><img src="qr-rewards.png" alt="QR code to join rewards"></div><small>Scan to join</small></div>`];
+  if(qr==='order')list.push(`<div class="tx"><div class="k">Skip the line</div><h3>order<br>ahead.</h3><ul><li>Order on your phone</li><li>We'll call your name</li><li>Earn points on every order</li></ul></div><div class="qr"><div><img src="qr-order.png" alt="QR code to order ahead"></div><small>Scan to order</small></div>`);
+  if(CFG.appCard!==false&&APPLIVE)list.push(`<div class="tx"><div class="k">The BBL app</div><h3>50% off your<br><span>first order.</span></h3><ul><li>Weekly app-only deals</li><li>Your rewards in one place</li></ul></div><div class="qr"><div><img src="qr-app.png" alt="QR code for the BBL app"></div><small>Scan to get it</small></div>`);
+  const sg=JSON.stringify(list);if(sg===psig)return;psig=sg;
+  const el=$('rewardsPanel');el.innerHTML=list.map(h=>`<div class="slot">${h}</div>`).join('');
+  pslides=[...el.querySelectorAll('.slot')];pidx=-1;clearTimeout(ptimer);nextPanel();
+}
+function nextPanel(){if(!pslides.length)return;pidx=(pidx+1)%pslides.length;pslides.forEach((e,i)=>e.classList.toggle('on',i===pidx));if(pslides.length>1)ptimer=setTimeout(nextPanel,12000);}
+
+// ---------- Instagram banner: photos with bold white lines between, plus news tiles ----------
+let strips=[],sidx=-1,stimer=0,sig='';
 function t12(t){const m=/^(\d{1,2}):(\d{2})/.exec(t||'');if(!m)return t||'';let h=+m[1];const ap=h>=12?'pm':'am';h=h%12||12;return h+(m[2]!=='00'?':'+m[2]:'')+ap;}
 function day(d){const x=new Date(d+'T12:00:00');return x.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});}
 async function loadWall(){
+  drawRewards();
   const m=await site;
   const [feed,sp,next]=m?await Promise.all([m.getFeed(),m.getSpecial(),m.getNextPopup()]):[[],null,null];
-  const cards=[];
-  if(HEROSLIDE&&HEROSLIDE.img)cards.push(`<img src="${esc(HEROSLIDE.img)}" alt=""><div class="tagcard"><div class="k">${esc(HEROSLIDE.label)}</div><div class="r"><h3>${esc(HEROSLIDE.name)}</h3><span class="p">${esc(HEROSLIDE.price)}</span></div></div>`);
-  else if(HEROSLIDE)cards.push(`<div class="card butter"><div class="k">${esc(HEROSLIDE.label)}</div><h3>${esc(HEROSLIDE.name)}</h3><div class="big">${esc(HEROSLIDE.price)}</div></div>`);
-  if(sp)cards.push(`<div class="card butter"><div class="k">This week only</div><h3>${esc(sp.title)}</h3>${sp.img?`<img class="sp" src="${esc(sp.img)}" alt="">`:''}${sp.desc?`<div class="s">${esc(sp.desc)}</div>`:''}${sp.price?`<div class="big">${esc(sp.price)}</div>`:''}</div>`);
-  if(next)cards.push(`<div class="card"><div class="k">Next pop-up</div><h3>${esc(next.title&&next.title!=='Pop-up'?next.title:'find the lab')}</h3><div class="big">${esc(day(next.date))}${next.time?' · '+esc(t12(next.time)):''}</div>${next.location?`<div class="s">${esc(next.location)}</div>`:''}</div>`);
-  (CFG.upsells||[]).filter(u=>u.title).forEach(u=>cards.push(`<div class="card"><div class="k">Add it on</div><h3>${esc(u.title)}</h3>${u.text?`<div class="s">${esc(u.text)}</div>`:''}${u.price?`<div class="big">${esc(u.price)}</div>`:''}</div>`));
-  const qr=CFG.qr||'order';
-  if(CFG.appCard!==false&&APPLIVE)cards.push(`<div class="card"><div class="k">The BBL app</div><h3>50% off your first order.</h3><div class="qr"><img src="qr-app.png" alt="QR code for the BBL app"></div><div class="s">Scan to get the app. Plus weekly app-only deals.</div></div>`);
-  if(qr!=='off')cards.push(`<div class="card"><div class="k">${qr==='rewards'?'BBL Rewards':'Skip the line'}</div><h3>${qr==='rewards'?'scan to join rewards.':'scan to order ahead.'}</h3><div class="qr"><img src="${qr==='rewards'?'qr-rewards.png':'qr-order.png'}" alt="QR code"></div><div class="s">${qr==='rewards'?'1 point per $1. 100 points = a free biscuit sandwich.':'Order on your phone and we\'ll call your name.'}</div></div>`);
-  else cards.push(`<div class="card"><div class="k">BBL Rewards</div><h3>eat biscuits. earn biscuits.</h3><div class="s">1 point per $1, double at pop-ups. 100 points = a free biscuit sandwich.</div></div>`);
-  const reels=CFG.reels!==false;
-  const photos=feed.filter(p=>p.img&&(!p.video||(reels&&p.vid))).slice(0,9).map(p=>p.video?`<video src="${esc(p.vid)}" poster="${esc(p.img)}" muted loop playsinline preload="metadata" onerror="this.closest('.slide').dataset.bad=1"></video>`:`<img src="${esc(p.img)}" alt="" onerror="this.closest('.slide').dataset.bad=1">`);
-  // three photos, then a card, repeating
-  const list=[];let c=0;
-  if(!photos.length)list.push(...cards);
-  else photos.forEach((p,i)=>{list.push(p);if(i%3===2&&cards.length)list.push(cards[c++%cards.length]);});
-  while(c<cards.length&&photos.length){list.push(cards[c++]);}
-  const s=JSON.stringify(list);if(s===sig)return;sig=s;
-  const wall=$('wall');
-  wall.innerHTML=list.map(h=>`<div class="slide">${h}</div>`).join('');
-  slides=[...wall.querySelectorAll('.slide')];idx=-1;clearTimeout(timer);next_();
+  const info=[];
+  if(HEROSLIDE)info.push(`<div class="info"><div class="k">${esc(HEROSLIDE.label)}</div><h4>${esc(HEROSLIDE.name)}</h4><div class="big">${esc(HEROSLIDE.price)}</div></div>`);
+  if(sp)info.push(`<div class="info"><div class="k">This week only</div><h4>${esc(sp.title)}</h4>${sp.desc?`<div class="s">${esc(sp.desc)}</div>`:''}${sp.price?`<div class="big">${esc(sp.price)}</div>`:''}</div>`);
+  if(next)info.push(`<div class="info"><div class="k">Next pop-up</div><h4>${esc(next.title&&next.title!=='Pop-up'?next.title:'find the lab')}</h4><div class="big">${esc(day(next.date))}${next.time?' · '+esc(t12(next.time)):''}</div>${next.location?`<div class="s">${esc(next.location)}</div>`:''}</div>`);
+  (CFG.upsells||[]).filter(u=>u.title).forEach(u=>info.push(`<div class="info"><div class="k">Add it on</div><h4>${esc(u.title)}</h4>${u.text?`<div class="s">${esc(u.text)}</div>`:''}${u.price?`<div class="big">${esc(u.price)}</div>`:''}</div>`));
+  const photos=feed.filter(p=>p.img).slice(0,12).map(p=>`<div><img src="${esc(p.img)}" alt="" onerror="this.parentNode.style.visibility='hidden'"></div>`);
+  if(!photos.length&&!info.length)photos.push(`<div class="info"><div class="k">Instagram</div><h4>@{{brand.instagram}}</h4><div class="s">#{{brand.tagline}}</div></div>`);
+  const per=innerWidth>innerHeight?5:3;
+  // Each set: one news tile (if any) and photos, rotating every 10 seconds.
+  const sets=[];let pi=0,ii=0;
+  const nSets=Math.max(1,Math.ceil(photos.length/(per-(info.length?1:0))),info.length);
+  for(let k=0;k<nSets;k++){const row=[];if(info.length)row.push(info[ii++%info.length]);while(row.length<per&&photos.length){row.push(photos[pi++%photos.length]);if(pi>=photos.length*2)break;}sets.push(row);}
+  const sg=JSON.stringify(sets);if(sg===sig)return;sig=sg;
+  const el=$('banner');el.innerHTML=sets.map(r=>`<div class="strip">${r.join('')}</div>`).join('');
+  strips=[...el.querySelectorAll('.strip')];sidx=-1;clearTimeout(stimer);nextStrip();
 }
-function next_(){
-  if(!slides.length)return;
-  let tries=0;do{idx=(idx+1)%slides.length;tries++;}while(slides[idx].dataset.bad&&tries<slides.length);
-  slides.forEach((el,i)=>el.classList.toggle('on',i===idx));
-  document.querySelectorAll('.slide video').forEach(v=>{if(v.closest('.slide')===slides[idx]){try{v.currentTime=0;v.play().catch(()=>{});}catch(e){}}else v.pause();});
-  const isCard=!!slides[idx].querySelector('.card,.tagcard'),isVid=!!slides[idx].querySelector('video');
-  timer=setTimeout(next_,isCard?9000:isVid?12000:7000);
-}
+function nextStrip(){if(!strips.length)return;sidx=(sidx+1)%strips.length;strips.forEach((e,i)=>e.classList.toggle('on',i===sidx));if(strips.length>1)stimer=setTimeout(nextStrip,10000);}
 
 addEventListener('resize',()=>requestAnimationFrame(fit));
 if(loc){loadMenu().then(loadWall);}else pick();

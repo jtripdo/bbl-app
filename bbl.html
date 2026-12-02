@@ -24,7 +24,9 @@
       --display:"Antonio","Arial Narrow",sans-serif;--body:"Inter",system-ui,-apple-system,sans-serif}
     *{box-sizing:border-box}
     html,body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 var(--body);-webkit-font-smoothing:antialiased}
-    body{padding:env(safe-area-inset-top) 0 0;min-height:100vh}
+    body{padding:env(safe-area-inset-top) 0 0;min-height:100vh;position:relative;z-index:0}
+    /* The website's backdrop: the biscuit photo faded into the khaki at the top of every tab */
+    body::before{content:"";position:absolute;left:0;right:0;top:0;height:620px;z-index:-1;pointer-events:none;background:url(hero-bg.jpg) center 62%/cover no-repeat;opacity:.24;-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
     a{color:inherit}
     .wrap{max-width:520px;margin:0 auto;padding:18px 18px 28px}
     .h{font-family:var(--display);font-weight:700;text-transform:lowercase;letter-spacing:0;line-height:1.02;margin:0}
