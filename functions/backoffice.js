@@ -44,7 +44,8 @@ function orderParts(o) {
   if (o.source && o.source.name === GIFT_SOURCE) { gift += net; net = 0; lines.length = 0; }
   else net -= gift;
   const catering = !!((o.source && o.source.name === CATERING_SOURCE) || (o.metadata && o.metadata.catering === "1"));
-  return { net: Math.max(0, net), gift, catering, lines, food: net > 0 || lines.length > 0 };
+  const tips = cents(n.tip_money || o.total_tip_money);
+  return { net: Math.max(0, net), gift, tips, catering, lines, food: net > 0 || lines.length > 0 };
 }
 
 // Completed sales between two dates (inclusive), by day and by menu item.
@@ -74,8 +75,9 @@ async function sales(from, to, onlyLocs) {
     for (const o of data.orders || []) {
       const x = orderParts(o);
       const k = dayOf(o.closed_at || o.created_at);
-      const d = (days[k] = days[k] || { date: k, sales: 0, orders: 0, catering: 0, cateringOrders: 0, giftCards: 0 });
+      const d = (days[k] = days[k] || { date: k, sales: 0, orders: 0, catering: 0, cateringOrders: 0, giftCards: 0, tips: 0 });
       d.giftCards += x.gift;
+      d.tips += x.tips;
       if (!x.food) continue;
       d.sales += x.net;
       d.orders += 1;
@@ -262,6 +264,8 @@ async function handle(req) {
   if (b.action === "categorize") return categorize(b.names);
   if (b.action === "history") return history(String(b.date || ""), b.weeks);
   if (b.action === "labor") return require("./labor").labor(String(b.from || ""), String(b.to || ""));
+  if (b.action === "laborSettings") return require("./labor").laborSettingsGet();
+  if (b.action === "laborSettingsSet") { if (who.role !== "owner") throw new BOError("Only owners can change pay settings."); return require("./labor").laborSettingsSet(b); }
   if (b.action === "reportGet") return require("./report").getSettings();
   if (b.action === "reportSet") { if (who.role !== "owner") throw new BOError("Only owners can change the daily email."); return require("./report").setSettings(b.emails, b.enabled, who.name); }
   if (b.action === "reportTest") {
@@ -276,11 +280,8 @@ async function handle(req) {
 const POP_UPS = "{{brand.square.popupsLocation}}";
 async function popupStats(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BOError("Pick a date.");
-  const { timecards, costOf } = require("./labor");
-  const [s, tcs] = await Promise.all([sales(date, date, [POP_UPS]), timecards(date, date).catch(() => null)]);
-  let hours = 0, cents = 0, missing = 0;
-  for (const tc of tcs || []) { if (tc.location_id && tc.location_id !== POP_UPS) continue; const c = costOf(tc); hours += c.hours; cents += c.cents; if (c.missingRate) missing++; }
-  return { date, sales: s.days.reduce((a, d) => a + d.sales, 0), orders: s.days.reduce((a, d) => a + d.orders, 0), items: s.items, labor: tcs ? { hours: Math.round(hours * 10) / 10, cents, missingRates: missing } : null };
+  const [s, lab] = await Promise.all([sales(date, date, [POP_UPS]), require("./labor").labor(date, date, { location: POP_UPS }).catch(() => null)]);
+  return { date, sales: s.days.reduce((a, d) => a + d.sales, 0), orders: s.days.reduce((a, d) => a + d.orders, 0), tips: s.days.reduce((a, d) => a + (d.tips || 0), 0), items: s.items, labor: lab ? { hours: Math.round(lab.hours * 10) / 10, cents: lab.cents, overtime: lab.overtime, taxes: lab.taxes, missingRates: lab.missingRates } : null };
 }
 
 module.exports = { orderParts, handle, BOError, sales, startOfDay, dayOf, popupStats, POP_UPS };

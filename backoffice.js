@@ -375,8 +375,10 @@ export function showNumbersHelp(){
     ['Ideal food cost %','What sold (by item and size) × each item\'s recipe cost, ÷ net food sales. Items without a recipe aren\'t included, so check "Recipes cover X% of sales".'],
     ['Actual food cost %','Inventory at the start + purchases − inventory at the end, ÷ net food sales. Needs two inventory counts.'],
     ['Purchases','Invoice totals by invoice date, before tax.'],
-    ['Labor','Square time clock hours (minus unpaid breaks) × the hourly rate on each shift in Square. Not included: overtime premium, payroll taxes, tips, and anyone who doesn\'t clock in (like owners).'],
-    ['Prime cost','Food cost + labor, ÷ net food sales. Food cost is the actual one when you have counts, otherwise the ideal one, otherwise purchases. Aim for under 60%.'],
+    ['Staff labor','Square time clock hours (minus unpaid breaks) × the hourly rate on each shift, plus overtime (half-time extra for hours past 40 in a workweek, using the workweek set in Square: the federal rule Florida follows), plus employer payroll taxes (the % in Pay settings). Owners\' timecards are left out.'],
+    ['Owner pay','The weekly amount set for each owner in Pay settings, spread evenly over the days in the range, plus payroll taxes if that owner is paid through payroll. Shown apart from staff labor.'],
+    ['Tips','Tips customers left in Square. They belong to staff, so they\'re shown for reference but are never counted as sales or as a cost.'],
+    ['Prime cost','Food cost + staff labor, ÷ net food sales (also shown with owner pay added). Food cost is the actual one when you have counts, otherwise the ideal one, otherwise purchases. Aim for under 60%.'],
     ['Price changes','Every change from the last invoice for that product, up or down, in its own unit. A switch to a different brand counts as a price change.'],
     ['Pop-up profit','Square sales at the Pop Ups location that day − recipe food cost − labor − fees you enter. Items without a recipe use the same food cost % as the costed ones.'],
     ['Marketing numbers','Same sales rules as above, for the last 4 weeks compared with the 4 weeks before. "Online orders that day" next to a post counts all website, app and kiosk orders that day: a hint, not proof the post caused them.'],
@@ -637,8 +639,22 @@ function ranges(){
 export function showPL(){
   const R=ranges();
   setView(STYLE+topbar('Food Cost & P&L','bo')+`<div class="bo-range">${Object.entries(R).map(([k,v])=>`<button data-r="${k}" class="${k==='week'?'on':''}">${v[0]}</button>`).join('')}</div>
-  <div id="pl"><p class="mut">Loading sales from Square…</p></div>`);
+  <div id="pl"><p class="mut">Loading sales from Square…</p></div>
+  <details class="card" id="lsBox" style="margin-top:12px"><summary><b>Pay settings</b> <span class="mut small">· payroll taxes &amp; owner pay</span></summary><div id="ls"><p class="mut small">Loading…</p></div></details>`);
   let prods=[],recs=[],key='week',seq=0;
+  // Pay settings: employer payroll tax % on staff wages, and each owner's weekly pay.
+  const drawLS=st=>{
+    const own=S.role==='owner',ro=own?'':'disabled';
+    const rows=[...(st.owners||[]),{name:'',weekly:'',payroll:false}].map(o=>`<div class="ls-o" style="display:grid;grid-template-columns:1fr 90px;gap:6px;margin-top:6px"><input data-o="name" placeholder="Owner name" value="${esc(o.name)}" ${ro}><input data-o="weekly" inputmode="decimal" placeholder="$ / week" value="${o.weekly||''}" ${ro}><label class="small" style="grid-column:1/-1;display:flex;gap:6px;align-items:center"><input type="checkbox" data-o="payroll" style="width:auto" ${o.payroll?'checked':''} ${ro}> Paid through payroll (add payroll taxes)</label></div>`).join('');
+    $('#ls').innerHTML=`<label class="mut small">Employer payroll taxes, % of staff wages</label><input id="lsTax" inputmode="decimal" value="${st.taxPct}" style="max-width:120px" ${ro}>
+      <p class="mut small">7.65% is the employer share of Social Security and Medicare. Florida reemployment tax and federal unemployment tax (FUTA) only apply to the first $7,000 each person earns a year, so ask your accountant or payroll provider for your rate and add it here.</p>
+      <div class="sec">Owner pay</div><p class="mut small">Owners don't clock in, so their pay is added here. Any Square timecards for owners are left out of staff labor so nothing is counted twice.</p>${rows}
+      ${own?`<button class="btn sm" id="lsSave" style="margin-top:10px">Save</button> <span id="lsMsg" class="small mut"></span>`:'<p class="mut small">Only owners can change these.</p>'}`;
+    if(own)$('#lsSave').onclick=async()=>{
+      const owners=[...document.querySelectorAll('.ls-o')].map(r=>({name:r.querySelector('[data-o=name]').value.trim(),weekly:num(r.querySelector('[data-o=weekly]').value),payroll:r.querySelector('[data-o=payroll]').checked})).filter(o=>o.name);
+      $('#lsMsg').textContent='Saving…';try{drawLS(await boApi('laborSettingsSet',{taxPct:num($('#lsTax').value),owners}));$('#lsMsg').textContent='Saved ✓';load();}catch(e){$('#lsMsg').textContent=e.message;}};
+  };
+  boApi('laborSettings').then(drawLS).catch(e=>{$('#ls').innerHTML=`<p class="bad small">${esc(e.message)}</p>`;});
   const load=async()=>{
     const my=++seq;const [,from,to]=R[key];
     $('#pl').innerHTML='<p class="mut">Loading sales from Square…</p>';
@@ -657,7 +673,7 @@ export function showPL(){
   };
   const render=(from,to,sales,invs,counts,lab)=>{
     const S$=sales.days.reduce((a,d)=>a+d.sales,0)/100,orders=sales.days.reduce((a,d)=>a+d.orders,0);
-    const C$=sales.days.reduce((a,d)=>a+(d.catering||0),0)/100,G$=sales.days.reduce((a,d)=>a+(d.giftCards||0),0)/100;
+    const C$=sales.days.reduce((a,d)=>a+(d.catering||0),0)/100,G$=sales.days.reduce((a,d)=>a+(d.giftCards||0),0)/100,T$=sales.days.reduce((a,d)=>a+(d.tips||0),0)/100;
     const P$=invs.reduce((a,i)=>a+(Number(i.total)||0),0);
     // Theoretical cost: what sold × recipe cost
     const recBy={};recs.filter(r=>!isBatch(r)).forEach(r=>{if(r.squareName)recBy[r.squareName.toLowerCase()]=r;recBy[r.name.toLowerCase()]=recBy[r.name.toLowerCase()]||r;});
@@ -669,20 +685,22 @@ export function showPL(){
     const byDay={};sales.days.forEach(d=>byDay[d.date]={date:d.date,sales:d.sales/100,orders:d.orders,purch:0});
     invs.forEach(i=>{(byDay[i.date]=byDay[i.date]||{date:i.date,sales:0,orders:0,purch:0}).purch+=Number(i.total)||0;});
     (lab.days||[]).forEach(l=>{const d=(byDay[l.date]=byDay[l.date]||{date:l.date,sales:0,orders:0,purch:0});d.labor=l.cents/100;d.hours=l.hours;});
-    const L$=(lab.cents||0)/100;
+    const L$=(lab.cents||0)/100,O$=(lab.ownerCents||0)/100;
     const foodCost=actual!=null?actual:(theo||P$);
-    const prime=foodCost+L$;
+    const prime=foodCost+L$,primeO=prime+O$;
     const days=Object.values(byDay).sort((a,b)=>b.date.localeCompare(a.date));
     $('#pl').innerHTML=`
     <div class="bo-kpis">
       <div class="bo-kpi"><span class="mut small">Net food sales</span><b>${money0(S$)}</b><span class="mut small">${orders} orders${C$?` · catering ${money0(C$)}`:''}</span></div>
       <div class="bo-kpi"><span class="mut small">Purchases</span><b>${money0(P$)}</b><span class="mut small ${S$?fcClass(pct(P$,S$)):''}">${S$?pctTxt(pct(P$,S$))+' of sales':''}</span></div>
       <div class="bo-kpi"><span class="mut small">Ideal food cost</span><b class="${S$?fcClass(pct(theo,S$)):''}">${S$&&theo?pctTxt(pct(theo,S$)):'—'}</b><span class="mut small">${theo?money0(theo)+' from recipes':'cost your menu items'}</span></div>
-      <div class="bo-kpi"><span class="mut small">Labor</span><b class="${S$&&!lab.error?fcClass(pct(L$,S$)):''}">${lab.error?'—':money0(L$)}</b><span class="mut small">${lab.error?'Couldn\'t read Square time clock':`${lab.hours} hrs · ${S$?pctTxt(pct(L$,S$)):'—'} of sales`}</span></div>
-      <div class="bo-kpi"><span class="mut small">Prime cost (food + labor)</span><b class="${S$?(pct(prime,S$)>=65?'bad':pct(prime,S$)>=60?'warn':'good'):''}">${S$?pctTxt(pct(prime,S$)):'—'}</b><span class="mut small">${money0(prime)} · aim for under 60%</span></div>
+      <div class="bo-kpi"><span class="mut small">Staff labor</span><b class="${S$&&!lab.error?fcClass(pct(L$,S$)):''}">${lab.error?'—':money0(L$)}</b><span class="mut small">${lab.error?'Couldn\'t read Square time clock':`${lab.hours} hrs${S$?' · '+pctTxt(pct(L$,S$)):''}<br>wages ${money0((lab.wages||0)/100)} + overtime ${money0((lab.overtime||0)/100)}${lab.otHours?` (${lab.otHours} hrs)`:''} + taxes ${money0((lab.taxes||0)/100)}${lab.missingRates?' · some pay rates missing':''}`}</span></div>
+      <div class="bo-kpi"><span class="mut small">Owner pay</span><b>${lab.error?'—':money0(O$)}</b><span class="mut small">${(lab.ownerPay||[]).length?lab.ownerPay.map(o=>`${esc(o.name)} ${money0((o.pay+o.taxes)/100)}`).join(' · '):'set it below'}</span></div>
+      <div class="bo-kpi"><span class="mut small">Prime cost (food + labor)</span><b class="${S$?(pct(prime,S$)>=65?'bad':pct(prime,S$)>=60?'warn':'good'):''}">${S$?pctTxt(pct(prime,S$)):'—'}</b><span class="mut small">${money0(prime)} · aim for under 60%${O$&&S$?` · with owner pay ${pctTxt(pct(primeO,S$))}`:''}</span></div>
       <div class="bo-kpi"><span class="mut small">Actual food cost</span><b class="${actual!=null&&S$?fcClass(pct(actual,S$)):''}">${actual!=null&&S$?pctTxt(pct(actual,S$)):'—'}</b><span class="mut small">${actual!=null?money0(actual)+' used':'needs counts before & during'}</span></div>
     </div>
     ${S$&&covered<S$*0.7&&recs.length?`<p class="mut small">Recipes cover ${pctTxt(pct(covered,S$))} of sales. Cost more menu items for a fuller ideal food cost.</p>`:''}
+    ${T$?`<p class="mut small">Tips collected: ${money0(T$)}. They go to staff, so they're not sales and not a cost.</p>`:''}
     ${C$||G$?`<p class="mut small">Counter &amp; pop-ups ${money0(S$-C$)} + catering ${money0(C$)} = ${money0(S$)} food sales.${G$?` Gift cards sold (${money0(G$)}) aren't counted: that food counts when the card is spent.`:''}</p>`:''}
     ${sales.partial?'<p class="warn small">Very busy range: only part of the sales loaded. Pick a shorter range.</p>':''}
     <div class="sec">Daily P&L</div>
@@ -693,7 +711,7 @@ export function showPL(){
     <div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Sold</th><th class="r">Sales</th><th class="r">Food cost</th></tr>
       ${itemRows.length?itemRows.slice(0,40).map(it=>{const fc=it.each!=null&&it.sales?pct(it.each*it.qty,it.sales/100):null;return `<tr><td>${esc(it.name)}${it.size?` <span class="mut small">${esc(it.size)}</span>`:''}</td><td class="r">${Math.round(it.qty*100)/100}</td><td class="r">${money0(it.sales/100)}</td><td class="r ${fc!=null?fcClass(fc):'mut'}">${fc!=null?pctTxt(fc):'—'}</td></tr>`;}).join(''):'<tr><td colspan="4" class="mut">No items sold in this range.</td></tr>'}
     </table></div>
-    <p class="mut small">Ideal food cost = what sold × each item's recipe cost. Actual food cost = last count before the range + purchases − latest count in the range. Labor comes from Square's time clock (hours × pay rate; no taxes, overtime or salaries). Prime cost uses actual food cost when you have counts, otherwise ideal or purchases. Left = sales − purchases − labor (rent and other costs not included).</p>`;
+    <p class="mut small">Ideal food cost = what sold × each item's recipe cost. Actual food cost = last count before the range + purchases − latest count in the range. Staff labor = Square time clock pay + overtime + employer payroll taxes (owners shown separately). Prime cost uses actual food cost when you have counts, otherwise ideal or purchases. Left = sales − purchases − staff labor (owner pay, rent and other costs not included). See How numbers work for details.</p>`;
   };
   watchProducts(l=>{prods=l;});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live);}));
