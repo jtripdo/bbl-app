@@ -49,7 +49,7 @@ async function allowed(kind) {
   if (!(kind === "code" ? sw.codes : sw.auto)) throw new MailOff(kind === "code" ? "Rewards codes aren't turned on yet. Ask our team and they can check your points or use your rewards at the counter." : "Emails are switched off.");
 }
 
-async function send(to, subject, html, kind = "auto") {
+async function send(to, subject, html, kind = "auto", opts = {}) {
   await allowed(kind);
   const key = process.env.BREVO_API_KEY;
   if (!key) throw new MailNotReady("Rewards emails aren't turned on yet. Please try again soon.");
@@ -58,7 +58,7 @@ async function send(to, subject, html, kind = "auto") {
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: FROM, to: list.map((t) => ({ email: t.email, ...(t.name ? { name: t.name } : {}) })), subject, htmlContent: html }),
+    body: JSON.stringify({ sender: FROM, to: list.map((t) => ({ email: t.email, ...(t.name ? { name: t.name } : {}) })), subject, htmlContent: html, ...(Array.isArray(opts.attachments) && opts.attachments.length ? { attachment: opts.attachments.map((x) => ({ name: x.name, content: x.content })) } : {}) }),
   });
   if (!r.ok) throw new Error(await brevoError(r));
   return { sent: list.length };

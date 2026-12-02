@@ -18,6 +18,8 @@ const team = require("./team");
 const growth = require("./growth");
 const marketing = require("./marketing");
 const clock = require("./clock");
+const payroll = require("./payroll");
+const docreader = require("./docreader");
 const push = require("./push");
 const gbp = require("./gbp");
 const groups = require("./groups");
@@ -413,7 +415,7 @@ exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "{{brand.ti
 });
 
 // 18) Growth: catering inquiries (public), team phone alerts, Google Business Profile connect.
-exports.growth = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res) => {
+exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }, async (req, res) => {
   const b = req.method === "GET" ? req.query : (req.body || {});
   try {
     if (b.action === "gbpCallback") {
@@ -448,6 +450,16 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res)
     if (["clockBoard", "clockFix"].includes(b.action)) {
       if (!mgr) return res.status(403).json({ error: "Managers only." });
       return res.json(b.action === "clockBoard" ? await clock.board(who, b.from, b.to) : await clock.fix(who, b));
+    }
+    // Payroll: managers see the report; only owners send it or record the finished payroll.
+    if (b.action === "payReport") { if (!mgr) return res.status(403).json({ error: "Managers only." }); return res.json(await payroll.report(b.from, b.to)); }
+    if (["paySend", "payRead", "paySave", "payRuns", "payRemove"].includes(b.action)) {
+      if (who.role !== "owner") return res.status(403).json({ error: "Only owners can handle payroll." });
+      if (b.action === "paySend") return res.json(await payroll.send(who, b.from, b.to, b.note));
+      if (b.action === "payRead") return res.json(await payroll.readRun(b.files));
+      if (b.action === "paySave") return res.json(await payroll.saveRun(who, b));
+      if (b.action === "payRuns") return res.json(await payroll.runs());
+      return res.json(await payroll.removeRun(b.id));
     }
     if (["clockRates", "clockSettings"].includes(b.action)) {
       if (who.role !== "owner") return res.status(403).json({ error: "Only owners can change pay settings." });
@@ -524,7 +536,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res)
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof clock.ClockError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof clock.ClockError || err instanceof payroll.PayrollError || err instanceof docreader.ReadError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }

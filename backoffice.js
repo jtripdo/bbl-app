@@ -123,7 +123,7 @@ export function showBO(){
   <div class="grid" style="margin-top:14px">
     <button class="tile" data-go="boinv">Invoices</button>
     <button class="tile" data-go="boprod">Products & Prices</button>
-    <button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bodefs">How numbers work</button>
+    <button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bopay">Payroll</button><button class="tile" data-go="bodefs">How numbers work</button>
     <button class="tile" data-go="bocount">Inventory Count</button>
     <button class="tile" data-go="boorder">Order Guide</button>
     <button class="tile" data-go="bocater">Catering Customers</button>
