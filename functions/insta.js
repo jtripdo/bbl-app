@@ -118,6 +118,54 @@ async function image(id) {
   return s.exists ? Buffer.from(s.data().b64, "base64") : null;
 }
 
+// ---------- video (Reels) ----------
+// The team app sends a video in ~570 KB pieces (a Firestore document holds at most 1 MB).
+// igVideo streams the pieces back as one file so Instagram can fetch it. Deleted after posting.
+const VIDEO_MAX = 60 * 1024 * 1024;
+const PART_MAX = 770000; // base64 characters per piece
+const vref = (id) => db().collection("igVideos").doc(String(id || "").slice(0, 40));
+async function videoPart(b) {
+  const i = Math.floor(Number(b.i)), n = Math.floor(Number(b.n));
+  const maxParts = Math.ceil((VIDEO_MAX * 4) / 3 / PART_MAX) + 1;
+  if (!(n > 0 && n <= maxParts && i >= 0 && i < n)) throw new IgError("That video is too big. Keep it under 60 MB.");
+  const data = String(b.b64 || "");
+  if (!data || data.length > PART_MAX || !/^[A-Za-z0-9+/=]+$/.test(data)) throw new IgError("Part of the video didn't upload. Try again.");
+  let ref;
+  if (i === 0) {
+    ref = db().collection("igVideos").doc();
+    await ref.set({ type: /quicktime/i.test(b.type || "") ? "video/quicktime" : "video/mp4", n, atMs: Date.now() });
+  } else {
+    ref = vref(b.id);
+    const s = await ref.get();
+    if (!s.exists || s.data().n !== n) throw new IgError("The video upload got mixed up. Try again.");
+  }
+  await ref.collection("parts").doc(String(i).padStart(4, "0")).set({ b64: data });
+  return { id: ref.id };
+}
+async function videoReady(id) {
+  const s = await vref(id).get();
+  if (!s.exists) return false;
+  const parts = await vref(id).collection("parts").count().get();
+  return parts.data().count === s.data().n;
+}
+// Streams the video in pieces (responses over 32 MB must be streamed).
+async function sendVideo(id, res) {
+  const s = await vref(id).get();
+  if (!s.exists) return false;
+  const docs = (await vref(id).collection("parts").orderBy("__name__").get()).docs;
+  const bufs = docs.map((d) => Buffer.from(d.data().b64, "base64"));
+  const len = bufs.reduce((a, x) => a + x.length, 0);
+  res.status(200).set("Content-Type", s.data().type).set("Content-Length", String(len)).set("Cache-Control", "public, max-age=86400");
+  for (const x of bufs) res.write(x);
+  res.end();
+  return true;
+}
+async function dropVideo(id) {
+  const parts = await vref(id).collection("parts").get();
+  await Promise.all(parts.docs.map((d) => d.ref.delete()));
+  await vref(id).delete();
+}
+
 // ---------- posts ----------
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, n);
 async function save(b, who) {
@@ -128,11 +176,14 @@ async function save(b, who) {
   // Auto-posts are created once per pop-up; never bring back one you canceled or that already posted.
   if (b.auto && cur && cur.exists) return { id: ref.id, status: cur.data().status, skipped: true };
   if (cur && cur.exists && cur.data().status === "posted") throw new IgError("That post is already on Instagram.");
-  const imageId = b.image ? await saveImage(b.image) : cur && cur.exists ? cur.data().imageId : null;
-  if (!imageId) throw new IgError("Add an image.");
+  const keep = cur && cur.exists && !b.image && !b.videoId ? cur.data() : {};
+  const videoId = b.videoId ? clean(b.videoId, 40) : keep.videoId || null;
+  if (b.videoId && !(await videoReady(videoId))) throw new IgError("The video didn't finish uploading. Try again.");
+  const imageId = videoId ? null : b.image ? await saveImage(b.image) : keep.imageId || null;
+  if (!imageId && !videoId) throw new IgError("Add a photo or video.");
   const postAt = b.now ? Date.now() : Number(b.postAt) || 0;
   if (!b.now && !(postAt > Date.now() - 60000)) throw new IgError("Pick a time in the future.");
-  await ref.set({ eventId, caption, imageId, postAt, status: "scheduled", auto: !!b.auto, by: who.name || "", atMs: Date.now(), error: "" }, { merge: true });
+  await ref.set({ eventId, caption, imageId, videoId, containerId: "", postAt, status: "scheduled", auto: !!b.auto, by: who.name || "", atMs: Date.now(), error: "" }, { merge: true });
   if (b.now) return publish(ref.id);
   return { id: ref.id, status: "scheduled", postAt };
 }
@@ -151,22 +202,39 @@ async function publish(id) {
   await ref.update({ status: "posting" });
   const GRAPH = c.via === "fb" ? FB : GRAPH_IG;
   try {
-    const url = `${BASE}/igImage?id=${encodeURIComponent(p.imageId)}&f=.jpg`;
-    const box = await getJson(`${GRAPH}/${c.userId}/media`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ image_url: url, caption: p.caption, access_token: c.token }) });
-    for (let i = 0; i < 10; i++) {
-      const st = await getJson(`${GRAPH}/${box.id}?` + new URLSearchParams({ fields: "status_code", access_token: c.token })).catch(() => ({}));
-      if (st.status_code === "FINISHED") break;
-      if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new IgError("Instagram couldn't process the image.");
-      await new Promise((r) => setTimeout(r, 3000));
+    const isVideo = !!p.videoId;
+    let boxId = p.containerId || "";
+    if (!boxId) {
+      const media = isVideo
+        ? { media_type: "REELS", video_url: `${BASE}/igVideo?id=${encodeURIComponent(p.videoId)}&f=.mp4`, share_to_feed: "true" }
+        : { image_url: `${BASE}/igImage?id=${encodeURIComponent(p.imageId)}&f=.jpg` };
+      const box = await getJson(`${GRAPH}/${c.userId}/media`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...media, caption: p.caption, access_token: c.token }) });
+      boxId = box.id;
+      if (isVideo) await ref.update({ containerId: boxId });
     }
+    // Photos are ready in seconds. Videos can take minutes: if it isn't ready yet, the
+    // 10-minute job finishes it (status "processing").
+    let ready = false;
+    for (let i = 0; i < (isVideo ? 8 : 10); i++) {
+      const st = await getJson(`${GRAPH}/${boxId}?` + new URLSearchParams({ fields: "status_code,status", access_token: c.token })).catch(() => ({}));
+      if (st.status_code === "FINISHED") { ready = true; break; }
+      if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new IgError(isVideo ? "Instagram couldn't process the video. Reels must be MP4 or MOV, 3 seconds to 15 minutes long." + (st.status ? ` (${st.status})` : "") : "Instagram couldn't process the image.");
+      await new Promise((r) => setTimeout(r, isVideo ? 5000 : 3000));
+    }
+    if (isVideo && !ready) {
+      await ref.update({ status: "processing" });
+      return { id, status: "processing" };
+    }
+    const box = { id: boxId };
     const pub = await getJson(`${GRAPH}/${c.userId}/media_publish`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ creation_id: box.id, access_token: c.token }) });
     const info = await getJson(`${GRAPH}/${pub.id}?` + new URLSearchParams({ fields: "permalink", access_token: c.token })).catch(() => ({}));
     await ref.update({ status: "posted", mediaId: pub.id, permalink: info.permalink || "", postedAt: Date.now(), error: "" });
+    if (isVideo) await dropVideo(p.videoId).catch(() => {});
     await cfg().update({ lastError: "" }).catch(() => {});
     await feed(true).catch(() => {});
     return { id, status: "posted", permalink: info.permalink || "" };
   } catch (e) {
-    await ref.update({ status: "failed", error: e.message });
+    await ref.update({ status: "failed", error: e.message, containerId: "" });
     await cfg().update({ lastError: e.message }).catch(() => {});
     logger.warn("Instagram post failed", { id, err: e.message });
     throw e instanceof IgError ? e : new IgError(e.message);
@@ -180,6 +248,18 @@ async function runDue() {
   for (const d of s.docs) {
     if ((d.data().postAt || 0) > Date.now()) continue;
     await publish(d.id).then(() => n++).catch(() => {});
+  }
+  // Videos Instagram was still processing.
+  const proc = await db().collection("igPosts").where("status", "==", "processing").get();
+  for (const d of proc.docs) {
+    if (Date.now() - (d.data().postAt || 0) > 3 * 3600000) { await d.ref.update({ status: "failed", error: "Instagram took too long to process the video. Try posting it again." }); continue; }
+    await publish(d.id).then(() => n++).catch(() => {});
+  }
+  // Videos that were uploaded but never posted: clear after 3 days.
+  const old = await db().collection("igVideos").where("atMs", "<", Date.now() - 3 * 86400000).limit(10).get();
+  for (const d of old.docs) {
+    const used = await db().collection("igPosts").where("videoId", "==", d.id).where("status", "in", ["scheduled", "processing"]).limit(1).get();
+    if (used.empty) await dropVideo(d.id).catch(() => {});
   }
   return { posted: n };
 }
@@ -208,4 +288,4 @@ async function setAuto(on, when) {
   return { on: !!on, when: w };
 }
 
-module.exports = { feed, status, start, callback, disconnect, refresh, save, cancel, publish, runDue, setAuto, image, IgError, REDIRECT, TZ };
+module.exports = { videoPart, sendVideo, feed, status, start, callback, disconnect, refresh, save, cancel, publish, runDue, setAuto, image, IgError, REDIRECT, TZ };
