@@ -12,6 +12,7 @@ const KINDS = {
   temps: { label: "Temps out of range", managers: false },
   handoff: { label: "Shift handoff notes", managers: false },
   catering: { label: "New catering orders and inquiries", managers: true },
+  marketing: { label: "Marketing approvals ready", managers: true, ownerDefault: true },
 };
 const isMgr = (r) => r === "owner" || r === "manager";
 const idOf = (token) => crypto.createHash("sha256").update(token).digest("hex").slice(0, 40);
@@ -29,7 +30,9 @@ async function unregister(who, token) {
 }
 async function status(who, token) {
   const s = token ? await db().collection("pushTokens").doc(idOf(token)).get() : null;
-  return { on: !!(s && s.exists), kinds: s && s.exists ? s.data().kinds : null, options: Object.entries(KINDS).filter(([, v]) => !v.managers || isMgr(who.role)).map(([k, v]) => ({ kind: k, label: v.label })) };
+  const kinds = s && s.exists ? { ...s.data().kinds } : null;
+  if (kinds && who.role === "owner") for (const [k, v] of Object.entries(KINDS)) if (v.ownerDefault && kinds[k] === undefined) kinds[k] = true;
+  return { on: !!(s && s.exists), kinds, options: Object.entries(KINDS).filter(([, v]) => !v.managers || isMgr(who.role)).map(([k, v]) => ({ kind: k, label: v.label })) };
 }
 
 // Send to every phone that wants this kind. Never throws (alerts are a bonus, not critical).
@@ -38,7 +41,9 @@ async function notify(kind, title, body, link = "/app.html") {
     const s = await db().collection("pushTokens").get();
     const rows = s.docs.filter((d) => {
       const x = d.data();
-      return x.kinds && x.kinds[kind] && (!KINDS[kind] || !KINDS[kind].managers || isMgr(x.role));
+      // Owners get marketing approvals unless they turned that alert off.
+      const wants = x.kinds && (x.kinds[kind] || (KINDS[kind] && KINDS[kind].ownerDefault && x.role === "owner" && x.kinds[kind] === undefined));
+      return wants && (!KINDS[kind] || !KINDS[kind].managers || isMgr(x.role));
     });
     if (!rows.length) return { sent: 0 };
     const res = await getMessaging().sendEachForMulticast({

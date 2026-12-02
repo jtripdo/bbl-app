@@ -16,6 +16,7 @@ const loyalty = require("./loyalty");
 const mail = require("./mail");
 const team = require("./team");
 const growth = require("./growth");
+const marketing = require("./marketing");
 const push = require("./push");
 const gbp = require("./gbp");
 const groups = require("./groups");
@@ -395,6 +396,11 @@ exports.dailyReport = onSchedule({ schedule: "0 22 * * *", timeZone: "{{brand.ti
 });
 
 // 17) Monday summary email to the owner (8 AM).
+// Monday morning: refresh marketing insights, draft the week, and alert the owner that approvals are ready.
+exports.marketingWeekly = onSchedule({ schedule: "30 8 * * 1", timeZone: "{{brand.timezone}}", timeoutSeconds: 300 }, async () => {
+  await marketing.weekly().catch((e) => logger.error("Marketing weekly failed", { err: e.message }));
+});
+
 exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "{{brand.timezone}}", timeoutSeconds: 180 }, async () => {
   await growth.weeklySend().catch((e) => logger.error("Weekly report failed", { err: e.message }));
 });
@@ -438,6 +444,12 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "giftSell") return res.json(await giftcards.sellAtCounter(b, who));
     if (b.action === "giftResend") return res.json(await giftcards.resend(b));
     if (!mgr) return res.status(403).json({ error: "Managers only." });
+    if (b.action === "mktInsights") return res.json(await marketing.insights(!!b.force));
+    if (b.action === "mktQueue") return res.json(await marketing.queue());
+    if (b.action === "mktDraft" || b.action === "mktDecide") {
+      if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can approve marketing." });
+      return res.json(b.action === "mktDraft" ? await marketing.draftWeek(who) : await marketing.decide(b, who));
+    }
     if (b.action === "voucherCreate") return res.json(await vouchers.create(b, who));
     if (b.action === "giftSummary") return res.json(await giftcards.summary());
     if (b.action === "giftPromoSet") { if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can change the gift card bonus." }); return res.json(await giftcards.promoSet(b)); }
@@ -488,7 +500,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }

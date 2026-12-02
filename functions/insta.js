@@ -10,7 +10,7 @@ const BASE = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.ne
 const REDIRECT = `${BASE}/igAuth`;
 const GRAPH = "https://graph.instagram.com";
 const GRAPH_IG = GRAPH;
-const SCOPE = "instagram_business_basic,instagram_business_content_publish";
+const SCOPE = "instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights";
 const TZ = "{{brand.timezone}}";
 const db = () => getFirestore();
 const cfg = () => db().collection("private").doc("instagram");
@@ -19,7 +19,7 @@ const ready = () => !!(process.env.IG_APP_ID && process.env.IG_APP_SECRET);
 // Second way in: Facebook Login through the Facebook Page linked to @{{brand.instagram}}.
 // Uses the Meta app's own App ID / secret (FB_APP_ID, FB_APP_SECRET). No Instagram tester invite needed.
 const FB = "https://graph.facebook.com/v24.0";
-const FB_SCOPE = "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management";
+const FB_SCOPE = "instagram_basic,instagram_content_publish,instagram_manage_insights,pages_show_list,pages_read_engagement,business_management";
 const fbReady = () => !!(process.env.FB_APP_ID && process.env.FB_APP_SECRET);
 
 async function status() {
