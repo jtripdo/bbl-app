@@ -52,7 +52,8 @@ async function drawBoard(from,to){
   try{B=await growthApi('clockBoard',from?{from,to}:{});}catch(e){$('#tcBoard').innerHTML=`<p class="bad">${esc(e.message)}</p>`;return;}
   curFrom=B.period.from;
   const people={};B.punches.forEach(p=>{(people[p.uid]=people[p.uid]||{name:p.name,list:[],hours:0}).list.push(p);people[p.uid].hours+=p.hours;});
-  const flag=p=>{const a=p.inAt;if(!a||!a.shared)return '<span class="warn small">· no location</span>';if(a.atSpot===false)return `<span class="warn small">· ${a.dist>=1609?(a.dist/1609).toFixed(1)+' mi':Math.round(a.dist*3.28)+' ft'} from ${esc(a.spot)}</span>`;return a.spot?`<span class="small mut">· at ${esc(a.spot)}</span>`:'';};
+  // Pop-up shifts move around, so they're never flagged for being away from Pasta Packs.
+  const flag=p=>{const a=p.inAt;if(!a||!a.shared)return '<span class="warn small">· no location</span>';if(p.place==='popup')return '<span class="small mut">· location saved</span>';if(a.atSpot===false)return `<span class="warn small">· ${a.dist>=1609?(a.dist/1609).toFixed(1)+' mi':Math.round(a.dist*3.28)+' ft'} from ${esc(a.spot)}</span>`;return a.spot?`<span class="small mut">· at ${esc(a.spot)}</span>`:'';};
   const shift=p=>`<tr data-sh="${p.id}"><td>${d(p.in)} <span class="small mut">${p.place==='popup'?'Pop-up':''}</span><div class="small mut">${t(p.in)} – ${p.out?t(p.out):'<b>still on</b>'}${(p.breaks||[]).length?` · break ${Math.round(p.breaks.reduce((a,b)=>a+((b.end||B.now)-b.start),0)/60000)}m`:''} ${flag(p)}${p.edits.length?' · <span class="small">✎ fixed</span>':''}</div></td><td class="r" style="white-space:nowrap">${hm(p.hours)}</td></tr>`;
   $('#tcBoard').innerHTML=`<div class="sec">On the clock now</div>
     <div class="card">${B.onNow.length?B.onNow.map(p=>`<div class="ih"><span>${esc(p.name)}${p.onBreak?' <span class="small mut">(break)</span>':''}</span><span class="small mut">since ${t(p.in)}</span></div>`).join(''):'<p class="small mut">Nobody is clocked in.</p>'}</div>
@@ -96,7 +97,7 @@ function ownerHtml(){
     <div class="sec">Pay period</div><label class="small mut">First day of a pay period (every 2 weeks from this date)</label><input type="date" id="tsStart" value="${st.periodStart}">
     <div class="sec">Card tips</div><select id="tsTips"><option value="hours" ${st.tipMethod!=='none'?'selected':''}>Split by hours worked each pay period (staff with "tips" ticked)</option><option value="none" ${st.tipMethod==='none'?'selected':''}>Don't split tips in the app</option></select>
     <div class="sec">Bookkeeper</div><input id="tsAcct" type="email" placeholder="Bookkeeper's email (for the payroll report)" value="${esc(st.accountantEmail||'')}">
-    <div class="sec">Work spots</div><p class="small mut">Shifts show "at Pasta Packs" or how far away someone clocked in. Stand at the spot and tap the button to save it.</p>
+    <div class="sec">Work spots</div><p class="small mut">Optional. Nobody has to be here to clock in. It only labels counter shifts "at Pasta Packs", or shows how far away someone was, so you can spot a clock-in from home. Pop-up shifts are never flagged.</p>
     <div id="tsSpots">${(st.spots||[]).map((s,i)=>`<div class="ih"><span>${esc(s.name)}</span><button class="link" data-rmspot="${i}">Remove</button></div>`).join('')||'<p class="small mut">None saved yet.</p>'}</div>
     <div class="two"><input id="tsSpotName" placeholder="Name (e.g. Pasta Packs)" maxlength="40"><button class="btn ghost sm" id="tsSpotAdd">📍 Save where I am</button></div>
     <button class="btn sm" id="tsSave" style="margin-top:10px">Save settings</button> <span id="tsMsg" class="small mut"></span></details>`;

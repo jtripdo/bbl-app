@@ -24,7 +24,7 @@ import {showPhoneAlerts,listenForeground} from './phone.js';
 import {showQuotes} from './quotes.js';
 import {showGifts} from './gifts.js';
 import {showAppSpecials} from './appspecials.js';
-import {showTimeClock} from './timeclock.js?v=20261202a';
+import {showTimeClock} from './timeclock.js?v=20261202b';
 import {showPayroll} from './payroll.js?v=20261202a';
 import {showBills,showStatement} from './books.js?v=20261202a';
 import {showMarketing} from './marketing.js?v=20261202a';
