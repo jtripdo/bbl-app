@@ -32,9 +32,7 @@ export function noPhoto(it, cls = "") {
   return `<div class="noimg ${cls}" role="img" aria-label="Photo coming soon"><span class="soon-line">${esc(a)} <span class="hl">${esc(b)}</span></span><span class="soon-sub">photo coming soon · #weloveBBL</span></div>`;
 }
 
-// Our own photos for items that don't have one in Square yet (matched by name).
-const OWN_PHOTOS = [[/bacon.*egg.*cheese|\bb\.?e\.?c\b/i, "item-bec.jpg"]];
-const photoOf = (it) => it.image || (OWN_PHOTOS.find(([re]) => re.test(it.name || "")) || [])[1] || "";
+const photoOf = (it) => it.image || "";
 
 export function renderItems(el, items) {
   el.innerHTML = items.map((it) => {
