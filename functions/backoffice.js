@@ -103,6 +103,8 @@ async function menu() {
 
 // Reads photos of a supplier invoice with Gemini (Vertex AI, billed to the Firebase project).
 const MODELS = (process.env.INVOICE_MODEL || "gemini-3.5-flash,gemini-2.5-flash").split(",");
+// Sections each invoice line is coded to (also used to group Products & Prices).
+const CATEGORIES = ["Dry goods","Produce","Dairy & eggs","Proteins","Frozen","Beverages","Paper & packaging","Cleaning & supplies","Other"];
 const SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -119,8 +121,9 @@ const SCHEMA = {
           qty: { type: "NUMBER", description: "Total amount in the usage unit (e.g. 2 cases of 40 lb = 80)" },
           unit: { type: "STRING", description: "Usage unit: lb, oz, each, qt, gal, dozen..." },
           total: { type: "NUMBER", description: "Line total in dollars" },
+          category: { type: "STRING", enum: CATEGORIES, description: "Storage/cost section the product belongs to" },
         },
-        required: ["name", "qty", "unit", "total"],
+        required: ["name", "qty", "unit", "total", "category"],
       },
     },
   },
@@ -141,6 +144,10 @@ async function scan(images, known) {
     "(convert cases/packs using the pack size printed, e.g. 2 cs of 4/10 lb = 80 lb; 1 case of 15 dozen eggs = 180 each), " +
     "that unit, and the line total in dollars (after any discount, before tax). Skip tax, fuel, delivery and deposit lines. " +
     (names.length ? "When a line is the same product as one of these existing names, use that exact name: " + names.join("; ") + ". " : "") +
+    "Code each line to one category: Dry goods (flour, sugar, oils, spices, canned and shelf-stable), Produce (fresh fruit, vegetables, herbs), " +
+    "Dairy & eggs (milk, buttermilk, butter, cheese, cream, eggs), Proteins (meat, poultry, sausage, bacon, seafood), Frozen (anything sold frozen), " +
+    "Beverages (coffee, tea, juice, soda, water), Paper & packaging (to-go boxes, cups, napkins, foil, film, gloves), " +
+    "Cleaning & supplies (chemicals, sanitizer, trash bags, smallwares), Other. " +
     "Date as YYYY-MM-DD. If something is unreadable, make your best guess." });
   const { applicationDefault } = require("firebase-admin/app");
   const token = (await applicationDefault().getAccessToken()).access_token;
@@ -164,11 +171,40 @@ async function scan(images, known) {
     let out;
     try { out = JSON.parse(text); } catch (e) { throw new BOError("Couldn't read that invoice. Try a clearer, flatter photo."); }
     out.lines = (out.lines || []).filter((l) => l && l.name && Number(l.total) >= 0)
-      .map((l) => ({ name: String(l.name).slice(0, 80), qty: Number(l.qty) || 0, unit: String(l.unit || "").slice(0, 12), total: Math.round(Number(l.total) * 100) / 100 }));
+      .map((l) => ({ name: String(l.name).slice(0, 80), qty: Number(l.qty) || 0, unit: String(l.unit || "").slice(0, 12), total: Math.round(Number(l.total) * 100) / 100, category: CATEGORIES.includes(l.category) ? l.category : "Other" }));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(out.date || "")) out.date = "";
     return out;
   }
   throw new Error("No invoice model available: " + lastErr);
+}
+
+// Sorts product names into sections (for products added before invoices were coded).
+async function categorize(names) {
+  const list = (Array.isArray(names) ? names : []).map((n) => String(n).slice(0, 80)).filter(Boolean).slice(0, 300);
+  if (!list.length) return { categories: {} };
+  const { applicationDefault } = require("firebase-admin/app");
+  const token = (await applicationDefault().getAccessToken()).access_token;
+  const project = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || JSON.parse(process.env.FIREBASE_CONFIG || "{}").projectId;
+  const schema = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, category: { type: "STRING", enum: CATEGORIES } }, required: ["name", "category"] } } }, required: ["items"] };
+  const prompt = "Restaurant supplier products. Put each into one category: Dry goods (flour, sugar, oils, spices, canned and shelf-stable), Produce (fresh fruit, vegetables, herbs), " +
+    "Dairy & eggs (milk, buttermilk, butter, cheese, cream, eggs), Proteins (meat, poultry, sausage, bacon, seafood), Frozen (anything sold frozen), " +
+    "Beverages (coffee, tea, juice, soda, water), Paper & packaging (to-go boxes, cups, napkins, foil, film, gloves), Cleaning & supplies (chemicals, sanitizer, trash bags, smallwares), Other. " +
+    "Return every name exactly as given.\n" + list.map((n) => "- " + n).join("\n");
+  for (const model of MODELS) {
+    const url = `https://aiplatform.googleapis.com/v1/projects/${project}/locations/global/publishers/google/models/${model.trim()}:generateContent`;
+    const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0, maxOutputTokens: 16000 } }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 404) continue;
+    if (!r.ok) throw new Error(`Gemini ${r.status}: ${JSON.stringify(d).slice(0, 200)}`);
+    const text = (((d.candidates || [])[0] || {}).content || {}).parts?.filter((p) => !p.thought).map((p) => p.text || "").join("") || "";
+    try {
+      const out = {};
+      for (const it of JSON.parse(text).items || []) if (list.includes(it.name) && CATEGORIES.includes(it.category)) out[it.name] = it.category;
+      return { categories: out };
+    } catch (e) { continue; }
+  }
+  throw new BOError("Couldn't sort the products right now. Try again in a minute.");
 }
 
 // Item sales on the same weekday for the last few weeks, for the prep forecast.
@@ -200,6 +236,7 @@ async function handle(req) {
   if (b.action === "menu") return menu();
   if (b.action === "popupStats") return popupStats(String(b.date || ""));
   if (b.action === "scan") return scan(b.images, b.known);
+  if (b.action === "categorize") return categorize(b.names);
   if (b.action === "history") return history(String(b.date || ""), b.weeks);
   if (b.action === "labor") return require("./labor").labor(String(b.from || ""), String(b.to || ""));
   if (b.action === "reportGet") return require("./report").getSettings();
