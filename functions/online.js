@@ -135,6 +135,15 @@ function dayLabel(ts, tz) {
   return new Date(ts).toLocaleDateString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" });
 }
 
+// Which kitchen screen gets a pop-up's tickets. A pop-up at Pasta Packs is cooked in the Pasta Packs
+// kitchen, so its orders go to that KDS. The team app can override it per pop-up (e.kds "counter" / "popups").
+const COUNTER = "{{brand.square.counterLocation}}";
+function kitchenFor(e) {
+  if (e.kds === "counter") return COUNTER;
+  if (e.kds === "popups") return "";
+  return /pasta\s*packs|4334\s+s\.?\s+manhattan/i.test(`${e.location || ""} ${e.title || ""}`) ? COUNTER : "";
+}
+
 function popupAvailability(loc, events, now = Date.now(), full = {}) {
   const tz = loc.timezone || "{{brand.timezone}}";
   const today = parts(now, tz);
@@ -170,6 +179,7 @@ function popupAvailability(loc, events, now = Date.now(), full = {}) {
         title: e.title || "Pop-up",
         hours: `${label(start, tz)} – ${label(end, tz)}`,
         extras: Array.isArray(e.extraItems) ? e.extraItems.map(String).slice(0, 50) : [],
+        kitchen: kitchenFor(e),
         start,
         slots,
       };
@@ -338,9 +348,12 @@ async function checkout(b) {
   const phone = `+1${digits.slice(-10)}`;
 
   const menu = await kiosk.getMenu(loc.id);
+  let kitchen = "";
   if (loc.id === POP_UPS) {
     const popId = b.pickupAt === "ASAP" ? av.asapId : ((av.slots.find((s) => s.at === b.pickupAt) || {}).popupId || b.popupId);
-    await checkPopupItems(menu, b.cart, (av.popups || []).find((p) => p.id === popId));
+    const thePop = (av.popups || []).find((p) => p.id === popId);
+    await checkPopupItems(menu, b.cart, thePop);
+    kitchen = (thePop && thePop.kitchen) || "";
   }
   const lineItems = kiosk.buildLineItems(menu, b.cart);
   const order = kiosk.orderDraft(loc.id, name, lineItems);
@@ -349,6 +362,7 @@ async function checkout(b) {
   const fromApp = !!(extra.metadata && extra.metadata.app);
   if (fromApp) order.source = { name: "BBL App" };
   if (extra.metadata) order.metadata = extra.metadata;
+  if (kitchen) order.metadata = { ...(order.metadata || {}), kds: kitchen }; // send the ticket to that kitchen's screen
   const back = fromApp ? APP_RETURN : `${SITE}?paid=1`;
   if (extra.discounts) order.discounts = extra.discounts;
   order.fulfillments[0].pickup_details = {
