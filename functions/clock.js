@@ -122,11 +122,13 @@ async function board(who, from, to) {
   const [list, team, rs] = await Promise.all([punchesBetween(per.from, per.to), staffList(), rates()]);
   const open = (await db().collection("punches").where("out", "==", null).get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !p.deleted);
   const owner = who.role === "owner";
+  const sal = owner ? await require("./labor").laborSettingsGet() : { owners: [] };
+  const salOf = (name) => (sal.owners || []).find((o) => o.name.toLowerCase() === String(name || "").toLowerCase());
   return {
     period: per, now: Date.now(), settings: owner ? st : { periodStart: st.periodStart },
     onNow: open.map((p) => ({ id: p.id, name: p.name, in: p.in, onBreak: (p.breaks || []).some((b) => !b.end), inAt: p.inAt })),
     punches: list.map((p) => ({ id: p.id, uid: p.uid, name: p.name, place: p.place || "counter", in: p.in, out: p.out, breaks: p.breaks || [], hours: r2(paidMs(p) / 3600000), inAt: p.inAt || null, outAt: p.outAt || null, edits: p.edits || [], ...(owner ? { rate: p.rate } : {}) })),
-    team: team.filter((t) => t.active).map((t) => ({ uid: t.uid, name: t.name, role: t.role, ...(owner ? { rate: (rs[t.uid] || {}).rate || 0, tips: (rs[t.uid] || {}).tips !== false } : {}) })),
+    team: team.filter((t) => t.active).map((t) => ({ uid: t.uid, name: t.name, role: t.role, ...(owner ? (t.role === "owner" ? { salary: (salOf(t.name) || {}).weekly || 0 } : { rate: (rs[t.uid] || {}).rate || 0, tips: (rs[t.uid] || {}).tips !== false }) : {}) })),
   };
 }
 
@@ -161,6 +163,19 @@ async function fix(who, b) {
 }
 
 async function setRates(list) {
+  const own = (Array.isArray(list) ? list : []).filter((r) => r && r.salary != null);
+  if (own.length) {
+    const L = require("./labor"), cur = await L.laborSettingsGet(), team = await staffList();
+    const owners = [...(cur.owners || [])];
+    for (const r of own) {
+      const t = team.find((x) => x.uid === clean(r.uid, 60)); if (!t) continue;
+      const weekly = Math.max(0, Math.min(20000, r2(Number(r.salary) || 0)));
+      const i = owners.findIndex((o) => o.name.toLowerCase() === t.name.toLowerCase());
+      if (i >= 0) owners[i] = { ...owners[i], weekly }; else owners.push({ name: t.name, weekly, payroll: true });
+    }
+    await L.laborSettingsSet({ taxPct: cur.taxPct, owners });
+  }
+  list = (Array.isArray(list) ? list : []).filter((r) => r && r.salary == null);
   const batch = db().batch();
   for (const r of (Array.isArray(list) ? list : []).slice(0, 60)) {
     const uid = clean(r.uid, 60); if (!uid) continue;
