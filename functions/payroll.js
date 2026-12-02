@@ -25,6 +25,11 @@ function checkRange(from, to) {
   if (Date.parse(to) - Date.parse(from) > 40 * 86400000) throw new PayrollError("Pick a shorter period.");
 }
 
+// Florida minimum wage (state constitution, Sept 30 each year). Tipped staff may be paid the lower cash wage
+// only if wage + tips reaches the full minimum (tip credit $3.02). From 2027 it follows inflation: add the new row.
+const FL_MIN = [{ from: "2025-09-30", min: 14, tipped: 10.98 }, { from: "2026-09-30", min: 15, tipped: 11.98 }];
+const minFor = (day) => FL_MIN.filter((x) => x.from <= day).pop() || FL_MIN[0];
+
 // ---------- 1) the pay-period report ----------
 async function report(from, to) {
   const st = await clock.settings();
@@ -65,12 +70,24 @@ async function report(from, to) {
   const tipSum = r2(staff.reduce((a, p) => a + p.tips, 0));
   if (tips && staff.length && tipSum && Math.abs(tipSum - r2(tips)) >= 0.01) { const top = staff.filter((p) => p.tips).sort((a, b) => b.tips - a.tips)[0]; if (top) top.tips = r2(top.tips + r2(tips) - tipSum); }
   staff.sort((a, b) => a.name.localeCompare(b.name));
+  // Minimum wage check for each person (regular hours; overtime is paid at 1.5× on top).
+  const mw = minFor(to);
+  for (const p of staff) {
+    const hrs = p.regHours + p.otHours;
+    p.minWage = null;
+    if (!hrs || !(p.rate > 0)) continue;
+    if (p.rate < mw.tipped) p.minWage = `Pay rate $${p.rate.toFixed(2)} is below Florida's tipped minimum ($${mw.tipped.toFixed(2)}).`;
+    else if (p.rate < mw.min) {
+      const short = r2(hrs * mw.min - (hrs * p.rate + p.tips));
+      if (short > 0) p.minWage = `Wage + tips are $${short.toFixed(2)} short of Florida's $${mw.min.toFixed(2)} minimum for ${r2(hrs)} hrs: the business must pay the difference.`;
+    }
+  }
   const missingRate = staff.filter((p) => !(p.rate > 0)).map((p) => p.name);
   const sent = (await db().collection("payrollPeriods").doc(from).get()).data() || null;
   return {
     from, to, staff, owners: owners.map((o) => ({ name: o.name, hours: r2(o.regHours + o.otHours) })),
     totals: { regHours: r2(staff.reduce((a, p) => a + p.regHours, 0)), otHours: r2(staff.reduce((a, p) => a + p.otHours, 0)), gross: r2(staff.reduce((a, p) => a + p.gross, 0)), tips: tips === null ? null : r2(tips) },
-    open, missingRate, tipMethod: st.tipMethod, accountantEmail: st.accountantEmail, sent: sent && sent.sentAt ? { at: sent.sentAt, by: sent.sentBy, to: sent.to } : null,
+    minWage: mw, open, missingRate, tipMethod: st.tipMethod, accountantEmail: st.accountantEmail, sent: sent && sent.sentAt ? { at: sent.sentAt, by: sent.sentBy, to: sent.to } : null,
   };
 }
 
@@ -79,7 +96,7 @@ function csv(r) {
   const rows = [["Employee", "Pay rate", "Regular hours", "Overtime hours", "Regular pay", "Overtime pay (1.5x)", "Gross pay", "Card tips"]];
   for (const p of r.staff) rows.push([p.name, p.rate.toFixed(2), p.regHours, p.otHours, p.regPay.toFixed(2), p.otPay.toFixed(2), p.gross.toFixed(2), p.tips.toFixed(2)]);
   rows.push(["TOTAL", "", r.totals.regHours, r.totals.otHours, "", "", r.totals.gross.toFixed(2), r.totals.tips == null ? "" : r.totals.tips.toFixed(2)]);
-  for (const o of r.owners) rows.push([o.name + " (owner, hours only)", "", o.hours, "", "", "", "", ""]);
+  for (const o of r.owners) rows.push([o.name + " (owner, salary; hours for reference)", "", o.hours, "", "", "", "", ""]);
   return rows.map((x) => x.map(q).join(",")).join("\r\n");
 }
 
@@ -96,7 +113,8 @@ async function send(who, from, to, note) {
   <table cellpadding="6" style="border-collapse:collapse;font-size:14px"><tr style="background:#EDE3CC"><th align="left">Employee</th><th>Rate</th><th>Reg hrs</th><th>OT hrs</th><th>Gross</th><th>Card tips</th></tr>
   ${r.staff.map((p) => `<tr><td>${mail.esc(p.name)}</td><td>${$(p.rate)}</td><td>${p.regHours}</td><td>${p.otHours}</td><td>${$(p.gross)}</td><td>${$(p.tips)}</td></tr>`).join("")}
   <tr style="font-weight:bold"><td>Total</td><td></td><td>${r.totals.regHours}</td><td>${r.totals.otHours}</td><td>${$(r.totals.gross)}</td><td>${r.totals.tips == null ? "" : $(r.totals.tips)}</td></tr></table>
-  ${r.owners.length ? `<p style="font-size:13px">Owner hours (not hourly pay): ${r.owners.map((o) => `${mail.esc(o.name)} ${o.hours} hrs`).join(", ")}.</p>` : ""}
+  ${r.staff.filter((p) => p.minWage).map((p) => `<p style="font-size:13px;color:#a33"><b>${mail.esc(p.name)}:</b> ${mail.esc(p.minWage)}</p>`).join("")}
+  ${r.owners.length ? `<p style="font-size:13px">Owners are paid by salary (hours shown for reference): ${r.owners.map((o) => `${mail.esc(o.name)} ${o.hours} hrs`).join(", ")}.</p>` : ""}
   <p style="font-size:13px">Overtime = time-and-a-half past 40 hours in a workweek. Card tips are split by hours worked among tipped staff. Gross pay is before taxes and deductions.</p>
   <p>When payroll is done, please send back the payroll register / summary so we can record it. Thank you!</p>`;
   await mail.send([{ email: r.accountantEmail }], `{{brand.name}} payroll hours · ${lbl(r.from)} – ${lbl(r.to)}`, mail.layout("payroll hours", html), "internal",

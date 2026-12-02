@@ -252,7 +252,7 @@ exports.backOffice = onRequest({ cors: true, timeoutSeconds: 120, memory: "512Mi
     res.set("Cache-Control", "no-store");
     res.json(await backoffice.handle(req));
   } catch (err) {
-    if (err instanceof backoffice.BOError || err instanceof mail.MailNotReady) return res.status(400).json({ error: err.message });
+    if (err instanceof backoffice.BOError || err instanceof mail.MailNotReady || err instanceof docreader.ReadError) return res.status(400).json({ error: err.message });
     logger.error("Back office failed", { action: (req.body || {}).action, err: err.message });
     res.status(500).json({ error: "Couldn't load Square data. Please try again." });
   }

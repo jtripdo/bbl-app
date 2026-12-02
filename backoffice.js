@@ -123,7 +123,7 @@ export function showBO(){
   <div class="grid" style="margin-top:14px">
     <button class="tile" data-go="boinv">Invoices</button>
     <button class="tile" data-go="boprod">Products & Prices</button>
-    <button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bopay">Payroll</button><button class="tile" data-go="bodefs">How numbers work</button>
+    <button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bopay">Payroll</button><button class="tile" data-go="bodefs">How numbers work</button>
     <button class="tile" data-go="bocount">Inventory Count</button>
     <button class="tile" data-go="boorder">Order Guide</button>
     <button class="tile" data-go="bocater">Catering Customers</button>
@@ -419,9 +419,9 @@ export function showNumbersHelp(){
     ['Actual food cost %','Inventory at the start + purchases − inventory at the end, ÷ net food sales. Needs two inventory counts.'],
     ['Purchases','Invoice totals by invoice date, before tax.'],
     ['Staff labor','Square time clock hours (minus unpaid breaks) × the hourly rate on each shift, plus overtime (half-time extra for hours past 40 in a workweek, using the workweek set in Square: the federal rule Florida follows), plus employer payroll taxes (the % in Pay settings). Owners\' timecards are left out.'],
-    ['Owner pay','The weekly amount set for each owner in Pay settings, spread evenly over the days in the range, plus payroll taxes if that owner is paid through payroll. Shown apart from staff labor.'],
+    ['Owner salaries','Owners are paid a salary through payroll. Recorded payrolls give the real amount. Until a period is recorded, the weekly salary in Pay settings is spread over the days, plus payroll taxes. Counted in labor and prime cost.'],
     ['Tips','Tips customers left in Square. They belong to staff, so they\'re shown for reference but are never counted as sales or as a cost.'],
-    ['Prime cost','Food cost + staff labor, ÷ net food sales (also shown with owner pay added). Food cost is the actual one when you have counts, otherwise the ideal one, otherwise purchases. Aim for under 60%.'],
+    ['Prime cost','Food cost + all labor (hourly wages, overtime, owner salaries, payroll taxes), ÷ net food sales (hourly staff only is shown too). Food cost is the actual one when you have counts, otherwise the ideal one, otherwise purchases. Aim for under 60%.'],
     ['Price changes','Every change from the last invoice for that product, up or down, in its own unit. A switch to a different brand counts as a price change.'],
     ['Pop-up profit','Square sales at the Pop Ups location that day − recipe food cost − labor − fees you enter. Items without a recipe use the same food cost % as the costed ones.'],
     ['Marketing numbers','Same sales rules as above, for the last 4 weeks compared with the 4 weeks before. "Online orders that day" next to a post counts all website, app and kiosk orders that day: a hint, not proof the post caused them.'],
@@ -698,10 +698,10 @@ export function showPL(){
   // Pay settings: employer payroll tax % on staff wages, and each owner's weekly pay.
   const drawLS=st=>{
     const own=S.role==='owner',ro=own?'':'disabled';
-    const rows=[...(st.owners||[]),{name:'',weekly:'',payroll:false}].map(o=>`<div class="ls-o" style="display:grid;grid-template-columns:1fr 90px;gap:6px;margin-top:6px"><input data-o="name" placeholder="Owner name" value="${esc(o.name)}" ${ro}><input data-o="weekly" inputmode="decimal" placeholder="$ / week" value="${o.weekly||''}" ${ro}><label class="small" style="grid-column:1/-1;display:flex;gap:6px;align-items:center"><input type="checkbox" data-o="payroll" style="width:auto" ${o.payroll?'checked':''} ${ro}> Paid through payroll (add payroll taxes)</label></div>`).join('');
+    const rows=[...(st.owners||[]),{name:'',weekly:'',payroll:true}].map(o=>`<div class="ls-o" style="display:grid;grid-template-columns:1fr 90px;gap:6px;margin-top:6px"><input data-o="name" placeholder="Owner name" value="${esc(o.name)}" ${ro}><input data-o="weekly" inputmode="decimal" placeholder="salary $/wk" value="${o.weekly||''}" ${ro}><label class="small" style="grid-column:1/-1;display:flex;gap:6px;align-items:center"><input type="checkbox" data-o="payroll" style="width:auto" ${o.payroll?'checked':''} ${ro}> Paid through payroll (add payroll taxes)</label></div>`).join('');
     $('#ls').innerHTML=`<label class="mut small">Employer payroll taxes, % of staff wages</label><input id="lsTax" inputmode="decimal" value="${st.taxPct}" style="max-width:120px" ${ro}>
       <p class="mut small">7.65% is the employer share of Social Security and Medicare. Florida reemployment tax and federal unemployment tax (FUTA) only apply to the first $7,000 each person earns a year, so ask your accountant or payroll provider for your rate and add it here.</p>
-      <div class="sec">Owner pay</div><p class="mut small">Owners don't clock in, so their pay is added here. Any Square timecards for owners are left out of staff labor so nothing is counted twice.</p>${rows}
+      <div class="sec">Owner salaries</div><p class="mut small">Each owner's salary per week (before taxes). It's counted in labor and prime cost. Owners' clock-ins don't add hourly pay, so nothing is counted twice. Recorded payrolls replace these estimates.</p>${rows}
       ${own?`<button class="btn sm" id="lsSave" style="margin-top:10px">Save</button> <span id="lsMsg" class="small mut"></span>`:'<p class="mut small">Only owners can change these.</p>'}`;
     if(own)$('#lsSave').onclick=async()=>{
       const owners=[...document.querySelectorAll('.ls-o')].map(r=>({name:r.querySelector('[data-o=name]').value.trim(),weekly:num(r.querySelector('[data-o=weekly]').value),payroll:r.querySelector('[data-o=payroll]').checked})).filter(o=>o.name);
@@ -748,8 +748,8 @@ export function showPL(){
       <div class="bo-kpi"><span class="mut small">Purchases</span><b>${money0(P$)}</b><span class="mut small ${S$?fcClass(pct(P$,S$)):''}">${S$?pctTxt(pct(P$,S$))+' of sales':''}</span></div>
       <div class="bo-kpi"><span class="mut small">Ideal food cost</span><b class="${S$?fcClass(pct(theo,S$)):''}">${S$&&theo?pctTxt(pct(theo,S$)):'—'}</b><span class="mut small">${theo?money0(theo)+' from recipes':'cost your menu items'}</span></div>
       <div class="bo-kpi"><span class="mut small">Staff labor</span><b class="${S$&&!lab.error?fcClass(pct(L$,S$)):''}">${lab.error?'—':money0(L$)}</b><span class="mut small">${lab.error?'Couldn\'t read Square time clock':`${lab.hours} hrs${S$?' · '+pctTxt(pct(L$,S$)):''}<br>wages ${money0((lab.wages||0)/100)} + overtime ${money0((lab.overtime||0)/100)}${lab.otHours?` (${lab.otHours} hrs)`:''} + taxes ${money0((lab.taxes||0)/100)}${lab.missingRates?' · some pay rates missing':''}`}</span></div>
-      <div class="bo-kpi"><span class="mut small">Owner pay</span><b>${lab.error?'—':money0(O$)}</b><span class="mut small">${(lab.ownerPay||[]).length?lab.ownerPay.map(o=>`${esc(o.name)} ${money0((o.pay+o.taxes)/100)}`).join(' · '):'set it below'}</span></div>
-      <div class="bo-kpi"><span class="mut small">Prime cost (food + labor)</span><b class="${S$?(pct(prime,S$)>=65?'bad':pct(prime,S$)>=60?'warn':'good'):''}">${S$?pctTxt(pct(prime,S$)):'—'}</b><span class="mut small">${money0(prime)} · aim for under 60%${O$&&S$?` · with owner pay ${pctTxt(pct(primeO,S$))}`:''}</span></div>
+      <div class="bo-kpi"><span class="mut small">Owner salaries</span><b>${lab.error?'—':money0(O$)}</b><span class="mut small">${(lab.ownerPay||[]).length?lab.ownerPay.map(o=>`${esc(o.name)} ${money0((o.pay+o.taxes)/100)}`).join(' · ')+' incl. taxes':'set it in Pay settings'}</span></div>
+      <div class="bo-kpi"><span class="mut small">Prime cost (food + all labor)</span><b class="${S$?(pct(primeO,S$)>=65?'bad':pct(primeO,S$)>=60?'warn':'good'):''}">${S$?pctTxt(pct(primeO,S$)):'—'}</b><span class="mut small">${money0(primeO)} · includes owner salaries · aim for under 60–65%${O$&&S$?` · hourly staff only ${pctTxt(pct(prime,S$))}`:''}</span></div>
       <div class="bo-kpi"><span class="mut small">Actual food cost</span><b class="${actual!=null&&S$?fcClass(pct(actual,S$)):''}">${actual!=null&&S$?pctTxt(pct(actual,S$)):'—'}</b><span class="mut small">${actual!=null?money0(actual)+' used':'needs counts before & during'}</span></div>
     </div>
     ${S$&&covered<S$*0.7&&recs.length?`<p class="mut small">Recipes cover ${pctTxt(pct(covered,S$))} of sales. Cost more menu items for a fuller ideal food cost.</p>`:''}
