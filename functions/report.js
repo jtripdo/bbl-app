@@ -49,7 +49,7 @@ async function build(day) {
   const outNow = e86.docs.map((d) => d.data()).filter((e) => !e.until || e.until > Date.now());
   const newMembers = members.docs.filter((d) => { const j = d.data().joinedAt; return j && localDay(j.toMillis ? j.toMillis() : j) === day; }).length;
   const tmr = events.docs.map((d) => d.data()).filter((e) => e.active !== false).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  return { day, net, orders, prev, top: s.items.slice(0, 5), lab, laborCents, purchases, waste, outNow, newMembers, tmr, tomorrow };
+  return { day, net, orders, prev, top: s.items.slice(0, 5).map((it) => ({ ...it, name: it.size ? it.name + " · " + it.size : it.name })), lab, laborCents, purchases, waste, outNow, newMembers, tmr, tomorrow };
 }
 
 function html(r) {

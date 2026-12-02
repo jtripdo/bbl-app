@@ -3,7 +3,7 @@
 const { getFirestore } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 const { square, getLocations } = require("./square");
-const { startOfDay, dayOf } = require("./backoffice");
+const { startOfDay, dayOf, orderParts } = require("./backoffice");
 
 const TZ = "{{brand.timezone}}";
 const COUNTER = "{{brand.square.counterLocation}}";
@@ -50,10 +50,11 @@ async function squareStats(days) {
     });
     for (const o of data.orders || []) {
       const t = Date.parse(o.closed_at || o.created_at);
-      const n = o.net_amounts || {};
-      const net = cents(n.total_money || o.total_money) - cents(n.tax_money || o.total_tax_money) - cents(n.tip_money || o.total_tip_money);
-      const ch = CHANNEL[(o.source && o.source.name) || ""] || "register";
-      if (ch === "giftcards") continue;
+      // Same sale definition as Back Office: gift cards out, catering kept but labeled.
+      const x = orderParts(o);
+      if (!x.food) continue;
+      const net = x.net;
+      const ch = x.catering ? "catering" : CHANNEL[(o.source && o.source.name) || ""] || "register";
       const b = t >= curStart ? cur : prev;
       b.sales += net; b.orders += 1; b.channels[ch] = (b.channels[ch] || 0) + 1;
       if (b !== cur) continue;
@@ -65,7 +66,7 @@ async function squareStats(days) {
       const dk = dayOf(new Date(t).toISOString());
       const D = (cur.perDay[dk] = cur.perDay[dk] || { orders: 0, digital: 0 });
       D.orders += 1; if (ch === "app" || ch === "online" || ch === "kiosk") D.digital += 1;
-      for (const li of o.line_items || []) {
+      for (const li of x.lines) {
         const name = (li.name || "Custom amount").trim();
         if (/custom amount/i.test(name)) continue;
         const it = (cur.items[name.toLowerCase()] = cur.items[name.toLowerCase()] || { name, qty: 0, sales: 0 });

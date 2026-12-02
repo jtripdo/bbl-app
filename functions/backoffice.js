@@ -27,6 +27,26 @@ async function allowed(req) {
   return who;
 }
 
+// One definition of a sale, used everywhere (Back Office, reports, Marketing):
+// - Net sales = order total after discounts and returns, minus tax and tips.
+// - Gift card sales are NOT food sales (the food is counted when the card is spent), so they're left out.
+// - Catering counts as food sales but is also reported on its own line.
+const GIFT_SOURCE = "BBL Gift Cards", CATERING_SOURCE = "BBL Catering";
+function orderParts(o) {
+  const n = o.net_amounts || {};
+  let net = cents(n.total_money || o.total_money) - cents(n.tax_money || o.total_tax_money) - cents(n.tip_money || o.total_tip_money);
+  let gift = 0;
+  const lines = [];
+  for (const li of o.line_items || []) {
+    if (li.item_type === "GIFT_CARD") { gift += cents(li.total_money); continue; }
+    lines.push(li);
+  }
+  if (o.source && o.source.name === GIFT_SOURCE) { gift += net; net = 0; lines.length = 0; }
+  else net -= gift;
+  const catering = !!((o.source && o.source.name === CATERING_SOURCE) || (o.metadata && o.metadata.catering === "1"));
+  return { net: Math.max(0, net), gift, catering, lines, food: net > 0 || lines.length > 0 };
+}
+
 // Completed sales between two dates (inclusive), by day and by menu item.
 async function sales(from, to, onlyLocs) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new BOError("Pick a valid date range.");
@@ -52,17 +72,19 @@ async function sales(from, to, onlyLocs) {
       },
     });
     for (const o of data.orders || []) {
-      const n = o.net_amounts || {};
-      const total = cents(n.total_money || o.total_money);
-      const net = total - cents(n.tax_money || o.total_tax_money) - cents(n.tip_money || o.total_tip_money);
+      const x = orderParts(o);
       const k = dayOf(o.closed_at || o.created_at);
-      const d = (days[k] = days[k] || { date: k, sales: 0, orders: 0 });
-      d.sales += net;
+      const d = (days[k] = days[k] || { date: k, sales: 0, orders: 0, catering: 0, cateringOrders: 0, giftCards: 0 });
+      d.giftCards += x.gift;
+      if (!x.food) continue;
+      d.sales += x.net;
       d.orders += 1;
-      for (const li of o.line_items || []) {
+      if (x.catering) { d.catering += x.net; d.cateringOrders += 1; }
+      for (const li of x.lines) {
         const name = (li.name || "Custom amount").trim();
-        const key = name.toLowerCase();
-        const it = (items[key] = items[key] || { name, qty: 0, sales: 0 });
+        const size = li.variation_name && !/^regular$/i.test(li.variation_name) ? li.variation_name.trim() : "";
+        const key = (name + (size ? " · " + size : "")).toLowerCase();
+        const it = (items[key] = items[key] || { name, size, qty: 0, sales: 0 });
         it.qty += Number(li.quantity) || 0;
         it.sales += cents(li.total_money) - cents(li.total_tax_money);
       }
@@ -141,7 +163,8 @@ async function scan(images, known) {
   parts.push({ text:
     "These photos are one supplier invoice for a restaurant. Read every product line. " +
     "For each line give a short product name, the total amount bought in the unit the kitchen uses " +
-    "(convert cases/packs using the pack size printed, e.g. 2 cs of 4/10 lb = 80 lb; 1 case of 15 dozen eggs = 180 each), " +
+    "(convert cases/packs using the pack size printed, e.g. 2 cs of 4/10 lb = 80 lb; 1 case of 15 dozen eggs = 180 each; " +
+    "if the pack size is NOT printed, never guess it: give the number of cases or bags with unit \"case\" or \"bag\"), " +
     "that unit, and the line total in dollars (after any discount, before tax). Skip tax, fuel, delivery and deposit lines. " +
     (names.length ? "When a line is the same product as one of these existing names, use that exact name: " + names.join("; ") + ". " : "") +
     "Code each line to one category: Dry goods (flour, sugar, oils, spices, canned and shelf-stable), Produce (fresh fruit, vegetables, herbs), " +
@@ -260,4 +283,4 @@ async function popupStats(date) {
   return { date, sales: s.days.reduce((a, d) => a + d.sales, 0), orders: s.days.reduce((a, d) => a + d.orders, 0), items: s.items, labor: tcs ? { hours: Math.round(hours * 10) / 10, cents, missingRates: missing } : null };
 }
 
-module.exports = { handle, BOError, sales, startOfDay, dayOf, popupStats, POP_UPS };
+module.exports = { orderParts, handle, BOError, sales, startOfDay, dayOf, popupStats, POP_UPS };
