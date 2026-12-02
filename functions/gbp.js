@@ -143,4 +143,4 @@ async function sync() {
   return { posted };
 }
 
-module.exports = { statusFor, start, callback, disconnect, sync, postBody, GbpError, REDIRECT };
+module.exports = { statusFor, start, callback, disconnect, sync, postBody, access, gapi, GbpError, REDIRECT };

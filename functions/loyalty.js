@@ -625,14 +625,14 @@ async function adminUseCredit(phone, dollars, by) {
   });
   return adminMember(p);
 }
-async function adminAddCredit(phone, dollars, reason, by) {
+async function adminAddCredit(phone, dollars, reason, by, days) {
   const p = phone10(phone);
   const cents = Math.round(Number(dollars) * 100);
   if (!(cents > 0 && cents <= 100000)) throw new RewardsError("Enter a credit amount up to $1,000.");
   if (!(await getMember(p))) throw new RewardsError("No member with that phone.");
   const ref = db().collection("loyaltyCredits").doc();
   await db().runTransaction(async (t) => {
-    t.set(ref, { phone: p, amount: cents, remaining: cents, status: "active", activeAt: Date.now(), expiresAt: Date.now() + CREDIT_MONTHS * 30.44 * 86400000, by, reason: clean(reason, 80) });
+    t.set(ref, { phone: p, amount: cents, remaining: cents, status: "active", activeAt: Date.now(), expiresAt: Date.now() + (days > 0 ? days : CREDIT_MONTHS * 30.44) * 86400000, by, reason: clean(reason, 80) });
     ledger(t, p, 0, `${clean(reason, 80) || "Credit added by team"}: ${fmt$(cents)} credit`, { credit: cents, by });
   });
   return adminMember(p);
