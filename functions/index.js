@@ -17,6 +17,7 @@ const mail = require("./mail");
 const team = require("./team");
 const growth = require("./growth");
 const marketing = require("./marketing");
+const clock = require("./clock");
 const push = require("./push");
 const gbp = require("./gbp");
 const groups = require("./groups");
@@ -439,6 +440,19 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res)
     const who = await team.caller(req);
     if (!who) return res.status(401).json({ error: "Please sign in again." });
     const mgr = who.role === "owner" || who.role === "manager";
+    // Time clock: everyone clocks themselves; managers fix shifts; owners set pay.
+    if (b.action === "clockStatus") return res.json(await clock.status(who));
+    if (b.action === "clockIn") return res.json(await clock.clockIn(who, b.geo, b.place));
+    if (b.action === "clockOut") return res.json(await clock.clockOut(who, b.geo));
+    if (b.action === "clockBreak") return res.json(await clock.breakToggle(who));
+    if (["clockBoard", "clockFix"].includes(b.action)) {
+      if (!mgr) return res.status(403).json({ error: "Managers only." });
+      return res.json(b.action === "clockBoard" ? await clock.board(who, b.from, b.to) : await clock.fix(who, b));
+    }
+    if (["clockRates", "clockSettings"].includes(b.action)) {
+      if (who.role !== "owner") return res.status(403).json({ error: "Only owners can change pay settings." });
+      return res.json(b.action === "clockRates" ? await clock.setRates(b.list) : await clock.setSettings(b));
+    }
     if (b.action === "pushStatus") return res.json(await push.status(who, b.token));
     if (b.action === "pushOn") return res.json(await push.register(who, b.token, b.kinds));
     if (b.action === "pushOff") return res.json(await push.unregister(who, b.token));
@@ -510,7 +524,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res)
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof clock.ClockError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }

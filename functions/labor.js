@@ -83,7 +83,13 @@ async function labor(from, to, opts = {}) {
   const [cfg, wsd, owners] = await Promise.all([settings(), weekStartDow(), ownerIds()]);
   // Overtime needs the whole workweek, so start at the beginning of the week that holds `from`.
   let wkFrom = from; while (dowOf(wkFrom) !== wsd) wkFrom = addDays(wkFrom, -1);
-  const list = (await timecards(wkFrom, to)).sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
+  // Shifts from the BBL app time clock, plus Square timecards from before the app clock started.
+  const clock = require("./clock");
+  const { getFirestore } = require("firebase-admin/firestore");
+  const first = await getFirestore().collection("punches").orderBy("in").limit(1).get();
+  const appStart = first.empty ? null : first.docs[0].data().in;
+  const [appCards, sqCards] = await Promise.all([clock.asTimecards(wkFrom, to), timecards(wkFrom, to).catch(() => [])]);
+  const list = [...appCards, ...sqCards.filter((t) => !appStart || Date.parse(t.start_at) < appStart)].sort((a, b) => Date.parse(a.start_at) - Date.parse(b.start_at));
   const days = {};
   const weekHours = {};
   let missing = 0, ownerHours = 0;
@@ -93,7 +99,7 @@ async function labor(from, to, opts = {}) {
     let wk = k; while (dowOf(wk) !== wsd) wk = addDays(wk, -1);
     const c = costOf(tc);
     const inRange = k >= from && k <= to && (!opts.location || !tc.location_id || tc.location_id === opts.location);
-    if (owners.has(who)) { if (inRange) ownerHours += c.hours; continue; }
+    if (owners.has(who) || tc.role === "owner") { if (inRange) ownerHours += c.hours; continue; }
     // Overtime is counted across all locations for the week, then charged to the shift where it happened.
     const before = weekHours[who + wk] || 0;
     weekHours[who + wk] = before + c.hours;

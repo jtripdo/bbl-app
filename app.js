@@ -24,6 +24,7 @@ import {showPhoneAlerts,listenForeground} from './phone.js';
 import {showQuotes} from './quotes.js';
 import {showGifts} from './gifts.js';
 import {showAppSpecials} from './appspecials.js';
+import {showTimeClock} from './timeclock.js?v=20261202a';
 import {showMarketing} from './marketing.js?v=20261202a';
 import {mountOrderSwitch} from './orderswitch.js';
 import {watchAlerts} from './alerts.js';
@@ -47,7 +48,7 @@ const HUBS={
 };
 const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[0]]=h;}));
 const SECTIONS=[
-  ['Every shift',[['checklists','check','Checklists'],['prephub','chef','Prep'],['par','box','Par Sheets'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
+  ['Every shift',[['clock','clock','Time Clock'],['checklists','check','Checklists'],['prephub','chef','Prep'],['par','box','Par Sheets'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
   ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Training']]],
   ['Business',[['marketing','megaphone','Marketing'],['backoffice','chart','Back Office'],['loyalty','star','Rewards'],['gifts','gift','Gift Cards'],['appspecials','phone','App Specials'],['website','globe','Website'],['people','users','Team']]],
   ['Setup',[['alerts','bell','Phone Alerts'],['mode','tablet','Device Mode']]]
@@ -87,7 +88,7 @@ function go(v,arg,title){
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
     popload:()=>showPopLoad(arg,title),
     poptemplate:()=>showList(TEMPLATE,'Pop-up Load Out Template',{key:'template',back:'events',ph:'Add an item every pop-up needs',note:'Every pop-up gets these items on its Load Out Sheet. Mark items "Not needed" on a single pop-up instead of removing them here.'})
-  ,appspecials:showAppSpecials,marketing:showMarketing};
+  ,appspecials:showAppSpecials,marketing:showMarketing,clock:showTimeClock};
   (views[v]||showDash)();
 }
 
