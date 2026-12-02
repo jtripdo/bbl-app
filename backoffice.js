@@ -67,13 +67,31 @@ function watchProducts(cb){
 const prodOpts=list=>list.map(p=>`<option value="${esc(p.name)}">`).join('');
 const findProd=(list,name)=>list.find(p=>(p.name||'').toLowerCase()===String(name||'').trim().toLowerCase());
 
-// Cost of one batch of a recipe and per portion
-export function recipeCost(r,prods){
+// Cost of one batch of a recipe and per portion (or per yield unit for a batch recipe).
+// An ingredient is a product ({productId, qty in its unit}) or a batch recipe ({recipeId, qty in its yield unit}).
+export function recipeCost(r,prods,recs=[],depth=0){
   let batch=0,missing=0;
-  (r.ingredients||[]).forEach(i=>{const p=prods.find(x=>x.id===i.productId);if(p&&p.lastPrice)batch+=p.lastPrice*(Number(i.qty)||0);else missing++;});
-  const portions=Math.max(1,Number(r.portions)||1);
+  (r.ingredients||[]).forEach(i=>{
+    if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);if(b&&b.id!==r.id&&depth<6){const c=recipeCost(b,prods,recs,depth+1);batch+=c.each*(Number(i.qty)||0);missing+=c.missing;}else missing++;return;}
+    const p=prods.find(x=>x.id===i.productId);if(p&&p.lastPrice)batch+=p.lastPrice*(Number(i.qty)||0);else missing++;
+  });
+  const portions=Math.max(1e-9,Number(r.portions)||1);
   return {batch,each:batch/portions,missing};
 }
+const isBatch=r=>r&&r.type==='batch';
+const yUnit=r=>isBatch(r)?(r.yieldUnit||'units'):'portions';
+// Ingredient amounts for `make` yield units (or portions), with batch recipes broken down underneath.
+function scaledRows(r,make,prods,recs,open=true,depth=0){
+  const f=make/Math.max(1e-9,Number(r.portions)||1),rows=[];
+  (r.ingredients||[]).forEach(i=>{
+    const q=(Number(i.qty)||0)*f;
+    if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);if(!b)return;rows.push({name:b.name,qty:q,unit:yUnit(b),depth,batch:true});
+      if(open&&depth<5&&b.id!==r.id)rows.push(...scaledRows(b,q,prods,recs,open,depth+1));return;}
+    const p=prods.find(x=>x.id===i.productId);rows.push({name:p?p.name:'?',qty:q,unit:p&&p.unit||'',depth});
+  });
+  return rows;
+}
+const amt=n=>{const a=Math.abs(n);return a>=100?Math.round(n).toLocaleString():a>=10?(Math.round(n*10)/10).toString():(Math.round(n*100)/100).toString();};
 
 // ---------- Home ----------
 export function showBO(){
@@ -87,7 +105,7 @@ export function showBO(){
   <div class="grid" style="margin-top:14px">
     <button class="tile" data-go="boinv">Invoices</button>
     <button class="tile" data-go="boprod">Products & Prices</button>
-    <button class="tile" data-go="borec">Recipe Costing</button>
+    <button class="tile" data-go="borec">Recipes &amp; Costing</button>
     <button class="tile" data-go="bocount">Inventory Count</button>
     <button class="tile" data-go="boorder">Order Guide</button>
     <button class="tile" data-go="bocater">Catering Customers</button>
@@ -293,69 +311,104 @@ let menuCache=null;
 async function squareMenu(){if(!menuCache)menuCache=await boApi('menu').then(r=>r.items).catch(()=>[]);return menuCache;}
 
 export function showRecipeCosts(){
-  setView(STYLE+topbar('Recipe Costing','bo')+`<button class="btn full" data-go="borecedit">+ Cost a menu item</button>
-  <p class="mut small">Food cost % = ingredient cost ÷ menu price. Green under 28%, amber 28–35%, red 35% and up.</p><div id="rl"><p class="mut">Loading…</p></div>`);
+  setView(STYLE+topbar('Recipes & Costing','bo')+`<div class="two"><button class="btn" data-go="borecedit">+ Menu item</button><button class="btn ghost" data-go="borecedit" data-arg="new-batch">+ Batch recipe</button></div>
+  <p class="mut small">Batch recipes are things you make in bulk (biscuit dough per 100 biscuits, sauces, spreads). Use them as ingredients in menu items. Food cost % = ingredient cost ÷ menu price. Green under 28%, amber 28–35%, red 35% and up.</p><div id="rl"><p class="mut">Loading…</p></div>`);
   let prods=[],recs=[];
   const draw=()=>{
-    $('#rl').innerHTML=recs.length?`<div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Cost</th><th class="r">Price</th><th class="r">Food cost</th></tr>${recs.map(r=>{const c=recipeCost(r,prods);const fc=pct(c.each,r.price);return `<tr data-go="borecedit" data-arg="${r.id}"><td><b>${esc(r.name)}</b>${c.missing?`<div class="warn small">${c.missing} ingredient${c.missing>1?'s':''} without a price</div>`:''}</td><td class="r">${money(c.each)}</td><td class="r">${r.price?money(r.price):'—'}</td><td class="r ${r.price?fcClass(fc):''}"><b>${r.price?pctTxt(fc):'—'}</b></td></tr>`;}).join('')}</table></div>`
-      :'<p class="mut center">No menu items costed yet.</p>';
+    const menu=recs.filter(r=>!isBatch(r)),bat=recs.filter(isBatch);
+    $('#rl').innerHTML=(bat.length?`<div class="sec">Batch recipes</div><div class="card"><table class="bo-t"><tr><th>Batch</th><th class="r">Makes</th><th class="r">Cost each</th></tr>${bat.map(r=>{const c=recipeCost(r,prods,recs);return `<tr data-go="borecedit" data-arg="${r.id}"><td><b>${esc(r.name)}</b><div class="mut small">${money(c.batch)} a batch</div>${c.missing?`<div class="warn small">${c.missing} ingredient${c.missing>1?'s':''} without a price</div>`:''}</td><td class="r">${amt(r.portions||1)} ${esc(yUnit(r))}</td><td class="r"><b>${money(c.each)}</b><div class="mut small">per ${esc(String(yUnit(r)).replace(/s$/,''))}</div></td></tr>`;}).join('')}</table></div>`:'')+
+      `<div class="sec">Menu items</div>`+(menu.length?`<div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Cost</th><th class="r">Price</th><th class="r">Food cost</th></tr>${menu.map(r=>{const c=recipeCost(r,prods,recs);const fc=pct(c.each,r.price);return `<tr data-go="borecedit" data-arg="${r.id}"><td><b>${esc(r.name)}</b>${c.missing?`<div class="warn small">${c.missing} ingredient${c.missing>1?'s':''} without a price</div>`:''}</td><td class="r">${money(c.each)}</td><td class="r">${r.price?money(r.price):'—'}</td><td class="r ${r.price?fcClass(fc):''}"><b>${r.price?pctTxt(fc):'—'}</b></td></tr>`;}).join('')}</table></div>`
+      :'<p class="mut center">No menu items costed yet.</p>');
   };
   watchProducts(l=>{prods=l;draw();});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live).sort(byName);draw();}));
 }
 
 export function showRecipeForm(id){
-  setView(STYLE+topbar(id?'Edit menu item':'Cost a menu item','borec')+`
+  let batch=id==='new-batch';if(batch)id=null;
+  setView(STYLE+topbar(id?'Edit recipe':batch?'New batch recipe':'Cost a menu item','borec')+`
   <div class="card">
-    <input id="rn" placeholder="Menu item name" maxlength="80">
-    <label class="mut small">Square item (links sales to this recipe)</label>
+    <input id="rn" placeholder="Name (e.g. Biscuit dough)" maxlength="80">
+    <div id="menuF"><label class="mut small">Square item (links sales to this recipe)</label>
     <select id="rsq"><option value="">Loading Square menu…</option></select>
-    <div class="two"><div><label class="mut small">Menu price</label><input id="rp" inputmode="decimal" placeholder="$"></div><div><label class="mut small">Portions per batch</label><input id="rpo" inputmode="numeric" value="1"></div></div>
+    <div class="two"><div><label class="mut small">Menu price</label><input id="rp" inputmode="decimal" placeholder="$"></div><div><label class="mut small">Portions per batch</label><input id="rpo" inputmode="decimal" value="1"></div></div></div>
+    <div id="batchF" hidden><label class="mut small">One batch makes</label><div class="two"><input id="ryq" inputmode="decimal" placeholder="100"><input id="ryu" placeholder="biscuits" maxlength="20"></div></div>
   </div>
   <div class="sec">Ingredients for one batch</div>
-  <div class="bo-ing mut small" style="font-weight:700"><span>Product</span><span>Amount</span><span></span></div>
+  <div class="bo-ing mut small" style="font-weight:700"><span>Product or batch recipe</span><span>Amount</span><span></span></div>
   <div id="ings"></div><datalist id="pl"></datalist>
   <button class="link" id="addi">+ Add an ingredient</button>
   <div class="card" style="margin-top:12px" id="sum"></div>
-  <button class="btn full" id="rsave">Save</button>${id?'<button class="link" id="rdel">Remove this item</button>':''}`);
-  let prods=[],rec=null,menu=[];
-  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId);return `<div class="bo-ing" data-i><input data-f="name" list="pl" placeholder="Product" maxlength="80" value="${esc(p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="${esc(p&&p.unit||'Amount')}" value="${i.qty??''}"><button class="x" data-rmi>✕</button></div>`;};
-  const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name);return {name,productId:p?p.id:null,qty:num(r.querySelector('[data-f=qty]').value)};}).filter(i=>i.name);
-  const calc=()=>{
-    const ings=read(),r={ingredients:ings,portions:num($('#rpo').value)||1};const c=recipeCost(r,prods);const price=num($('#rp').value);
-    const unknown=ings.filter(i=>!i.productId).map(i=>i.name);
-    $('#sum').innerHTML=`<div class="ih"><span>Batch cost</span><b>${money(c.batch)}</b></div><div class="ih"><span>Cost per portion</span><b>${money(c.each)}</b></div>`+
-      (price?`<div class="ih"><span>Food cost</span><b class="${fcClass(pct(c.each,price))}">${pctTxt(pct(c.each,price))}</b></div><div class="ih"><span>Profit per portion</span><b>${money(price-c.each)}</b></div>`:'')+
-      (unknown.length?`<div class="warn small">Not in your products yet: ${unknown.map(esc).join(', ')}. Enter an invoice with them first.</div>`:'');
+  <div class="sec">Method (optional)</div><textarea id="rsteps" rows="4" placeholder="1. Cut cold butter into flour…" style="width:100%"></textarea>
+  <div class="sec">Scale it up or down</div>
+  <div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Make</span><input id="sx" inputmode="decimal" style="width:90px"><b id="sxu">portions</b></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${['¼','½','1','2','3','4','10'].map(m=>`<button class="btn ghost sm" data-mult="${m==='¼'?0.25:m==='½'?0.5:m}">${m}×</button>`).join('')}</div>
+    <label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="sxo" checked> Break down batch recipes too</label>
+    <div id="sxr" style="margin-top:8px"></div></div>
+  <button class="btn full" id="rsave">Save</button>${id?'<button class="link" id="rdel">Remove this recipe</button>':''}`);
+  let prods=[],recs=[],rec=null,menu=[],make=null;
+  const bats=()=>recs.filter(r=>isBatch(r)&&r.id!==id);
+  const setType=()=>{$('#menuF').hidden=batch;$('#batchF').hidden=!batch;};setType();
+  const findBat=n=>bats().find(r=>r.name.toLowerCase()===String(n||'').trim().toLowerCase());
+  const unitOf=i=>{if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);return b?yUnit(b):'';}const p=prods.find(x=>x.id===i.productId);return p&&p.unit||'';};
+  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="${esc(unitOf(i)||'Amount')}" value="${i.qty??''}"><button class="x" data-rmi>✕</button></div>`;};
+  const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value)};}).filter(i=>i.name);
+  const cur=()=>({id,type:batch?'batch':'menu',ingredients:read(),portions:batch?(num($('#ryq').value)||1):(num($('#rpo').value)||1),yieldUnit:$('#ryu').value.trim()||'units'});
+  const scale=()=>{
+    const r=cur(),u=yUnit(r);$('#sxu').textContent=u;
+    if(make===null||!$('#sx').value)$('#sx').value=amt(r.portions);
+    const m=num($('#sx').value)||r.portions,c=recipeCost(r,prods,recs);
+    const rows=scaledRows(r,m,prods,recs,$('#sxo').checked);
+    $('#sxr').innerHTML=rows.length?`<table class="bo-t">${rows.map(x=>`<tr><td style="padding-left:${x.depth*18}px">${x.depth?'↳ ':''}${x.batch?'<b>':''}${esc(x.name)}${x.batch?'</b>':''}</td><td class="r"><b>${amt(x.qty)}</b> ${esc(x.unit)}</td></tr>`).join('')}</table>
+      <div class="small mut" style="margin-top:6px">${amt(m/r.portions)}× the recipe · costs about ${money(c.each*m)}</div>`:'<p class="mut small">Add ingredients to scale.</p>';
   };
-  watchProducts(l=>{prods=l;$('#pl').innerHTML=prodOpts(l);if(!document.querySelector('[data-i]'))init();calc();});
+  const calc=()=>{
+    const r=cur();const c=recipeCost(r,prods,recs);const price=num($('#rp').value);
+    const unknown=r.ingredients.filter(i=>!i.productId&&!i.recipeId).map(i=>i.name);
+    $('#sum').innerHTML=`<div class="ih"><span>Batch cost</span><b>${money(c.batch)}</b></div><div class="ih"><span>Cost per ${esc(batch?String(yUnit(r)).replace(/s$/,''):'portion')}</span><b>${money(c.each)}</b></div>`+
+      (!batch&&price?`<div class="ih"><span>Food cost</span><b class="${fcClass(pct(c.each,price))}">${pctTxt(pct(c.each,price))}</b></div><div class="ih"><span>Profit per portion</span><b>${money(price-c.each)}</b></div>`:'')+
+      (unknown.length?`<div class="warn small">Not in your products or batch recipes yet: ${unknown.map(esc).join(', ')}. Enter an invoice with them, or make that batch recipe first.</div>`:'');
+    scale();
+  };
+  const opts=()=>{$('#pl').innerHTML=prodOpts(prods)+bats().map(b=>`<option value="${esc(b.name)}">Batch · ${esc(yUnit(b))}</option>`).join('');};
+  let gotP=false,gotR=false;
+  watchProducts(l=>{prods=l;gotP=true;opts();if(gotR&&!document.querySelector('[data-i]'))init();calc();});
+  sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live);gotR=true;
+    if(id&&!rec){const r=recs.find(x=>x.id===id);if(r){rec=r;batch=isBatch(r);setType();$('#rn').value=r.name||'';$('#rp').value=r.price||'';$('#rpo').value=r.portions||1;$('#ryq').value=batch?r.portions||'':'';$('#ryu').value=r.yieldUnit||'';$('#rsteps').value=r.steps||'';fillMenu();}}
+    opts();if(gotP&&!document.querySelector('[data-i]'))init();calc();}));
   const init=()=>{
     if(id&&!rec)return;
     $('#ings').innerHTML='';((rec&&rec.ingredients)||[]).forEach(i=>$('#ings').insertAdjacentHTML('beforeend',ingHtml(i)));
     $('#ings').insertAdjacentHTML('beforeend',ingHtml());calc();
   };
-  if(id)sub(onSnapshot(doc(db,'boRecipes',id),s=>{if(rec||!s.exists())return;rec={id:s.id,...s.data()};$('#rn').value=rec.name||'';$('#rp').value=rec.price||'';$('#rpo').value=rec.portions||1;fillMenu();init();}));
   const fillMenu=()=>{
     const want=(rec&&rec.squareName)||'';
-    const opts=menu.flatMap(m=>(m.variations.length>1?m.variations:[{name:'',price:(m.variations[0]||{}).price||0}]).map(v=>({label:m.name+(v.name&&m.variations.length>1?' · '+v.name:''),name:m.name,price:v.price})));
-    $('#rsq').innerHTML='<option value="">Not linked</option>'+opts.map(o=>`<option value="${esc(o.name)}" data-price="${o.price}" ${o.name===want?'selected':''}>${esc(o.label)}${o.price?' · '+money(o.price/100):''}</option>`).join('')+(want&&!opts.some(o=>o.name===want)?`<option selected value="${esc(want)}">${esc(want)}</option>`:'');
+    const o2=menu.flatMap(m=>(m.variations.length>1?m.variations:[{name:'',price:(m.variations[0]||{}).price||0}]).map(v=>({label:m.name+(v.name&&m.variations.length>1?' · '+v.name:''),name:m.name,price:v.price})));
+    $('#rsq').innerHTML='<option value="">Not linked</option>'+o2.map(o=>`<option value="${esc(o.name)}" data-price="${o.price}" ${o.name===want?'selected':''}>${esc(o.label)}${o.price?' · '+money(o.price/100):''}</option>`).join('')+(want&&!o2.some(o=>o.name===want)?`<option selected value="${esc(want)}">${esc(want)}</option>`:'');
   };
   squareMenu().then(m=>{menu=m;fillMenu();});
   $('#rsq').onchange=e=>{const o=e.target.selectedOptions[0];if(o&&o.value){if(!$('#rn').value.trim())$('#rn').value=o.value;if(o.dataset.price&&Number(o.dataset.price))$('#rp').value=(Number(o.dataset.price)/100).toFixed(2);calc();}};
   $('#ings').addEventListener('input',e=>{
     const rows=[...document.querySelectorAll('[data-i]')];
     if(rows[rows.length-1].querySelector('[data-f=name]').value.trim())$('#ings').insertAdjacentHTML('beforeend',ingHtml());
-    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value);r.querySelector('[data-f=qty]').placeholder=p&&p.unit?p.unit:'Amount';}
+    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);r.querySelector('[data-f=qty]').placeholder=p&&p.unit?p.unit:b?yUnit(b):'Amount';}
     calc();
   });
   $('#ings').addEventListener('click',e=>{if(e.target.closest('[data-rmi]')){e.target.closest('[data-i]').remove();calc();}});
-  ['rp','rpo'].forEach(i=>$('#'+i).oninput=calc);
+  ['rp','rpo','ryq','ryu'].forEach(i=>$('#'+i).oninput=()=>{make=null;calc();});
+  $('#sx').oninput=()=>{make=num($('#sx').value);scale();};
+  $('#sxo').onchange=scale;
+  document.querySelectorAll('[data-mult]').forEach(b=>b.onclick=()=>{const r=cur();make=r.portions*Number(b.dataset.mult);$('#sx').value=amt(make);scale();});
   $('#addi').onclick=()=>$('#ings').insertAdjacentHTML('beforeend',ingHtml());
-  if(id)$('#rdel').onclick=async()=>{if(confirm('Remove this menu item\'s costing?')){await updateDoc(doc(db,'boRecipes',id),{active:false});document.querySelector('[data-go=borec]').click();}};
+  if(id)$('#rdel').onclick=async()=>{
+    if(recs.some(r=>(r.ingredients||[]).some(i=>i.recipeId===id))&&!confirm('Other recipes use this batch. Remove it anyway? They will show it as missing.'))return;
+    if(confirm('Remove this recipe?')){await updateDoc(doc(db,'boRecipes',id),{active:false});document.querySelector('[data-go=borec]').click();}};
   $('#rsave').onclick=async()=>{
-    const name=$('#rn').value.trim();if(!name){alert('Please enter the menu item name.');return;}
-    const ings=read().filter(i=>i.productId).map(({productId,qty})=>({productId,qty}));
-    const d={name,squareName:$('#rsq').value,price:num($('#rp').value),portions:Math.max(1,num($('#rpo').value)||1),ingredients:ings};
+    const name=$('#rn').value.trim();if(!name){alert('Please enter a name.');return;}
+    if(batch&&!(num($('#ryq').value)>0)){alert('How much does one batch make? (e.g. 100 biscuits)');return;}
+    const ings=read().filter(i=>i.productId||i.recipeId).map(({productId,recipeId,qty})=>recipeId?{recipeId,qty}:{productId,qty});
+    const d=batch?{type:'batch',name,yieldUnit:$('#ryu').value.trim()||'units',portions:num($('#ryq').value),ingredients:ings,steps:$('#rsteps').value.trim(),squareName:'',price:0}
+      :{type:'menu',name,squareName:$('#rsq').value,price:num($('#rp').value),portions:Math.max(0.01,num($('#rpo').value)||1),ingredients:ings,steps:$('#rsteps').value.trim()};
     if(id)await updateDoc(doc(db,'boRecipes',id),{...d,editedBy:S.me,editedAt:serverTimestamp()});
     else await addDoc(collection(db,'boRecipes'),{...d,by:S.me,at:serverTimestamp(),active:true});
     document.querySelector('[data-go=borec]').click();
@@ -518,9 +571,9 @@ export function showPL(){
     const S$=sales.days.reduce((a,d)=>a+d.sales,0)/100,orders=sales.days.reduce((a,d)=>a+d.orders,0);
     const P$=invs.reduce((a,i)=>a+(Number(i.total)||0),0);
     // Theoretical cost: what sold × recipe cost
-    const recBy={};recs.forEach(r=>{if(r.squareName)recBy[r.squareName.toLowerCase()]=r;recBy[r.name.toLowerCase()]=recBy[r.name.toLowerCase()]||r;});
+    const recBy={};recs.filter(r=>!isBatch(r)).forEach(r=>{if(r.squareName)recBy[r.squareName.toLowerCase()]=r;recBy[r.name.toLowerCase()]=recBy[r.name.toLowerCase()]||r;});
     let theo=0,covered=0;
-    const itemRows=sales.items.map(it=>{const r=recBy[it.name.toLowerCase()];const each=r?recipeCost(r,prods).each:null;if(r){theo+=each*it.qty;covered+=it.sales;}return {...it,each};});
+    const itemRows=sales.items.map(it=>{const r=recBy[it.name.toLowerCase()];const each=r?recipeCost(r,prods,recs).each:null;if(r){theo+=each*it.qty;covered+=it.sales;}return {...it,each};});
     // Actual cost: opening count + purchases − closing count
     const open=counts.filter(c=>c.date<from)[0],close=counts.filter(c=>c.date<=to&&c.date>=from)[0];
     const actual=open&&close?open.value+invs.filter(i=>i.date>open.date&&i.date<=close.date).reduce((a,i)=>a+(Number(i.total)||0),0)-close.value:null;
@@ -564,10 +617,10 @@ export function showPL(){
 export function showPopupProfit(){
   setView(STYLE+topbar('Pop-up Profit','bo')+`<p class="mut small">Last 90 days. Sales and labor come from Square (Pop Ups location). Food cost uses Recipe Costing for items you've costed. Tap <b>Fees</b> to add a booth fee or other costs.</p><div id="pp"><p class="mut">Loading pop-ups…</p></div>`);
   let prods=[],recs=[],events=[],stats={},started=false;
-  const recBy=()=>{const m={};recs.forEach(r=>{if(r.squareName)m[r.squareName.toLowerCase()]=r;m[r.name.toLowerCase()]=m[r.name.toLowerCase()]||r;});return m;};
+  const recBy=()=>{const m={};recs.filter(r=>!isBatch(r)).forEach(r=>{if(r.squareName)m[r.squareName.toLowerCase()]=r;m[r.name.toLowerCase()]=m[r.name.toLowerCase()]||r;});return m;};
   const calc=(e,st)=>{
     const rb=recBy();let food=0,covered=0;
-    st.items.forEach(it=>{const r=rb[it.name.toLowerCase()];if(r){food+=recipeCost(r,prods).each*it.qty;covered+=it.sales;}});
+    st.items.forEach(it=>{const r=rb[it.name.toLowerCase()];if(r){food+=recipeCost(r,prods,recs).each*it.qty;covered+=it.sales;}});
     const sales=st.sales/100,labor=st.labor?st.labor.cents/100:0,fees=Number(e.popupFee)||0;
     // Items without a recipe: assume the same food cost % as the costed ones.
     const foodEst=covered>0?food*(st.sales/covered):0;
