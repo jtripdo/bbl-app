@@ -451,6 +451,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "appSpecialSave") return res.json(await appSpecials.save(b, who));
     if (b.action === "appSpecialDelete") return res.json(await appSpecials.remove(b.id));
     if (b.action === "appSpecialEnd") return res.json(await appSpecials.endNow(b.id));
+    if (b.action === "igVideoPart") return res.json(await insta.videoPart(b));
     if (b.action === "igSave") return res.json(await insta.save(b, who));
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
@@ -494,6 +495,10 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
 exports.igAuth = onRequest(async (req, res) => {
   try { await insta.callback(req.query); await insta.feed(true).catch(() => {}); return res.redirect(302, "https://{{brand.domain}}/app.html?ig=connected"); }
   catch (e) { logger.warn("Instagram connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.domain}}/app.html?ig=" + encodeURIComponent(String(e.message).slice(0, 160))); }
+});
+exports.igVideo = onRequest({ memory: "1GiB", timeoutSeconds: 120 }, async (req, res) => {
+  try { if (!(await insta.sendVideo(req.query.id, res))) res.status(404).send("not found"); }
+  catch (e) { logger.warn("igVideo failed", { err: e.message }); if (!res.headersSent) res.status(500).send("error"); }
 });
 exports.igImage = onRequest(async (req, res) => {
   const buf = await insta.image(req.query.id).catch(() => null);

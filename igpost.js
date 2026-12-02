@@ -77,7 +77,7 @@ export async function showPostMaker(e){
   w.innerHTML=`<div style="max-width:440px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px"><h2 style="margin:0 0 8px">Instagram post</h2>
     <div class="tr-x" id="igStyle" style="display:flex;gap:6px;margin-bottom:8px"><button class="btn sm" data-st="card">BBL design</button><button class="btn ghost sm" data-st="photo">My photo + details</button><button class="btn ghost sm" data-st="plain">Just my photo</button></div>
     <div id="igImg"><p class="mut">Making the image…</p></div>
-    <label class="btn ghost sm" style="display:block;text-align:center;margin-top:8px">📷 Choose a photo<input type="file" accept="image/*" id="igFile" style="display:none"></label>
+    <div style="display:flex;gap:8px;margin-top:8px"><label class="btn ghost sm" style="flex:1;text-align:center">📷 Choose a photo<input type="file" accept="image/*" id="igFile" style="display:none"></label><label class="btn ghost sm" style="flex:1;text-align:center">🎬 Choose a video<input type="file" accept="video/*" id="igVid" style="display:none"></label></div>
     <textarea id="igCap" rows="7" style="width:100%;margin-top:10px">${esc(caption(e))}</textarea>
     <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button class="btn ghost sm" id="igAi" style="flex:1">✨ Write caption</button><select id="igTone" style="flex:1;margin:0"><option value="fun">Fun</option><option value="short">Short</option><option value="hype">Hype</option></select></div>
     <input id="igNote" placeholder="Anything to mention? (optional, e.g. new hot honey biscuit)" style="margin-top:6px;width:100%">
@@ -88,26 +88,47 @@ export async function showPostMaker(e){
   document.body.appendChild(w);
   const $w=s=>w.querySelector(s);
   $w('#igX').onclick=()=>w.remove();
-  let style='card',photo=null,canvas=null,existing=null;
+  let style='card',photo=null,canvas=null,existing=null,video=null,videoUrl='',videoId='';
   const render=async()=>{
+    $w('#igStyle').style.display=video?'none':'flex';
+    if(video){
+      $w('#igImg').innerHTML=`<video src="${videoUrl}" controls playsinline muted style="width:100%;max-height:70vh;border-radius:12px;display:block;background:#000"></video><p class="mut small" style="margin:6px 0 0">Posts as a Reel. <button class="link" id="igNoVid">Use a photo instead</button></p>`;
+      $w('#igNoVid').onclick=()=>{video=null;videoId='';render();};
+      const a=$w('#igSave');a.href=videoUrl;a.download=video.name||'bbl-popup.mp4';a.textContent='Save video';canvas=null;return;
+    }
+    $w('#igSave').textContent='Save image';$w('#igSave').download='bbl-popup.jpg';
     if(style!=='card'&&!photo){$w('#igImg').innerHTML='<p class="mut small" style="padding:30px 0;text-align:center">Choose a photo below.</p>';canvas=null;return;}
     canvas=await drawPost(e,{style,photo});canvas.style.cssText='width:100%;border-radius:12px;display:block';
     $w('#igImg').innerHTML='';$w('#igImg').appendChild(canvas);$w('#igSave').href=toJpeg(canvas);
     w.querySelectorAll('[data-st]').forEach(b=>b.className=`btn ${b.dataset.st===style?'':'ghost '}sm`);
   };
   $w('#igStyle').onclick=ev=>{const b=ev.target.closest('[data-st]');if(!b)return;style=b.dataset.st;render();};
-  $w('#igFile').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const u=URL.createObjectURL(f);try{photo=await img(u);if(style==='card')style='photo';render();}catch(_){alert('That photo couldn\'t be opened.');}};
+  $w('#igFile').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const u=URL.createObjectURL(f);try{photo=await img(u);video=null;videoId='';if(style==='card')style='photo';render();}catch(_){alert('That photo couldn\'t be opened.');}};
+  $w('#igVid').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;
+    if(f.size>60*1024*1024){alert('That video is over 60 MB. Trim it or pick a shorter one (Reels work best under 90 seconds).');return;}
+    if(videoUrl)URL.revokeObjectURL(videoUrl);video=f;videoUrl=URL.createObjectURL(f);videoId='';render();};
+  // Sends the video to the server in pieces (each under 1 MB). Returns its id.
+  const uploadVideo=async msg=>{
+    if(videoId)return videoId;
+    const PART=570000,n=Math.ceil(video.size/PART);let id='';
+    for(let i=0;i<n;i++){
+      msg(`Uploading video… ${Math.round(i/n*100)}%`);
+      const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(video.slice(i*PART,(i+1)*PART));});
+      let tries=0;for(;;){try{const r=await growthApi('igVideoPart',{id,i,n,b64,type:video.type});id=r.id;break;}catch(x){if(++tries>=3)throw x;await new Promise(r=>setTimeout(r,1500));}}
+    }
+    videoId=id;return id;
+  };
   const cap=()=>$w('#igCap').value;
   // AI caption (Gemini). Sends the event details and, if one is chosen, a small copy of the photo.
-  const small=()=>{if(!photo)return '';const k=Math.min(1,512/Math.max(photo.width||512,photo.height||512));const c=document.createElement('canvas');c.width=Math.round((photo.width||512)*k);c.height=Math.round((photo.height||512)*k);c.getContext('2d').drawImage(photo,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8);};
+  const small=()=>{const v=video?$w('#igImg video'):null;const src=v&&v.readyState>=2?v:photo;if(!src)return '';const W=src.videoWidth||src.width||512,H=src.videoHeight||src.height||512;const k=Math.min(1,512/Math.max(W,H));const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);try{c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.8);}catch(_){return '';}};
   $w('#igAi').onclick=async()=>{const b=$w('#igAi');b.disabled=true;b.textContent='✨ Writing…';$w('#igAiMsg').textContent='';
     try{const r=await growthApi('aiCaption',{tone:$w('#igTone').value,note:$w('#igNote').value,photo:small(),event:{name:e.name||'',day:e.date?dayLong(e.date):'',time:hours(e),location:e.location||'',preorder:e.preorder!==false}});
       $w('#igCap').value=r.caption;$w('#igAiMsg').innerHTML='<span class="mut">Check it over: you can edit it, or tap again for another version.</span>';}
     catch(err){$w('#igAiMsg').innerHTML=`<span class="bad">${esc(err.message)}</span>`;}
     b.disabled=false;b.textContent='✨ Write caption';};
-  $w('#igShare').onclick=async()=>{if(!canvas)return;try{await navigator.clipboard.writeText(cap());}catch(_){}
-    const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',0.9));const file=new File([blob],'bbl-popup.jpg',{type:'image/jpeg'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:cap()});}catch(_){}}else alert('Tap "Save image", then post it from Instagram. The caption is copied.');};
+  $w('#igShare').onclick=async()=>{if(!canvas&&!video)return;try{await navigator.clipboard.writeText(cap());}catch(_){}
+    const file=video?video:new File([await new Promise(r=>canvas.toBlob(r,'image/jpeg',0.9))],'bbl-popup.jpg',{type:'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:cap()});}catch(_){}}else alert(`Tap "${video?'Save video':'Save image'}", then post it from Instagram. The caption is copied.`);};
   // Direct posting (managers, once Instagram is connected).
   const drawPostBox=async()=>{
     const box=$w('#igPost');
@@ -116,23 +137,25 @@ export async function showPostMaker(e){
     if(!st||!st.connected){box.innerHTML=`<p class="mut small">Connect Instagram in <b>Website → Instagram</b> to post straight from here.</p>`;return;}
     const q=await getDocs(query(collection(db,'igPosts'),where('eventId','==',e.id))).catch(()=>null);
     const posts=q?q.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.status!=='canceled').sort((a,b)=>(b.atMs||0)-(a.atMs||0)):[];
-    existing=posts.find(p=>p.status==='scheduled'||p.status==='failed')||null;
+    existing=posts.find(p=>p.status==='scheduled'||p.status==='failed'||p.status==='processing')||null;
     const posted=posts.filter(p=>p.status==='posted');
     const def=existing?existing.postAt:Math.max(Date.now()+15*60000,autoTime(e,'eve'));
     box.innerHTML=`${posted.map(p=>`<p class="small good">✓ Posted ${new Date(p.postedAt).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}${p.permalink?` · <a href="${esc(p.permalink)}" target="_blank" rel="noopener">view</a>`:''}</p>`).join('')}
-      ${existing?`<p class="small ${existing.status==='failed'?'bad':'warn'}">${existing.status==='failed'?'Last try failed: '+esc(existing.error):`Scheduled for ${new Date(existing.postAt).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}${existing.auto?' (auto)':''}`}</p>`:''}
-      <p class="mut small" style="margin:8px 0 4px">Posting to <b>@${esc(st.username)}</b>${existing?'. Saving replaces the scheduled post with this image and caption.':''}</p>
+      ${existing?`<p class="small ${existing.status==='failed'?'bad':'warn'}">${existing.status==='failed'?'Last try failed: '+esc(existing.error):existing.status==='processing'?'Instagram is processing the video. It posts by itself within about 10 minutes.':`Scheduled for ${new Date(existing.postAt).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}${existing.auto?' (auto)':''}`}</p>`:''}
+      <p class="mut small" style="margin:8px 0 4px">Posting to <b>@${esc(st.username)}</b>${existing?'. Saving replaces the scheduled post with this photo or video and caption.':''}</p>
       <button class="btn full" id="igNow">Post to Instagram now</button>
       <div class="two" style="margin-top:8px"><input type="datetime-local" id="igAt" value="${localInput(def)}"><button class="btn ghost" id="igSched">${existing&&existing.status==='scheduled'?'Update schedule':'Schedule'}</button></div>
       ${existing&&existing.status==='scheduled'?'<p class="center"><button class="link" id="igCancel">Cancel the scheduled post</button></p>':''}<p id="igMsg" class="small"></p>`;
     const go=async now=>{
-      if(!canvas){$w('#igMsg').innerHTML='<span class="bad">Choose a photo first.</span>';return;}
+      if(!canvas&&!video){$w('#igMsg').innerHTML='<span class="bad">Choose a photo or video first.</span>';return;}
       const at=new Date($w('#igAt').value).getTime();
       if(!now&&!(at>Date.now())){$w('#igMsg').innerHTML='<span class="bad">Pick a time in the future.</span>';return;}
       if(now&&!confirm(`Post this to @${st.username} now?`))return;
-      $w('#igMsg').textContent=now?'Posting… this can take up to 30 seconds.':'Saving…';
-      try{const r=await growthApi('igSave',{id:existing?existing.id:undefined,eventId:e.id,caption:cap(),image:toJpeg(canvas),now,postAt:at});
-        const msg=now?`<span class="good">Posted! 🎉</span>${r.permalink?` <a href="${esc(r.permalink)}" target="_blank" rel="noopener">View it</a>`:''}`:'<span class="good">Scheduled.</span>';await drawPostBox();const m=$w('#igMsg');if(m)m.innerHTML=msg;}
+      const say=t=>{const m=$w('#igMsg');if(m)m.textContent=t;};
+      try{const media=video?{videoId:await uploadVideo(say)}:{image:toJpeg(canvas)};
+        say(now?(video?'Sending to Instagram… videos can take a minute.':'Posting… this can take up to 30 seconds.'):'Saving…');
+        const r=await growthApi('igSave',{id:existing?existing.id:undefined,eventId:e.id,caption:cap(),...media,now,postAt:at});
+        const msg=r.status==='processing'?'<span class="good">Sent! Instagram is processing the video. It posts by itself within about 10 minutes.</span>':now?`<span class="good">Posted! 🎉</span>${r.permalink?` <a href="${esc(r.permalink)}" target="_blank" rel="noopener">View it</a>`:''}`:'<span class="good">Scheduled.</span>';await drawPostBox();const m=$w('#igMsg');if(m)m.innerHTML=msg;}
       catch(x){$w('#igMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}
     };
     $w('#igNow').onclick=()=>go(true);$w('#igSched').onclick=()=>go(false);
