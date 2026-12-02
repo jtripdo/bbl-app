@@ -25,6 +25,8 @@ jobs:
           node .github/scripts/stamp.js _site "${GITHUB_SHA::8}"
           # Apple Pay domain file from Square (Developer Console > Apple Pay), if it's been added
           if [ -d .well-known ]; then cp -r .well-known _site/; fi
+          # BBL Lab font files (bbl-font.css loads fonts/BBLLab-Regular.*)
+          if [ -d fonts ]; then cp -r fonts _site/; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
