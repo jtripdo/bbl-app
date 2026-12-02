@@ -20,12 +20,28 @@ export function renderCats(el, categories, activeId) {
   ).join("");
 }
 
+// No photo yet: a branded card with a joke instead of an empty box. Same joke for the same item every time.
+const SOON = [
+  ["still in the", "oven."], ["photo's", "proofing."], ["too busy", "eating it."], ["the photographer", "ate it."],
+  ["camera shy.", "tastes great."], ["picture's", "rising."], ["we ate", "the model."], ["trust us.", "it's gorgeous."],
+  ["photo on the", "griddle."], ["flaky photographer.", "flaky biscuit."], ["butter", "camera's fogged up."], ["hot out the oven.", "pic coming."],
+];
+export function noPhoto(it, cls = "") {
+  let h = 0; for (const ch of String(it.id || it.name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const [a, b] = SOON[h % SOON.length];
+  return `<div class="noimg ${cls}" role="img" aria-label="Photo coming soon"><span class="soon-line">${esc(a)} <span class="hl">${esc(b)}</span></span><span class="soon-sub">photo coming soon · #weloveBBL</span></div>`;
+}
+
+// Our own photos for items that don't have one in Square yet (matched by name).
+const OWN_PHOTOS = [[/bacon.*egg.*cheese|\bb\.?e\.?c\b/i, "item-bec.jpg"]];
+const photoOf = (it) => it.image || (OWN_PHOTOS.find(([re]) => re.test(it.name || "")) || [])[1] || "";
+
 export function renderItems(el, items) {
   el.innerHTML = items.map((it) => {
     const out = it.variations.every((v) => v.soldOut);
-    const img = it.image
-      ? `<img src="${esc(it.image)}" alt="" loading="lazy">`
-      : `<div class="noimg"></div>`;
+    const img = photoOf(it)
+      ? `<img src="${esc(photoOf(it))}" alt="" loading="lazy">`
+      : noPhoto(it);
     return `<button class="item${out ? " out" : ""}" data-item="${esc(it.id)}">
       ${img}
       <div class="info">
@@ -78,7 +94,7 @@ export function renderSheet(el, item, sel) {
 
   const blocked = missingChoices(item, sel).length > 0;
   el.innerHTML = `
-    ${item.image ? `<img src="${esc(item.image)}" alt="">` : ""}
+    ${photoOf(item) ? `<img src="${esc(photoOf(item))}" alt="">` : noPhoto(item, "big")}
     <h2>${esc(item.name)}</h2>
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ""}
     ${variations}${groups}

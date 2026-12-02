@@ -161,3 +161,13 @@ select:focus, input:focus { outline: 3px solid var(--butter); outline-offset: 1p
   .items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .item .name { font-size: 16px; }
 }
+
+/* No photo yet: branded card with a joke (kiosk-ui.js noPhoto) */
+.item .noimg, .sheet .noimg { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; box-sizing: border-box; text-align: center; overflow: hidden; background: #EDE3CC; color: #1F1A14; }
+.item .noimg::before, .sheet .noimg::before { content: ""; position: absolute; inset: 0; background: url(hero-bg.jpg) center 60% / cover no-repeat; opacity: .13; }
+.noimg > * { position: relative; }
+.noimg .soon-line { font-family: var(--display, "BBL Lab", sans-serif); font-weight: 700; text-transform: lowercase; font-size: clamp(17px, 5.2vw, 24px); line-height: 1.15; }
+.noimg .hl { background: linear-gradient(to bottom, transparent 18%, #F4B931 18% 94%, transparent 94%); padding: 0 .12em; }
+.noimg .soon-sub { font-size: 12px; letter-spacing: .04em; color: #5A5045; }
+.sheet .noimg.big { width: 100%; height: 200px; border-radius: 18px; border: 2px solid #1F1A14; margin-bottom: 12px; }
+.sheet .noimg.big .soon-line { font-size: 34px; }
