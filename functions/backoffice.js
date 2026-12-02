@@ -273,7 +273,52 @@ async function handle(req) {
     try { return await require("./report").send(require("./report").todayKey(), true); }
     catch (e) { if (e instanceof BOError) throw e; throw new BOError("Test didn't send: " + String(e.message || e).slice(0, 220)); }
   }
+  if (b.action === "billRead") return billRead(b.files);
+  if (b.action === "fees") return cardFees(String(b.from || ""), String(b.to || ""));
   throw new BOError("Unknown action.");
+}
+
+// ---------- bills (rent, insurance, utilities…) ----------
+// The P&L categories a bill can go to. "cogs" ones are cost of goods; the rest follow the
+// restaurant-standard layout: operating expenses, occupancy, and items that aren't P&L expenses.
+const BILL_CATS = [
+  ["Rent", "occupancy"], ["CAM / common area fees", "occupancy"], ["Insurance", "occupancy"], ["Property taxes", "occupancy"],
+  ["Utilities", "operating"], ["Phone & internet", "operating"], ["Repairs & maintenance", "operating"], ["Smallwares & small equipment", "operating"],
+  ["Cleaning & supplies", "operating"], ["Marketing & advertising", "operating"], ["Software & subscriptions", "operating"], ["Delivery app fees", "operating"],
+  ["Card processing fees", "operating"], ["Accounting & legal", "operating"], ["Licenses & permits", "operating"], ["Pop-up & event fees", "operating"],
+  ["Vehicle & fuel", "operating"], ["Uniforms", "operating"], ["Bank fees", "operating"], ["Office & admin", "operating"], ["Meals & travel", "operating"],
+  ["Food purchases (not on an invoice)", "cogs"], ["Paper & packaging", "cogs"], ["Other operating", "operating"],
+  ["Loan interest", "other"], ["Big equipment purchase (ask accountant)", "notpl"], ["Loan principal payment", "notpl"], ["Owner draw / personal", "notpl"],
+];
+async function billRead(files) {
+  const cats = BILL_CATS.map((c) => c[0]);
+  const schema = { type: "OBJECT", properties: {
+    vendor: { type: "STRING" }, date: { type: "STRING", description: "Bill or receipt date YYYY-MM-DD" }, dueDate: { type: "STRING", description: "Due date YYYY-MM-DD if shown" },
+    total: { type: "NUMBER", description: "Total amount due or paid, in dollars" }, servicePeriod: { type: "STRING", description: "Service period if shown, e.g. Nov 1-30" },
+    description: { type: "STRING", description: "Short plain description, e.g. December rent, electric bill" },
+    category: { type: "STRING", enum: cats },
+  }, required: ["vendor", "total", "category"] };
+  const out = await require("./docreader").read(files, "This is a bill, statement or receipt for a small restaurant/food business. Read the vendor, bill date, due date, total and service period, write a short description, and pick the best category. Never guess an amount that isn't printed. Dates as YYYY-MM-DD.", schema);
+  const ok = (x) => (/^\d{4}-\d{2}-\d{2}$/.test(x || "") ? x : "");
+  return { vendor: String(out.vendor || "").slice(0, 60), date: ok(out.date), dueDate: ok(out.dueDate), total: Math.round((Number(out.total) || 0) * 100) / 100, servicePeriod: String(out.servicePeriod || "").slice(0, 40), description: String(out.description || "").slice(0, 120), category: cats.includes(out.category) ? out.category : "Other operating", categories: BILL_CATS };
+}
+
+// Square card processing fees on payments in a date range (shown on the P&L automatically).
+async function cardFees(from, to) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new BOError("Pick a valid date range.");
+  const begin = startOfDay(from).toISOString(), end = new Date(startOfDay(to).getTime() + 86400000).toISOString();
+  let cursor, pages = 0, fees = 0, count = 0;
+  do {
+    const q = new URLSearchParams({ begin_time: begin, end_time: end, limit: "100", ...(cursor ? { cursor } : {}) });
+    const d = await square("GET", "/payments?" + q.toString());
+    for (const p of d.payments || []) {
+      if (p.status !== "COMPLETED") continue;
+      for (const f of p.processing_fee || []) fees += cents(f.amount_money);
+      count++;
+    }
+    cursor = d.cursor; pages++;
+  } while (cursor && pages < 60);
+  return { from, to, fees, payments: count, partial: Boolean(cursor) };
 }
 
 // One pop-up day: sales and labor at the Pop Ups location only.
@@ -284,4 +329,4 @@ async function popupStats(date) {
   return { date, sales: s.days.reduce((a, d) => a + d.sales, 0), orders: s.days.reduce((a, d) => a + d.orders, 0), tips: s.days.reduce((a, d) => a + (d.tips || 0), 0), items: s.items, labor: lab ? { hours: Math.round(lab.hours * 10) / 10, cents: lab.cents, overtime: lab.overtime, taxes: lab.taxes, missingRates: lab.missingRates } : null };
 }
 
-module.exports = { orderParts, handle, BOError, sales, startOfDay, dayOf, popupStats, POP_UPS };
+module.exports = { BILL_CATS, orderParts, handle, BOError, sales, startOfDay, dayOf, popupStats, POP_UPS };
