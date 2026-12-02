@@ -31,6 +31,7 @@ function read(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.p
 function show(name) {
   SCREENS.forEach((s) => $(s).classList.toggle("hide", s !== name));
   S.screen = name;
+  document.body.classList.toggle("on-attract", name === "attract");
   window.scrollTo(0, 0);
 }
 async function api(path, body) {
