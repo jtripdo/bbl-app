@@ -411,7 +411,8 @@ async function onOrder(order) {
   const fees = (order.line_items || []).filter((li) => li.name === "Delivery fee").reduce((a, li) => a + cents(li.total_money), 0);
   const base = cents(n.total_money || order.total_money) - cents(n.tax_money || order.total_tax_money) - cents(n.tip_money || order.total_tip_money) - fees;
   const appDouble = meta.app === "1" && meta.appDouble === "1";
-  const mult = order.location_id === POP_UPS || appDouble ? 2 : 1;
+  const atPopup = order.location_id === POP_UPS || meta.popup === "1"; // Pasta Packs pop-ups are under the Pasta Packs location
+  const mult = atPopup || appDouble ? 2 : 1;
   const pts = Math.max(0, Math.floor(base / 100) * POINTS_PER_DOLLAR * mult);
   let referral = null;
   await db().runTransaction(async (t) => {
@@ -426,7 +427,7 @@ async function onOrder(order) {
     // (all reads above, writes below)
     let delta = pts;
     let life = pts;
-    ledger(t, p, pts, order.location_id === POP_UPS ? "Order at a pop-up (double points)" : appDouble ? "App order (double points)" : "Order", { orderId: order.id }, `ord_${order.id}`);
+    ledger(t, p, pts, atPopup ? "Order at a pop-up (double points)" : appDouble ? "App order (double points)" : "Order", { orderId: order.id }, `ord_${order.id}`);
     if (meta.loyaltyRedeem === "1") {
       delta -= REWARD_POINTS;
       ledger(t, p, -REWARD_POINTS, `Redeemed: ${REWARD_NAME}`, { orderId: order.id }, `red_${order.id}`);

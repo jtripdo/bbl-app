@@ -45,7 +45,9 @@ function toTicket(order) {
   const d = f.pickup_details || f.delivery_details || f.shipment_details || {};
   return {
     squareOrderId: order.id,
-    locationId: order.location_id || "",
+    // A pop-up at Pasta Packs is placed under the Pop Ups location but cooked in the Pasta Packs kitchen.
+    locationId: (order.metadata && order.metadata.kds) || order.location_id || "",
+    squareLocationId: order.location_id || "",
     label: order.ticket_name || order.reference_id || order.id.slice(-4).toUpperCase(),
     source: (order.source && order.source.name) || "In person",
     customer: (d.recipient && d.recipient.display_name) || "",
@@ -69,7 +71,8 @@ function toTicket(order) {
 async function syncOrder(db, order, timing = {}) {
   if (!order || !order.id) return;
   const ref = db.collection("kdsOrders").doc(order.id);
-  const locName = await locationName(order.location_id);
+  const kds = order.metadata && order.metadata.kds;
+  const locName = kds && kds !== order.location_id ? `${await locationName(kds)} (pop-up)` : await locationName(order.location_id);
 
   await db.runTransaction(async (t) => {
     const snap = await t.get(ref);
