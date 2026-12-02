@@ -24,6 +24,7 @@ import {showPhoneAlerts,listenForeground} from './phone.js';
 import {showQuotes} from './quotes.js';
 import {showGifts} from './gifts.js';
 import {showAppSpecials} from './appspecials.js';
+import {showMarketing} from './marketing.js?v=20261202a';
 import {mountOrderSwitch} from './orderswitch.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL} from './backoffice.js';
@@ -36,7 +37,7 @@ function renderBar(){
 
 // Page access by role (set by owners on the Team screen). Owners see everything.
 const PAGE_OF={parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealprep',mpparhist:'mealprep',load:'events',popload:'events',poptemplate:'events',bo:'backoffice',boinv:'backoffice',boinvnew:'backoffice',boprod:'backoffice',borec:'backoffice',borecedit:'backoffice',bocount:'backoffice',bopl:'backoffice',boforecast:'backoffice',boorder:'backoffice',bocater:'backoffice',boquote:'backoffice',bopop:'backoffice',bofb:'backoffice',boardset:'website',prepitems:'labels'};
-const MANAGER_ONLY=['people','backoffice','website','appspecials'];
+const MANAGER_ONLY=['people','backoffice','website','appspecials','marketing'];
 export const canSee=p=>S.role==='owner'||((S.access&&S.access[p])||(MANAGER_ONLY.includes(p)?['manager']:['manager','staff'])).includes(S.role);
 
 // Home screen: grouped into Every shift / Team / Manager. Hubs group pages that belong together.
@@ -48,7 +49,7 @@ const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[
 const SECTIONS=[
   ['Every shift',[['checklists','check','Checklists'],['prephub','chef','Prep'],['par','box','Par Sheets'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
   ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Training']]],
-  ['Business',[['backoffice','chart','Back Office'],['loyalty','star','Rewards'],['gifts','gift','Gift Cards'],['appspecials','phone','App Specials'],['website','globe','Website'],['people','users','Team']]],
+  ['Business',[['marketing','megaphone','Marketing'],['backoffice','chart','Back Office'],['loyalty','star','Rewards'],['gifts','gift','Gift Cards'],['appspecials','phone','App Specials'],['website','globe','Website'],['people','users','Team']]],
   ['Setup',[['alerts','bell','Phone Alerts'],['mode','tablet','Device Mode']]]
 ];
 const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);
@@ -86,7 +87,7 @@ function go(v,arg,title){
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
     popload:()=>showPopLoad(arg,title),
     poptemplate:()=>showList(TEMPLATE,'Pop-up Load Out Template',{key:'template',back:'events',ph:'Add an item every pop-up needs',note:'Every pop-up gets these items on its Load Out Sheet. Mark items "Not needed" on a single pop-up instead of removing them here.'})
-  ,appspecials:showAppSpecials};
+  ,appspecials:showAppSpecials,marketing:showMarketing};
   (views[v]||showDash)();
 }
 
@@ -115,6 +116,8 @@ onAuthStateChanged(auth,async user=>{
   S.me=prof.name;S.uid=user.uid;S.role=prof.role||'staff';S.username=prof.username;S.access=prof.access||null;
   if(inviteCode()){try{history.replaceState(null,'',location.pathname);}catch(e){}}
   listenForeground();
-  go((new URLSearchParams(location.search).get('gbp')||new URLSearchParams(location.search).get('ig'))?'website':canSee('today')?'today':'dash');
+  const qs=new URLSearchParams(location.search),jump=qs.get('go');
+  if(jump==='marketing'&&canSee('marketing')){try{history.replaceState(null,'',location.pathname);}catch(e){}go('marketing');return;}
+  go((qs.get('gbp')||qs.get('ig'))?'website':canSee('today')?'today':'dash');
 });
 // END
