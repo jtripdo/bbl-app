@@ -15,31 +15,42 @@ export function showEvents(){
   <div class="two"><span class="mut small" style="align-self:center">Repeat</span><select id="erep" style="margin:0"><option value="">Doesn't repeat</option><option value="w1">Every week</option><option value="w2">Every 2 weeks</option><option value="mw">Every month (same weekday)</option><option value="md">Every month (same date)</option></select></div>
   <div class="two" id="erepEnd" hidden><span class="mut small" style="align-self:center">Repeat until</span><input id="eunt" type="date" aria-label="Repeat until"></div>
   <p class="mut small" id="erepMsg" style="margin:4px 0"></p>
-  <button class="btn" id="ea">Add event</button></div></details><div id="ev"></div><details class="add" style="margin-top:14px"><summary>Past events (last 60 days)</summary><div id="past"></div></details>`);
+  <button class="btn" id="ea">Add event</button></div></details>${S.role==='owner'||S.role==='manager'?`<details class="add" id="pmBox"><summary>Pop-up special items</summary><div><p class="mut small">Items you check here only show at pop-ups where you turn them on (on each pop-up below). Everything else is on every pop-up's menu. Items must be available at the Pop Ups location in Square to show up here.</p><div id="pmList"><p class="mut small">Loading the pop-up menu…</p></div><button class="btn" id="pmSave">Save</button><p class="small" id="pmMsg"></p></div></details>`:''}<div id="ev"></div><details class="add" style="margin-top:14px"><summary>Past events (last 60 days)</summary><div id="past"></div></details>`);
   if($('#slotSave')){
     growthApi('slotsGet').then(r=>{$('#slotN').value=r.perSlot||0;$('#slotMsg').textContent=r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit right now.';}).catch(()=>{});
     $('#slotSave').onclick=async()=>{try{const r=await growthApi('slotsSet',{perSlot:$('#slotN').value});$('#slotMsg').innerHTML=`<span class="good">Saved. ${r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit.'}</span>`;}catch(e){$('#slotMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
   }
-  let evList=[];
-  sub(onSnapshot(collection(db,'events'),s=>{
+  let evList=[],LIMITED=[],prefillExtras=[],lastSnap=null;
+  // Pop-up special items (managers): which items only show at pop-ups you pick.
+  if($('#pmBox'))growthApi('popupMenuGet').then(r=>{
+    const lim=new Set(r.limited||[]);LIMITED=(r.items||[]).filter(i=>lim.has(i.id));if(lastSnap)lastSnap();
+    $('#pmList').innerHTML=(r.items||[]).length?r.items.map(i=>`<label class="ib" style="gap:8px;margin:6px 0;display:flex"><input type="checkbox" data-pm="${esc(i.id)}" ${lim.has(i.id)?'checked':''} style="width:auto;margin:0"> ${esc(i.name)}</label>`).join(''):'<p class="mut small">No items on the Pop Ups menu in Square yet.</p>';
+    $('#pmSave').onclick=async()=>{const ids=[...document.querySelectorAll('[data-pm]:checked')].map(x=>x.dataset.pm);
+      try{await growthApi('popupMenuSet',{limited:ids});LIMITED=(r.items||[]).filter(i=>ids.includes(i.id));if(lastSnap)lastSnap();$('#pmMsg').innerHTML='<span class="good">Saved. Turn them on for a pop-up with the buttons on that pop-up below.</span>';}
+      catch(x){$('#pmMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}};
+  }).catch(e=>{$('#pmList').innerHTML=`<p class="bad small">${esc(e.message)}</p>`;});
+  sub(onSnapshot(collection(db,'events'),s=>{lastSnap=()=>draw(s);draw(s);}));
+  function draw(s){
     const t=today();
     evList=s.docs.map(dd);
     clearTimeout(window._bblAuto);window._bblAuto=setTimeout(()=>autoSchedule(evList).catch(()=>{}),2500); // Instagram auto-posts
     const rows=s.docs.map(dd).filter(e=>e.active!==false&&e.date&&e.date>=t).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
     $('#ev').innerHTML=rows.length?rows.map(e=>`<div class="card"><div><span class="mut small">${dlabel(e.date)}${e.time?' · '+t12(e.time):''}${e.endTime?' – '+t12(e.endTime):''}</span> ${e.date===t?'<span class="tag today">TODAY</span>':''} ${e.seriesId?'<span class="tag">🔁 REPEATS</span>':''} ${e.popup?'<span class="tag">ON WEBSITE</span>':''} ${e.popup?(e.preorder===false?'<span class="tag">WALK-UP ONLY</span>':'<span class="tag">PRE-ORDERS ON</span>'):''}</div>
     <h3 style="margin:4px 0">${esc(e.title)}</h3>
-    ${e.location?`<div class="ib mut">${icon('pin',16)} ${esc(e.location)}</div>`:''}${e.notes?`<div class="mut small">${esc(e.notes)}</div>`:''}
+    ${e.location?`<div class="ib mut">${icon('pin',16)} ${esc(e.location)}</div>`:''}${e.popup&&LIMITED.length?`<div class="small" style="margin-top:6px">Special items here: ${LIMITED.map(it=>{const on=(e.extraItems||[]).includes(it.id);return `<button class="btn ${on?'':'ghost '}sm" data-xi="${e.id}" data-item="${esc(it.id)}" style="margin:2px">${on?'✓ ':''}${esc(it.name)}</button>`;}).join('')}</div>`:''}${e.notes?`<div class="mut small">${esc(e.notes)}</div>`:''}
     <div style="margin-top:8px"><button class="btn sm" data-go="${e.popup?'popload':'load'}" data-arg="${e.id}" data-title="${esc(e.title)}">Load Out Sheet</button>${!e.catering?` <button class="btn ghost sm" data-ig="${e.id}">📸 Instagram post</button>`:''} <button class="link" data-pop="${e.id}" data-on="${e.popup?1:0}">${e.popup?'Hide from website':'Show on website'}</button>${e.popup?` <button class="link" data-pre="${e.id}" data-on="${e.preorder===false?0:1}">${e.preorder===false?'Turn on pre-orders':'Turn off pre-orders'}</button>`:''}  <button class="link" data-rpt="${e.id}">Repeat…</button> <button class="link" data-rme="${e.id}">Remove</button></div></div>`).join(''):'<p class="mut center">No upcoming events. Add one above.</p>';
     const cut=new Date(Date.now()-60*864e5).toLocaleDateString('en-CA');
     const past=s.docs.map(dd).filter(e=>e.active!==false&&e.date&&e.date<t&&e.date>=cut).sort((a,b)=>b.date.localeCompare(a.date));
     $('#past').innerHTML=past.length?past.map(e=>`<div class="card"><span class="mut small">${dlabel(e.date)}</span><h3 style="margin:4px 0">${esc(e.title)}</h3><button class="btn sm" data-go="${e.popup?'popload':'load'}" data-arg="${e.id}" data-title="${esc(e.title)}">Load Out Sheet</button></div>`).join(''):'<p class="mut small">No past events.</p>';
-  }));
+  }
   $('#ev').addEventListener('click',e=>{const g=e.target.closest('[data-ig]');if(g){const ev=evList.find(x=>x.id===g.dataset.ig);if(ev)showPostMaker(ev);}});
   $('#ev').onclick=e=>{
     const p=e.target.closest('[data-pop]');
     if(p){const on=p.dataset.on!=='1';updateDoc(doc(db,'events',p.dataset.pop),on?{popup:true,needsAnnounce:true}:{popup:false});return;}
     const pr=e.target.closest('[data-pre]');
     if(pr){updateDoc(doc(db,'events',pr.dataset.pre),{preorder:pr.dataset.on!=='1'});return;}
+    const xi=e.target.closest('[data-xi]');
+    if(xi){const ev=evList.find(x=>x.id===xi.dataset.xi);if(!ev)return;const cur=new Set(ev.extraItems||[]);cur.has(xi.dataset.item)?cur.delete(xi.dataset.item):cur.add(xi.dataset.item);updateDoc(doc(db,'events',ev.id),{extraItems:[...cur]});return;}
     const rp=e.target.closest('[data-rpt]');
     if(rp){const ev=evList.find(x=>x.id===rp.dataset.rpt);if(ev)repeatFrom(ev);return;}
     const r=e.target.closest('[data-rme]');
@@ -62,7 +73,7 @@ export function showEvents(){
     $('#et').value=ev.title||'';$('#etm').value=ev.time||'';$('#ete').value=ev.endTime||'';$('#el').value=ev.location||'';$('#en').value=ev.notes||'';
     $('#epu').checked=!!ev.popup;$('#epre').checked=ev.preorder!==false;
     const[y,m,d]=ev.date.split('-').map(Number);$('#ed').value=new Date(Date.UTC(y,m-1,d)+7*864e5).toISOString().slice(0,10);
-    $('#erep').value='w1';$('#eunt').value='';showRep();box.scrollIntoView({behavior:'smooth'});
+    prefillExtras=ev.extraItems||[];$('#erep').value='w1';$('#eunt').value='';showRep();box.scrollIntoView({behavior:'smooth'});
   };
   $('#ea').onclick=()=>{
     const title=$('#et').value.trim(),date=$('#ed').value;
@@ -72,10 +83,10 @@ export function showEvents(){
     if(rule&&dates.length<2){alert('Pick a "Repeat until" date after the first date.');return;}
     if(rule&&!confirm(`Add ${dates.length} dates, ${dlabel(dates[0])} through ${dlabel(dates[dates.length-1])}?`))return;
     const seriesId=rule?Date.now().toString(36)+Math.random().toString(36).slice(2,6):null;
-    const base={title,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,preorder:$('#epre').checked,by:S.me,active:true};
+    const base={extraItems:prefillExtras,title,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,preorder:$('#epre').checked,by:S.me,active:true};
     // Only the first date of a series sends the "new pop-up" email, so customers don't get one per date.
     dates.forEach((d,i)=>addDoc(collection(db,'events'),{...base,date:d,needsAnnounce:base.popup&&i===0,...(seriesId?{seriesId,repeat:rule}:{}),at:serverTimestamp()}));
-    ['et','ed','etm','ete','el','en','eunt'].forEach(i=>$('#'+i).value='');$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';
+    prefillExtras=[];['et','ed','etm','ete','el','en','eunt'].forEach(i=>$('#'+i).value='');$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';
     $('#et').closest('details').open=false;
   };
 }

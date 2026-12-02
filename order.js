@@ -48,6 +48,26 @@ let wantLoc = (() => {
 // Pop-up details (dates, places, pickup times) come from the server, built from the pop-up calendar.
 const wantDate = new URLSearchParams(location.search).get("date") || "";
 let chosenPopup = "";
+// Pop-up special items: some items only show at the pop-ups that include them.
+const curPopup = () => (S.store && S.store.popups || []).find((p) => p.id === chosenPopup) || (S.store && S.store.asap ? null : (S.store && S.store.nextPop));
+const itemAllowed = (it) => {
+  if (!S.store || S.store.id !== POP_UPS || !S.menu) return true;
+  const limited = S.menu.popupLimited || [];
+  if (!limited.includes(it.id)) return true;
+  const pop = curPopup();
+  return !!(pop && (pop.extras || []).includes(it.id));
+};
+// Drops cart lines that aren't on the chosen pop-up's menu. Returns their names.
+function pruneCart() {
+  const gone = [];
+  S.cart = S.cart.filter((l) => {
+    const it = S.menu && S.menu.items.find((i) => i.variations.some((v) => v.id === l.variationId));
+    if (it && !itemAllowed(it)) { gone.push(it.name); return false; }
+    return true;
+  });
+  if (gone.length) saveCart();
+  return [...new Set(gone)];
+}
 
 function withPopupPlace(store) {
   if (!store || store.id !== POP_UPS) return store;
@@ -110,6 +130,7 @@ async function selectStore(store) {
   S.store = store;
   S.cart = load(`bbl-cart-${store.id}`, []);
   const pops = store.popups || [];
+  if (store.id === POP_UPS && pops.length && !pops.some((p) => p.id === chosenPopup)) chosenPopup = (pops.find((p) => p.date === wantDate) || pops[0]).id;
   $("storeName").textContent = store.id === POP_UPS
     ? (pops.length > 1 ? "Pop-ups · pre-order" : `Pop-up · ${store.address || ""}`)
     : store.name;
@@ -124,6 +145,7 @@ async function selectStore(store) {
     // Drop cart lines whose items are gone.
     const ids = new Set(S.menu.items.flatMap((i) => i.variations.filter((v) => !v.soldOut).map((v) => v.id)));
     S.cart = S.cart.filter((l) => ids.has(l.variationId));
+    pruneCart();
     drawMenu();
     if (pendingReorder && pendingReorder.locationId === store.id) {
       const lines = pendingReorder.cart; pendingReorder = null;
@@ -147,8 +169,10 @@ $("changeStore").addEventListener("click", loadStores);
 
 // ---------- menu ----------
 function drawMenu() {
-  ui.renderCats($("cats"), S.menu.categories, S.cat);
-  ui.renderItems($("items"), S.menu.items.filter((i) => !S.cat || i.categoryId === S.cat));
+  const cats = S.menu.categories.filter((c) => S.menu.items.some((i) => i.categoryId === c.id && itemAllowed(i)));
+  if (cats.length && !cats.some((c) => c.id === S.cat)) S.cat = cats[0].id;
+  ui.renderCats($("cats"), cats, S.cat);
+  ui.renderItems($("items"), S.menu.items.filter((i) => (!S.cat || i.categoryId === S.cat) && itemAllowed(i)));
   drawCartBar();
 }
 function drawCartBar() {
@@ -269,7 +293,12 @@ async function goCheckout() {
       $("pickupWhere").innerHTML = `<b>Which pop-up?</b>
         <select id="popupSel" style="margin-top:8px">${pops.map((p) =>
           `<option value="${ui.esc(p.id)}" ${p.id === chosenPopup ? "selected" : ""}>${ui.esc(p.day)} · ${ui.esc(p.place || p.title)} (${ui.esc(p.hours)})</option>`).join("")}</select>`;
-      $("popupSel").addEventListener("change", (e) => { chosenPopup = e.target.value; fillPopupTimes(); });
+      $("popupSel").addEventListener("change", (e) => {
+        chosenPopup = e.target.value;
+        const gone = pruneCart();
+        if (gone.length) { drawCart(); show("cart"); $("cartLines").insertAdjacentHTML("afterbegin", `<p class="muted small">${ui.esc(gone.join(", "))} ${gone.length > 1 ? "aren't" : "isn't"} on the menu at that pop-up, so we took ${gone.length > 1 ? "them" : "it"} out.</p>`); return; }
+        fillPopupTimes();
+      });
       fillPopupTimes();
     } else {
       $("pickupWhere").innerHTML = `<b>${ui.esc(S.store.name)}</b>${S.store.address ? `<div class="muted small">${ui.esc(S.store.address)}</div>` : ""}`;

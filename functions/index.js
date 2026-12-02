@@ -145,7 +145,8 @@ exports.kioskMenu = onRequest({ cors: true }, async (req, res) => {
     const loc = String(req.query.loc || "");
     if (!(await checkLocation(loc))) return res.status(400).json({ error: "Unknown location" });
     res.set("Cache-Control", "no-store");
-    res.json(await kiosk.getMenu(loc));
+    const menu = await kiosk.getMenu(loc);
+    res.json(loc === online.POP_UPS ? { ...menu, popupLimited: await online.popupLimited() } : menu);
   } catch (err) {
     logger.error("Kiosk menu failed", { err: err.message });
     res.status(500).json({ error: "Menu is unavailable right now." });
@@ -452,6 +453,8 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (b.action === "appSpecialDelete") return res.json(await appSpecials.remove(b.id));
     if (b.action === "appSpecialEnd") return res.json(await appSpecials.endNow(b.id));
     if (b.action === "igVideoPart") return res.json(await insta.videoPart(b));
+    if (b.action === "popupMenuGet") { const m = await kiosk.getMenu(online.POP_UPS); return res.json({ limited: await online.popupLimited(), items: m.items.map((i) => ({ id: i.id, name: i.name })) }); }
+    if (b.action === "popupMenuSet") return res.json(await online.setPopupLimited(b.limited));
     if (b.action === "igSave") return res.json(await insta.save(b, who));
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
