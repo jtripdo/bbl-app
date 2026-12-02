@@ -69,8 +69,8 @@ const findProd=(list,name)=>{const n=String(name||'').trim().toLowerCase();retur
 
 // Units: recipes can be written in grams (or cups, tsp…) while invoices buy by the lb (or qt, gal…).
 // Weight converts to weight and volume to volume; anything else (each, case, slice) must match.
-const UNITS={each:['n',1],dozen:['n',12],g:['w',1],kg:['w',1000],oz:['w',28.3495],lb:['w',453.592],ml:['v',1],l:['v',1000],tsp:['v',4.92892],tbsp:['v',14.7868],cup:['v',236.588],floz:['v',29.5735],pt:['v',473.176],qt:['v',946.353],gal:['v',3785.41]};
-const ALIAS={'#':'lb',ea:'each',each:'each',pc:'each',pcs:'each',piece:'each',pieces:'each',doz:'dozen',dz:'dozen',cs:'case',cases:'case',bags:'bag',bg:'bag',bx:'box',boxes:'box',gram:'g',grams:'g',gr:'g',kilo:'kg',kilos:'kg',kilogram:'kg',kilograms:'kg',ounce:'oz',ounces:'oz',lbs:'lb',pound:'lb',pounds:'lb',milliliter:'ml',milliliters:'ml',liter:'l',liters:'l',litre:'l',litres:'l',teaspoon:'tsp',teaspoons:'tsp',tablespoon:'tbsp',tablespoons:'tbsp',tbs:'tbsp',cups:'cup',c:'cup','fl oz':'floz','fl. oz':'floz','fluid ounce':'floz','fluid ounces':'floz',pint:'pt',pints:'pt',quart:'qt',quarts:'qt',qts:'qt',gallon:'gal',gallons:'gal',gals:'gal'};
+const UNITS={each:['n',1],slice:['n',1],dozen:['n',12],g:['w',1],kg:['w',1000],oz:['w',28.3495],lb:['w',453.592],ml:['v',1],l:['v',1000],tsp:['v',4.92892],tbsp:['v',14.7868],cup:['v',236.588],floz:['v',29.5735],pt:['v',473.176],qt:['v',946.353],gal:['v',3785.41]};
+const ALIAS={slices:'slice',slc:'slice',sl:'slice',ct:'each',count:'each','#':'lb',ea:'each',each:'each',pc:'each',pcs:'each',piece:'each',pieces:'each',doz:'dozen',dz:'dozen',cs:'case',cases:'case',bags:'bag',bg:'bag',bx:'box',boxes:'box',gram:'g',grams:'g',gr:'g',kilo:'kg',kilos:'kg',kilogram:'kg',kilograms:'kg',ounce:'oz',ounces:'oz',lbs:'lb',pound:'lb',pounds:'lb',milliliter:'ml',milliliters:'ml',liter:'l',liters:'l',litre:'l',litres:'l',teaspoon:'tsp',teaspoons:'tsp',tablespoon:'tbsp',tablespoons:'tbsp',tbs:'tbsp',cups:'cup',c:'cup','fl oz':'floz','fl. oz':'floz','fluid ounce':'floz','fluid ounces':'floz',pint:'pt',pints:'pt',quart:'qt',quarts:'qt',qts:'qt',gallon:'gal',gallons:'gal',gals:'gal'};
 const normU=u=>{const x=String(u||'').trim().toLowerCase().replace(/\.$/,'');return ALIAS[x]||x;};
 const UNIT_LABEL={floz:'fl oz',l:'L',ml:'mL'};const uLabel=u=>UNIT_LABEL[u]||u;
 // An invoice amount → the product's own unit. Packs (case, bag…) use the product's pack size.
@@ -317,11 +317,13 @@ function shrink(file){
 // ---------- Products & prices ----------
 // "How you bought it": 1 bag of 25 lb for $18.99 → $0.76/lb, and the bag size is remembered.
 const boughtHtml=(pre,p={})=>`<div class="bought"><div class="mut small" style="margin:8px 0 4px"><b>How you bought it</b> (optional)</div>
-  <div style="display:grid;grid-template-columns:48px 1fr 18px 64px 1fr;gap:5px;align-items:center"><input id="${pre}c" inputmode="decimal" value="1"><input id="${pre}k" placeholder="bag, case… or blank" maxlength="12" value="${esc(p.packName||'')}"><span class="small center">of</span><input id="${pre}s" inputmode="decimal" placeholder="25" value="${p.packQty||''}"><input id="${pre}u" placeholder="lb, each, qt" maxlength="12" value="${esc(p.unit||'')}"></div>
+  <div style="display:grid;grid-template-columns:44px 1fr 18px 82px 1fr;gap:5px;align-items:center"><input id="${pre}c" inputmode="decimal" value="1"><input id="${pre}k" placeholder="bag, case… or blank" maxlength="12" value="${esc(p.packName||'')}"><span class="small center">of</span><input id="${pre}s" placeholder="25 or 4x120" value="${p.packQty||''}"><input id="${pre}u" placeholder="lb, each, qt" maxlength="12" value="${esc(p.unit||'')}"></div>
   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-top:5px"><input id="${pre}p" inputmode="decimal" placeholder="$ paid"><input id="${pre}d" type="date" value="${today()}"><input id="${pre}v" placeholder="Where (optional)" maxlength="40"></div>
   <div id="${pre}o" class="small mut" style="margin-top:4px"></div></div>`;
+// "4x120" (4 packages of 120 slices) = 480. Also 4 x 120, 4*120, 4×120 and 6/10 (6 bags of 10 lb).
+const sizeOf=v=>{const parts=String(v||'').split(/\s*[x×*\/]\s*/i).map(x=>num(x)).filter(x=>x>0);return parts.length?parts.reduce((a,b)=>a*b,1):0;};
 function boughtRead(pre){
-  const n=num($('#'+pre+'c').value)||1,pk=normU($('#'+pre+'k').value),sz=num($('#'+pre+'s').value),u=normU($('#'+pre+'u').value),paid=num($('#'+pre+'p').value);
+  const n=num($('#'+pre+'c').value)||1,pk=normU($('#'+pre+'k').value),sz=sizeOf($('#'+pre+'s').value),u=normU($('#'+pre+'u').value),paid=num($('#'+pre+'p').value);
   // Always count × size: 24 boxes of 1 lb = 24 lb, whether or not the box/bag name is filled in.
   const qty=n*(sz>0?sz:1);const per=paid>0&&qty>0?Math.round(paid/qty*10000)/10000:0;
   return {pk,sz,u,paid,qty,per,date:$('#'+pre+'d').value||today(),vendor:$('#'+pre+'v').value.trim()};
