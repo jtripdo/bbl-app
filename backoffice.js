@@ -48,7 +48,7 @@ const STYLE=`<style>
 .bo-up{color:#ef8a6f;font-weight:700}.bo-down{color:var(--ok);font-weight:700}
 .good{color:var(--ok)}.warn{color:var(--acc)}.bad{color:#ef8a6f}
 .bo-line{display:grid;grid-template-columns:1fr 78px 92px 30px;gap:6px;align-items:start}
-.bo-line select{grid-column:1/-1;margin:-4px 0 10px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}
+.bo-line select{grid-column:1/-1;margin:-4px 0 10px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}.bo-line select.as{width:100%;max-width:100%;justify-self:stretch;border-color:#F4B931}
 .bo-line input{margin-bottom:6px}
 .bo-ing{display:grid;grid-template-columns:1fr 84px 30px;gap:6px;align-items:start}.bo-ing.u{grid-template-columns:1fr 66px 64px 24px;align-items:center}.bo-ing select.un{padding:8px 4px;font-size:14px;min-width:0}.bo-ing .un{font-size:13px;color:var(--mut,#7a6f5f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bo-chk{display:flex!important;align-items:center;gap:8px;margin-top:10px}.bo-chk input{width:auto!important;margin:0}
 .bo-ing input{margin-bottom:6px}
@@ -65,7 +65,7 @@ function watchProducts(cb){
   sub(onSnapshot(collection(db,'boProducts'),s=>cb(s.docs.map(dd).filter(live).sort(byName))));
 }
 const prodOpts=list=>list.map(p=>`<option value="${esc(p.name)}">`).join('');
-const findProd=(list,name)=>list.find(p=>(p.name||'').toLowerCase()===String(name||'').trim().toLowerCase());
+const findProd=(list,name)=>{const n=String(name||'').trim().toLowerCase();return n?list.find(p=>(p.name||'').toLowerCase()===n)||list.find(p=>(p.aliases||[]).some(a=>a.toLowerCase()===n)):undefined;};
 
 // Units: recipes can be written in grams (or cups, tsp…) while invoices buy by the lb (or qt, gal…).
 // Weight converts to weight and volume to volume; anything else (each, case, slice) must match.
@@ -185,14 +185,21 @@ export function showInvoiceForm(id){
   let prods=[],inv=null;
   $('#idt').value=today();
   const catSel=c=>`<select data-f="cat" aria-label="Section"><option value="">Section…</option>${INV_CATS.map(x=>`<option ${x===c?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  const lineHtml=(l={})=>`<div class="bo-line" data-l data-unit="${esc(l.unit||'')}"><input data-f="name" list="pl" placeholder="Product" maxlength="80" value="${esc(l.name||'')}"><input data-f="qty" inputmode="decimal" placeholder="Qty" value="${l.qty??''}"><input data-f="total" inputmode="decimal" placeholder="$" value="${l.total??''}"><button class="x" data-rml>✕</button>${catSel(l.category||'')}</div>`;
-  const read=()=>[...document.querySelectorAll('[data-l]')].map(r=>({unit:r.dataset.unit||'',name:r.querySelector('[data-f=name]').value.trim(),qty:num(r.querySelector('[data-f=qty]').value),total:num(r.querySelector('[data-f=total]').value),category:r.querySelector('[data-f=cat]').value})).filter(l=>l.name);
+  const lineHtml=(l={})=>`<div class="bo-line" data-l data-unit="${esc(l.unit||'')}"><input data-f="name" list="pl" placeholder="Product" maxlength="80" value="${esc(l.name||'')}"><input data-f="qty" inputmode="decimal" placeholder="Qty" value="${l.qty??''}"><input data-f="total" inputmode="decimal" placeholder="$" value="${l.total??''}"><button class="x" data-rml>✕</button>${catSel(l.category||'')}<select data-f="as" class="as" hidden aria-label="Same product as"></select></div>`;
+  const read=()=>[...document.querySelectorAll('[data-l]')].map(r=>({as:r.querySelector('[data-f=as]').hidden?'':r.querySelector('[data-f=as]').value,unit:r.dataset.unit||'',name:r.querySelector('[data-f=name]').value.trim(),qty:num(r.querySelector('[data-f=qty]').value),total:num(r.querySelector('[data-f=total]').value),category:r.querySelector('[data-f=cat]').value})).filter(l=>l.name);
   const tally=()=>{
     const ls=read();$('#itot').textContent=money(ls.reduce((a,l)=>a+l.total,0));
     const by={};ls.forEach(l=>{const c=l.category||'Not coded';by[c]=(by[c]||0)+l.total;});
     $('#icats').innerHTML=Object.keys(by).length?Object.keys(by).sort().map(c=>`<div class="ih small"><span>${esc(c)}</span><span>${money(by[c])}</span></div>`).join(''):'';
-    const fresh=[...new Set(ls.filter(l=>!findProd(prods,l.name)).map(l=>l.name))];
-    $('#new').innerHTML=fresh.length?'New products will be added: '+fresh.map(esc).join(', ')+'. Check their units under Products & Prices.':'';
+    // A name we haven't bought before: ask if it's another brand of something we already have.
+    document.querySelectorAll('[data-l]').forEach(r=>{const n=r.querySelector('[data-f=name]').value.trim(),sel=r.querySelector('[data-f=as]');const unseen=n&&!findProd(prods,n)&&prods.length;
+      if(!unseen){sel.hidden=true;return;}
+      if(sel.hidden||sel.dataset.for!==n){const keep=sel.value;const words=n.toLowerCase().split(/[^a-z]+/).filter(w=>w.length>2);
+        const ranked=[...prods].map(p=>({p,score:words.filter(w=>(p.name+' '+(p.aliases||[]).join(' ')).toLowerCase().includes(w)).length})).sort((a,b)=>b.score-a.score||a.p.name.localeCompare(b.p.name));
+        sel.innerHTML=`<option value="">🆕 New product: "${esc(n)}"</option><optgroup label="Or another brand of…">${ranked.map(x=>`<option value="${x.p.id}" ${x.p.id===keep?'selected':''}>Another brand of: ${esc(x.p.name)}</option>`).join('')}</optgroup>`;
+        sel.dataset.for=n;sel.hidden=false;}});
+    const fresh=[...new Set(read().filter(l=>!l.as&&!findProd(prods,l.name)).map(l=>l.name))];
+    $('#new').innerHTML=fresh.length?'New products will be added: '+fresh.map(esc).join(', ')+'. If one is just another brand of something you already buy, pick it under that line.':'';
   };
   const addLine=l=>{$('#lines').insertAdjacentHTML('beforeend',lineHtml(l));};
   watchProducts(list=>{prods=list;$('#pl').innerHTML=prodOpts(list);$('#ivs').innerHTML=[...new Set(list.map(p=>p.vendor).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');tally();});
@@ -239,8 +246,11 @@ export function showInvoiceForm(id){
     try{
       const lines=[],changes=[];
       for(const l of ls){
-        let p=findProd(prods,l.name);
-        const unitPrice=Math.round(l.total/l.qty*10000)/10000;
+        let p=l.as?prods.find(x=>x.id===l.as):findProd(prods,l.name);
+        if(p&&l.as&&!findProd([p],l.name)){const al=[...new Set([...(p.aliases||[]),l.name])].slice(0,30);await updateDoc(doc(db,'boProducts',p.id),{aliases:al});p.aliases=al;}
+        // Bought in a different unit than the product (e.g. kg vs lb)? Price it per the product's unit.
+        const k=p&&p.unit&&l.unit?convU(1,p.unit,l.unit):null;
+        const unitPrice=Math.round(l.total/l.qty*(k||1)*10000)/10000;
         if(!p){
           const ref=await addDoc(collection(db,'boProducts'),{name:l.name,unit:l.unit||'',category:l.category||'',vendor,lastPrice:unitPrice,prevPrice:null,lastDate:date,by:S.me,at:serverTimestamp(),active:true});
           p={id:ref.id,name:l.name,unit:'',category:l.category||'',lastPrice:unitPrice,lastDate:date};prods.push(p);
@@ -254,7 +264,7 @@ export function showInvoiceForm(id){
         }
         // The section chosen on the invoice becomes the product's section (Products & Prices groups by it).
         if(l.category&&p.category!==l.category){await updateDoc(doc(db,'boProducts',p.id),{category:l.category});p.category=l.category;}
-        await addDoc(collection(db,'boPrices'),{productId:p.id,price:unitPrice,date,vendor,at:serverTimestamp()});
+        await addDoc(collection(db,'boPrices'),{productId:p.id,price:unitPrice,date,vendor,...(l.name.toLowerCase()!==p.name.toLowerCase()?{brand:l.name}:{}),at:serverTimestamp()});
         lines.push({productId:p.id,name:p.name,qty:l.qty,total:l.total,unitPrice,category:l.category||''});
       }
       const byCat={};lines.forEach(l=>{const c=l.category||'Not coded';byCat[c]=Math.round(((byCat[c]||0)+l.total)*100)/100;});
@@ -295,10 +305,12 @@ export function showProducts(){
         $('#sortMsg').innerHTML=`<span class="good">Sorted ${n}.</span>`;}
       catch(x){$('#sortMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;$('#sortGo').disabled=false;}};
     const cats=[...new Set(list.map(p=>p.category).filter(Boolean))];
-    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}</div>${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>0?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}"><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button></td></tr>`:'');}).join('')+'</table></div>').join('')
+    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}</div>${(p.aliases||[]).length?`<div class="mut small">Also bought as: ${p.aliases.map(esc).join(', ')}</div>`:''}${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>0?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}"><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button>
+      <div class="sec" style="margin-top:10px">Same thing, different brand?</div><div class="mut small">Merge this into the product it's a brand of. Its prices, invoice names and recipes move over, and future invoices with this name count as that product.</div>
+      <select id="mg"><option value="">Merge into…</option>${list.filter(x=>x.id!==p.id).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select> <button class="btn ghost sm" data-mg="${p.id}">Merge</button></td></tr>`:'');}).join('')+'</table></div>').join('')
       :`<p class="mut center">${list.length?'No products match.':'No products yet. They\'re added automatically when you enter an invoice.'}</p>`;
     if(open){
-      getHistory(open).then(h=>{const el=$('#ph');if(el)el.innerHTML=h.length?'<div class="sec" style="margin-top:6px">Price history</div>'+h.map(x=>`<div class="hl ih"><span>${esc(dlabel(x.date))} · ${esc(x.vendor||'')}</span><span>${money(x.price)}</span></div>`).join(''):'No price history yet.';});
+      getHistory(open).then(h=>{const el=$('#ph');if(el)el.innerHTML=h.length?'<div class="sec" style="margin-top:6px">Price history</div>'+h.map(x=>`<div class="hl ih"><span>${esc(dlabel(x.date))} · ${esc(x.vendor||'')}${x.brand?' · '+esc(x.brand):''}</span><span>${money(x.price)}</span></div>`).join(''):'No price history yet.';});
     }
   };
   watchProducts(l=>{list=l;draw();});
@@ -306,6 +318,24 @@ export function showProducts(){
   $('#pl').onclick=async e=>{
     const sv=e.target.closest('[data-sv]'),rm=e.target.closest('[data-rm]'),row=e.target.closest('[data-p]');
     if(sv){const name=$('#en').value.trim();if(!name){alert('Name can\'t be empty.');return;}await updateDoc(doc(db,'boProducts',sv.dataset.sv),{unit:$('#eu').value.trim(),category:$('#ec').value.trim(),name});open=null;draw();return;}
+    const mg=e.target.closest('[data-mg]');
+    if(mg){const to=list.find(x=>x.id===$('#mg').value),from=list.find(x=>x.id===mg.dataset.mg);if(!to||!from){alert('Pick the product to merge into.');return;}
+      if(!confirm(`Merge "${from.name}" into "${to.name}"? "${from.name}" will count as "${to.name}" from now on.`))return;
+      mg.disabled=true;mg.textContent='Merging…';
+      try{
+        const al=[...new Set([...(to.aliases||[]),from.name,...(from.aliases||[])])].filter(a=>a.toLowerCase()!==to.name.toLowerCase()).slice(0,30);
+        const upd={aliases:al};
+        // Keep the newest price of the two as the current price.
+        if((from.lastDate||'')>(to.lastDate||'')&&from.lastPrice){const k=convU(1,to.unit,from.unit);if(k!==null||!from.unit||!to.unit){upd.prevPrice=to.lastPrice??null;upd.lastPrice=Math.round(from.lastPrice*(k||1)*10000)/10000;upd.lastDate=from.lastDate;upd.vendor=from.vendor||to.vendor||'';}}
+        await updateDoc(doc(db,'boProducts',to.id),upd);
+        const ph=await getDocs(query(collection(db,'boPrices'),where('productId','==',from.id)));
+        for(const d of ph.docs)await updateDoc(d.ref,{productId:to.id,brand:from.name});
+        const rs=await getDocs(collection(db,'boRecipes'));
+        for(const d of rs.docs){const ings=d.data().ingredients||[];if(ings.some(i=>i.productId===from.id))await updateDoc(d.ref,{ingredients:ings.map(i=>i.productId===from.id?{...i,productId:to.id,unit:i.unit||from.unit||''}:i)});}
+        await updateDoc(doc(db,'boProducts',from.id),{active:false,mergedInto:to.id});
+        open=to.id;draw();
+      }catch(err){alert('Couldn\'t merge: '+err.message);mg.disabled=false;mg.textContent='Merge';}
+      return;}
     if(rm){if(confirm('Remove this product? Recipes using it will show it as missing.')){await updateDoc(doc(db,'boProducts',rm.dataset.rm),{active:false});open=null;}return;}
     if(row){open=open===row.dataset.p?null:row.dataset.p;draw();}
   };
