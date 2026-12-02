@@ -8,6 +8,7 @@ const MODES=[
   ['team','users','Team app','Checklists, par sheets, prep, chat and events.'],
   ['kds','monitor','Kitchen display','Live order tickets for one location. Staff menu: the Menu button, top right.'],
   ['kiosk','tablet','Customer kiosk','Self-order screen for customers. Staff menu: hold the logo on its start screen for 2 seconds.'],
+  ['clock','clock','Time clock station','Shared iPad at the counter: staff tap their name and 4-number PIN to clock in, take breaks and clock out. To leave: hold "Time Clock" at the top for 2 seconds.'],
   ['board','monitor','Menu board (TV)','Live Square menu with your Instagram photos. Sold-out items update by themselves. Staff menu: tap the screen (or press OK on a remote), then Menu.']
 ];
 
@@ -30,6 +31,7 @@ document.addEventListener('click',e=>{
   if(m==='kds')location.href='kds.html';
   else if(m==='kiosk')location.href='kiosk.html';
   else if(m==='board')location.href='board.html';
+  else if(m==='clock')location.href='app.html?go=station';
   else showMode();
 });
 // END

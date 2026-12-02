@@ -447,6 +447,15 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "clockIn") return res.json(await clock.clockIn(who, b.geo, b.place));
     if (b.action === "clockOut") return res.json(await clock.clockOut(who, b.geo));
     if (b.action === "clockBreak") return res.json(await clock.breakToggle(who));
+    if (b.action === "clockPin") return res.json(await clock.setPin(who.uid, b.pin));
+    // Shared iPad time clock: any signed-in team device; each punch needs that person's PIN.
+    if (b.action === "stationList") return res.json(await clock.stationList());
+    if (b.action === "stationPunch") return res.json(await clock.stationPunch(b));
+    if (["clockFor", "clockPinFor"].includes(b.action)) {
+      if (!mgr) return res.status(403).json({ error: "Managers only." });
+      if (b.action === "clockPinFor") { const t = await clock.person(b.uid); if (who.role !== "owner" && t.role !== "staff") return res.status(403).json({ error: "Only owners can reset a manager's or owner's PIN." }); return res.json(await clock.setPin(t.uid, b.pin)); }
+      return res.json(await clock.punchFor(who, b));
+    }
     if (["clockBoard", "clockFix"].includes(b.action)) {
       if (!mgr) return res.status(403).json({ error: "Managers only." });
       return res.json(b.action === "clockBoard" ? await clock.board(who, b.from, b.to) : await clock.fix(who, b));
