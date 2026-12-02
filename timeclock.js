@@ -91,8 +91,9 @@ function editForm(p){
 function ownerHtml(){
   const st=B.settings;
   return `<details class="card" style="margin-top:14px"><summary><b>Pay rates &amp; settings</b> <span class="small mut">· owners only</span></summary>
-    <div class="sec">Hourly pay</div><p class="small mut">Used for labor cost and the payroll report. Owners' hours aren't counted as staff pay.</p>
-    ${B.team.map(m=>`<div class="ih" style="gap:8px"><span>${esc(m.name)} <span class="small mut">${m.role}</span></span><span style="display:flex;gap:6px;align-items:center">$<input data-rate="${m.uid}" inputmode="decimal" value="${m.rate||''}" style="width:70px" ${m.role==='owner'?'placeholder="owner"':''}>/hr <label class="small" style="display:flex;gap:4px"><input type="checkbox" data-tips="${m.uid}" style="width:auto" ${m.tips?'checked':''}>tips</label></span></div>`).join('')}
+    <div class="sec">Pay</div><p class="small mut">Hourly rate for staff (and whether they share card tips). Owners: salary per week before taxes. It goes on the P&amp;L as owner salaries until the real payroll is recorded. Owners' clocked hours never add hourly pay.</p>
+    ${B.team.map(m=>m.role==='owner'?`<div class="ih" style="gap:8px"><span>${esc(m.name)} <span class="small mut">owner · salary</span></span><span style="display:flex;gap:6px;align-items:center">$<input data-sal="${m.uid}" inputmode="decimal" value="${m.salary||''}" placeholder="0" style="width:80px">/week</span></div>`
+      :`<div class="ih" style="gap:8px"><span>${esc(m.name)} <span class="small mut">${m.role}</span></span><span style="display:flex;gap:6px;align-items:center">$<input data-rate="${m.uid}" inputmode="decimal" value="${m.rate||''}" style="width:70px">/hr <label class="small" style="display:flex;gap:4px"><input type="checkbox" data-tips="${m.uid}" style="width:auto" ${m.tips?'checked':''}>tips</label></span></div>`).join('')}
     <button class="btn sm" id="tcRates" style="margin-top:8px">Save pay</button> <span id="tcRMsg" class="small mut"></span>
     <div class="sec">Pay period</div><label class="small mut">First day of a pay period (every 2 weeks from this date)</label><input type="date" id="tsStart" value="${st.periodStart}">
     <div class="sec">Card tips</div><select id="tsTips"><option value="hours" ${st.tipMethod!=='none'?'selected':''}>Split by hours worked each pay period (staff with "tips" ticked)</option><option value="none" ${st.tipMethod==='none'?'selected':''}>Don't split tips in the app</option></select>
@@ -104,7 +105,7 @@ function ownerHtml(){
 }
 function wireOwner(){
   let spots=[...(B.settings.spots||[])];
-  $('#tcRates').onclick=async()=>{const list=B.team.map(m=>({uid:m.uid,rate:Number(document.querySelector(`[data-rate="${m.uid}"]`).value)||0,tips:document.querySelector(`[data-tips="${m.uid}"]`).checked}));
+  $('#tcRates').onclick=async()=>{const list=B.team.map(m=>m.role==='owner'?{uid:m.uid,salary:Number(document.querySelector(`[data-sal="${m.uid}"]`).value)||0}:{uid:m.uid,rate:Number(document.querySelector(`[data-rate="${m.uid}"]`).value)||0,tips:document.querySelector(`[data-tips="${m.uid}"]`).checked});
     try{await growthApi('clockRates',{list});$('#tcRMsg').textContent='Saved ✓ (applies to shifts from now on)';}catch(e){$('#tcRMsg').textContent=e.message;}};
   const save=async()=>{try{await growthApi('clockSettings',{periodStart:$('#tsStart').value,tipMethod:$('#tsTips').value,accountantEmail:$('#tsAcct').value,spots});$('#tsMsg').textContent='Saved ✓';drawBoard();}catch(e){$('#tsMsg').textContent=e.message;}};
   $('#tsSave').onclick=save;
