@@ -33,7 +33,7 @@ export function noPhoto(it, cls = "") {
 }
 
 // Our own photos for items that don't have one in Square yet (matched by name).
-const OWN_PHOTOS = [[/bacon.*egg.*cheese|\bb\.?e\.?c\b/i, "item-bec.jpg"]];
+const OWN_PHOTOS = [[/^\s*(bacon,? egg,? (&|and) cheese( biscuit)?|b\.?e\.?c\.?)\s*$/i, "item-bec.jpg"]];
 const photoOf = (it) => it.image || (OWN_PHOTOS.find(([re]) => re.test(it.name || "")) || [])[1] || "";
 
 export function renderItems(el, items) {
