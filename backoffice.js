@@ -123,7 +123,7 @@ export function showBO(){
   <div class="grid" style="margin-top:14px">
     <button class="tile" data-go="boinv">Invoices</button>
     <button class="tile" data-go="boprod">Products & Prices</button>
-    <button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bopay">Payroll</button><button class="tile" data-go="bodefs">How numbers work</button>
+    <button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bosales">Other sales</button><button class="tile" data-go="bopay">Payroll</button><button class="tile" data-go="bodefs">How numbers work</button>
     <button class="tile" data-go="bocount">Inventory Count</button>
     <button class="tile" data-go="boorder">Order Guide</button>
     <button class="tile" data-go="bocater">Catering Customers</button>
@@ -437,7 +437,7 @@ async function getHistory(pid){
 // ---------- How numbers are calculated ----------
 export function showNumbersHelp(){
   const D=[
-    ['Net food sales','Square orders marked completed: total after discounts and refunds, minus sales tax and tips. Gift card sales are left out (that food is counted when the card is spent). Catering is included and also shown on its own line.'],
+    ['Net food sales','Square orders marked completed, plus sales outside Square you add in Other sales (catering by check, cash…): total after discounts and refunds, minus sales tax and tips. Gift card sales are left out (that food is counted when the card is spent). Catering is included and also shown on its own line.'],
     ['Orders','Completed Square orders that include food. A gift-card-only sale is not an order.'],
     ['Recipe cost','Each ingredient × its price from your newest invoice, converted to the product\'s unit (grams → lb, cases → lb using the pack size). Batch recipes (like biscuit dough) are costed the same way, then per unit.'],
     ['Waste %','The share of a batch you usually lose. Cost is spread over what\'s left: a $49 batch of 100 biscuits with 5% waste = $49 ÷ 95 = $0.52 a biscuit. Scaling adds the extra so you still end up with the amount you asked for.'],
@@ -752,6 +752,7 @@ export function showPL(){
   };
   const render=(from,to,sales,invs,counts,lab)=>{
     const S$=sales.days.reduce((a,d)=>a+d.sales,0)/100,orders=sales.days.reduce((a,d)=>a+d.orders,0);
+    const OX$=sales.days.reduce((a,d)=>a+(d.outside||0),0)/100,OXC$=sales.days.reduce((a,d)=>a+(d.outsideCatering||0),0)/100;
     const C$=sales.days.reduce((a,d)=>a+(d.catering||0),0)/100,G$=sales.days.reduce((a,d)=>a+(d.giftCards||0),0)/100,T$=sales.days.reduce((a,d)=>a+(d.tips||0),0)/100;
     const P$=invs.reduce((a,i)=>a+(Number(i.total)||0),0);
     // Theoretical cost: what sold × recipe cost
@@ -780,7 +781,7 @@ export function showPL(){
     </div>
     ${S$&&covered<S$*0.7&&recs.length?`<p class="mut small">Recipes cover ${pctTxt(pct(covered,S$))} of sales. Cost more menu items for a fuller ideal food cost.</p>`:''}
     ${T$?`<p class="mut small">Tips collected: ${money0(T$)}. They go to staff, so they're not sales and not a cost.</p>`:''}
-    ${C$||G$?`<p class="mut small">Counter &amp; pop-ups ${money0(S$-C$)} + catering ${money0(C$)} = ${money0(S$)} food sales.${G$?` Gift cards sold (${money0(G$)}) aren't counted: that food counts when the card is spent.`:''}</p>`:''}
+    ${C$||G$||OX$?`<p class="mut small">Counter &amp; pop-ups ${money0(S$-C$-(OX$-OXC$))} + catering ${money0(C$)}${OX$-OXC$?` + other sales outside Square ${money0(OX$-OXC$)}`:''} = ${money0(S$)} food sales.${OX$?` Includes ${money0(OX$)} paid outside Square (Other sales).`:''}${G$?` Gift cards sold (${money0(G$)}) aren't counted: that food counts when the card is spent.`:''}</p>`:''}
     ${sales.partial?'<p class="warn small">Very busy range: only part of the sales loaded. Pick a shorter range.</p>':''}
     <div class="sec">Daily P&L</div>
     <div class="card"><table class="bo-t"><tr><th>Day</th><th class="r">Sales</th><th class="r">Purch.</th><th class="r">Labor</th><th class="r">Left</th></tr>

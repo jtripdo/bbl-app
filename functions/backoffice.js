@@ -94,8 +94,22 @@ async function sales(from, to, onlyLocs) {
     cursor = data.cursor;
     pages += 1;
   } while (cursor && pages < 40);
+  // Sales outside Square (catering paid by check, cash, Zelle…), entered in Back Office → Other sales.
+  let other = 0;
+  if (!(onlyLocs && onlyLocs.length)) try {
+    const { getFirestore } = require("firebase-admin/firestore");
+    const s = await getFirestore().collection("boOtherSales").where("date", ">=", from).where("date", "<=", to).get();
+    for (const doc of s.docs) {
+      const o = doc.data(), amt = Math.round((Number(o.amount) || 0) * 100);
+      if (!amt) continue;
+      const d = (days[o.date] = days[o.date] || { date: o.date, sales: 0, orders: 0, catering: 0, cateringOrders: 0, giftCards: 0, tips: 0 });
+      d.sales += amt; d.orders += 1; d.outside = (d.outside || 0) + amt; other += amt;
+      if (o.type === "Catering") { d.catering += amt; d.cateringOrders += 1; d.outsideCatering = (d.outsideCatering || 0) + amt; }
+      d.tips += Math.round((Number(o.tip) || 0) * 100);
+    }
+  } catch (e) { /* no outside sales yet */ }
   return {
-    from, to,
+    from, to, outside: other,
     days: Object.values(days).sort((a, b) => a.date.localeCompare(b.date)),
     items: Object.values(items).sort((a, b) => b.qty - a.qty),
     partial: Boolean(cursor),
