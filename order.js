@@ -57,6 +57,12 @@ const itemAllowed = (it) => {
   const pop = curPopup();
   return !!(pop && (pop.extras || []).includes(it.id));
 };
+// A pop-up at Pasta Packs uses the Pasta Packs menu (and is placed as a Pasta Packs order).
+const menuLoc = () => (S.store && S.store.id === POP_UPS && curPopup() && curPopup().kitchen) || (S.store && S.store.id);
+async function loadMenuFor(locId) {
+  S.menu = await api(`kioskMenu?loc=${encodeURIComponent(locId)}`);
+  S.menuLoc = locId;
+}
 // Drops cart lines that aren't on the chosen pop-up's menu. Returns their names.
 function pruneCart() {
   const gone = [];
@@ -140,7 +146,7 @@ async function selectStore(store) {
   $("items").innerHTML = `<p class="muted">Loading menu…</p>`;
   show("menu");
   try {
-    S.menu = await api(`kioskMenu?loc=${encodeURIComponent(store.id)}`);
+    await loadMenuFor(menuLoc());
     S.cat = (S.menu.categories[0] || {}).id || null;
     // Drop cart lines whose items are gone.
     const ids = new Set(S.menu.items.flatMap((i) => i.variations.filter((v) => !v.soldOut).map((v) => v.id)));
@@ -282,7 +288,7 @@ async function goCheckout() {
   try {
     const [stores, quote] = await Promise.all([
       api("onlineStores"),
-      api("kioskCheckout", { action: "quote", locationId: S.store.id, cart: cartPayload(), rewards: rewards.payload() }),
+      api("kioskCheckout", { action: "quote", locationId: menuLoc(), cart: cartPayload(), rewards: rewards.payload() }),
     ]);
     S.store = withPopupPlace(stores.stores.find((s) => s.id === S.store.id)) || S.store;
     S.quote = quote;
@@ -293,9 +299,18 @@ async function goCheckout() {
       $("pickupWhere").innerHTML = `<b>Which pop-up?</b>
         <select id="popupSel" style="margin-top:8px">${pops.map((p) =>
           `<option value="${ui.esc(p.id)}" ${p.id === chosenPopup ? "selected" : ""}>${ui.esc(p.day)} · ${ui.esc(p.place || p.title)} (${ui.esc(p.hours)})</option>`).join("")}</select>`;
-      $("popupSel").addEventListener("change", (e) => {
+      $("popupSel").addEventListener("change", async (e) => {
         chosenPopup = e.target.value;
-        const gone = pruneCart();
+        let gone = [];
+        if (menuLoc() !== S.menuLoc) { // switching between a Pasta Packs pop-up and another pop-up: different menus
+          const old = S.menu;
+          try { await loadMenuFor(menuLoc()); } catch (x) { $("payError").textContent = x.message; return; }
+          const ok = new Set(S.menu.items.flatMap((i) => i.variations.filter((v) => !v.soldOut).map((v) => v.id)));
+          S.cart = S.cart.filter((l) => { if (ok.has(l.variationId)) return true; const it = old.items.find((i) => i.variations.some((v) => v.id === l.variationId)); gone.push(it ? it.name : "An item"); return false; });
+          saveCart();
+          if (!gone.length) { goCheckout(); return; }
+        }
+        gone = [...new Set([...gone, ...pruneCart()])];
         if (gone.length) { drawCart(); show("cart"); $("cartLines").insertAdjacentHTML("afterbegin", `<p class="muted small">${ui.esc(gone.join(", "))} ${gone.length > 1 ? "aren't" : "isn't"} on the menu at that pop-up, so we took ${gone.length > 1 ? "them" : "it"} out.</p>`); return; }
         fillPopupTimes();
       });
@@ -346,7 +361,7 @@ function walletTotal() {
 async function syncCard(need) {
   $("splitPay").hidden = !need;
   if (wallet.req && need) { try { wallet.req.update({ total: walletTotal() }); } catch (e) {} }
-  const loc = S.store && S.store.id;
+  const loc = menuLoc();
   if (!need || cardFor === loc) return;
   try {
     if (card) { try { card.destroy(); } catch (e) {} card = null; }
@@ -401,7 +416,7 @@ const rewards = mountRewards($("rewardsBox"), {
     if (!S.store || $("checkout").classList.contains("hide")) return;
     const my = ++requoteSeq;
     try {
-      const q = await api("kioskCheckout", { action: "quote", locationId: S.store.id, cart: cartPayload(), rewards: rewards.payload() });
+      const q = await api("kioskCheckout", { action: "quote", locationId: menuLoc(), cart: cartPayload(), rewards: rewards.payload() });
       if (my === requoteSeq) { S.quote = q; drawTotals(q); $("payError").textContent = ""; }
     } catch (e) { if (my === requoteSeq) $("payError").textContent = e.message; }
   },

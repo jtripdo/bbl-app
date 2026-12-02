@@ -221,7 +221,7 @@ async function fullSlots() {
 }
 // Called from the Square webhook for every order: counts paid, scheduled pop-up pre-orders.
 async function countSlot(order) {
-  if (!order || order.location_id !== POP_UPS) return;
+  if (!order || (order.location_id !== POP_UPS && !(order.metadata && order.metadata.popup === "1"))) return;
   const d = ((order.fulfillments || [])[0] || {}).pickup_details || {};
   if (d.schedule_type !== "SCHEDULED" || !d.pickup_at) return;
   const paid = order.state === "COMPLETED" || (order.tenders || []).length > 0;
@@ -347,22 +347,25 @@ async function checkout(b) {
   if (digits.length < 10 || digits.length > 11) throw new kiosk.UserError("Please enter a 10-digit phone number.");
   const phone = `+1${digits.slice(-10)}`;
 
-  const menu = await kiosk.getMenu(loc.id);
-  let kitchen = "";
+  // A pop-up at Pasta Packs is a Pasta Packs order: its menu, prices, sales and kitchen screen.
+  let orderLoc = loc, atCounter = false;
   if (loc.id === POP_UPS) {
     const popId = b.pickupAt === "ASAP" ? av.asapId : ((av.slots.find((s) => s.at === b.pickupAt) || {}).popupId || b.popupId);
     const thePop = (av.popups || []).find((p) => p.id === popId);
-    await checkPopupItems(menu, b.cart, thePop);
-    kitchen = (thePop && thePop.kitchen) || "";
+    if (thePop && thePop.kitchen === COUNTER) {
+      atCounter = true;
+      orderLoc = (await onlineLocations()).find((l) => l.id === COUNTER) || { id: COUNTER, name: "Pasta Packs" };
+    } else await checkPopupItems(await kiosk.getMenu(loc.id), b.cart, thePop);
   }
+  const menu = await kiosk.getMenu(orderLoc.id);
   const lineItems = kiosk.buildLineItems(menu, b.cart);
-  const order = kiosk.orderDraft(loc.id, name, lineItems);
+  const order = kiosk.orderDraft(orderLoc.id, name, lineItems);
   order.source = { name: "BBL Online" };
   const extra = await loyalty.forCheckout({ ...(b.rewards || {}), phone: digits, source: "online" }, menu, b.cart);
   const fromApp = !!(extra.metadata && extra.metadata.app);
   if (fromApp) order.source = { name: "BBL App" };
   if (extra.metadata) order.metadata = extra.metadata;
-  if (kitchen) order.metadata = { ...(order.metadata || {}), kds: kitchen }; // send the ticket to that kitchen's screen
+  if (atCounter) order.metadata = { ...(order.metadata || {}), popup: "1" }; // still a pop-up order: double points, pickup-time limits
   const back = fromApp ? APP_RETURN : `${SITE}?paid=1`;
   if (extra.discounts) order.discounts = extra.discounts;
   order.fulfillments[0].pickup_details = {
@@ -373,7 +376,7 @@ async function checkout(b) {
 
   if (b.giftCode || extra.giftPhone) {
     const r = await require("./giftcards").payOrderOnline(order, b.giftCode ? { code: b.giftCode } : { phone: extra.giftPhone }, b.key, typeof b.sourceId === "string" ? b.sourceId : "", b.tip);
-    await remember(r.orderId, digits, loc, fromApp, b.cart, extra);
+    await remember(r.orderId, digits, orderLoc, fromApp, b.cart, extra);
     return { url: back, orderId: r.orderId, paidWithGift: r.paidWithGift };
   }
 
@@ -389,7 +392,7 @@ async function checkout(b) {
     payment_note: `BBL Online - ${name}`,
   });
   const link = data.payment_link;
-  await remember(link.order_id, digits, loc, fromApp, b.cart, extra);
+  await remember(link.order_id, digits, orderLoc, fromApp, b.cart, extra);
   return { url: link.url, orderId: link.order_id };
 }
 
