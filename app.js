@@ -4,7 +4,7 @@ import {showLogin,showRedeem,signOut,inviteCode} from './auth.js';
 import {showList} from './list.js';
 import {showPar,showParHist} from './par.js';
 import {showChat,showNeeds} from './team.js';
-import {showEvents} from './events.js?v=20261125m';
+import {showEvents} from './events.js?v=20261201r';
 import {showToday} from './today.js?v=20261125m';
 import {showPeople} from './people.js';
 import {showMealPrep,showMenu,ic} from './mealprep.js';
