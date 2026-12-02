@@ -143,6 +143,7 @@ function popupAvailability(loc, events, now = Date.now(), full = {}) {
   const step = SLOT_MIN * 60000;
   let asap = false;
   let asapPlace = "";
+  let asapId = "";
 
   const popups = events
     .filter((e) => e.date >= todayKey && e.date <= lastKey)
@@ -156,7 +157,7 @@ function popupAvailability(loc, events, now = Date.now(), full = {}) {
         end = zoned(y, m, d, eh, em, tz);
         if (end <= start) end += 86400000;
       }
-      if (now >= start && now < end - ASAP_CUTOFF_MIN * 60000) { asap = true; asapPlace = e.location || ""; }
+      if (now >= start && now < end - ASAP_CUTOFF_MIN * 60000) { asap = true; asapPlace = e.location || ""; asapId = `${e.date}T${e.time}`; }
       const slots = [];
       let t = Math.ceil(Math.max(start, now + PREP_MIN * 60000) / step) * step;
       for (; t < end; t += step) { const iso = new Date(t).toISOString(); if (!full[iso]) slots.push({ at: iso, label: label(t, tz) }); }
@@ -168,6 +169,7 @@ function popupAvailability(loc, events, now = Date.now(), full = {}) {
         place: e.location || "",
         title: e.title || "Pop-up",
         hours: `${label(start, tz)} – ${label(end, tz)}`,
+        extras: Array.isArray(e.extraItems) ? e.extraItems.map(String).slice(0, 50) : [],
         start,
         slots,
       };
@@ -180,6 +182,7 @@ function popupAvailability(loc, events, now = Date.now(), full = {}) {
     openNow: asap,
     asap,
     asapPlace,
+    asapId,
     canOrder: popups.length > 0,
     popups: popups.map(({ start, ...rest }) => rest),
     slots: popups.flatMap((p) => p.slots.map((s) => ({ ...s, label: `${p.day} · ${s.label}`, popupId: p.id }))),
@@ -286,6 +289,27 @@ async function stores() {
   })));
 }
 
+// ---------- pop-up special items ----------
+// Items on the "only at pop-ups I pick" list show at a pop-up only when that event includes them.
+async function popupLimited() {
+  const s = await db().collection("settings").doc("popupMenu").get().catch(() => null);
+  return s && s.exists && Array.isArray(s.data().limited) ? s.data().limited.map(String) : [];
+}
+async function setPopupLimited(ids) {
+  const limited = [...new Set((Array.isArray(ids) ? ids : []).map((x) => String(x).slice(0, 40)))].slice(0, 100);
+  await db().collection("settings").doc("popupMenu").set({ limited, at: Date.now() });
+  return { limited };
+}
+async function checkPopupItems(menu, cart, pop) {
+  const limited = new Set(await popupLimited());
+  if (!limited.size) return;
+  const extras = new Set((pop && pop.extras) || []);
+  for (const line of Array.isArray(cart) ? cart : []) {
+    const item = menu.items.find((i) => i.variations.some((v) => v.id === line.variationId));
+    if (item && limited.has(item.id) && !extras.has(item.id)) throw new kiosk.UserError(`${item.name} isn't on the menu at this pop-up. Please remove it or pick another pop-up.`);
+  }
+}
+
 // ---------- checkout ----------
 async function checkout(b) {
   const loc = (await onlineLocations()).find((l) => l.id === b.locationId);
@@ -314,6 +338,10 @@ async function checkout(b) {
   const phone = `+1${digits.slice(-10)}`;
 
   const menu = await kiosk.getMenu(loc.id);
+  if (loc.id === POP_UPS) {
+    const popId = b.pickupAt === "ASAP" ? av.asapId : ((av.slots.find((s) => s.at === b.pickupAt) || {}).popupId || b.popupId);
+    await checkPopupItems(menu, b.cart, (av.popups || []).find((p) => p.id === popId));
+  }
   const lineItems = kiosk.buildLineItems(menu, b.cart);
   const order = kiosk.orderDraft(loc.id, name, lineItems);
   order.source = { name: "BBL Online" };
@@ -421,4 +449,4 @@ async function status(orderId) {
   };
 }
 
-module.exports = { myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
+module.exports = { popupLimited, setPopupLimited, myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
