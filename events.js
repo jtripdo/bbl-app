@@ -12,6 +12,9 @@ export function showEvents(){
   <textarea id="en" rows="2" placeholder="Notes (optional, never shown on the website)" maxlength="500"></textarea>
   <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="epu" style="width:auto"> Show on website pop-up calendar</label>
   <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="epre" style="width:auto" checked> Customers can pre-order online</label>
+  <div class="two"><span class="mut small" style="align-self:center">Repeat</span><select id="erep" style="margin:0"><option value="">Doesn't repeat</option><option value="w1">Every week</option><option value="w2">Every 2 weeks</option><option value="mw">Every month (same weekday)</option><option value="md">Every month (same date)</option></select></div>
+  <div class="two" id="erepEnd" hidden><span class="mut small" style="align-self:center">Repeat until</span><input id="eunt" type="date" aria-label="Repeat until"></div>
+  <p class="mut small" id="erepMsg" style="margin:4px 0"></p>
   <button class="btn" id="ea">Add event</button></div></details><div id="ev"></div><details class="add" style="margin-top:14px"><summary>Past events (last 60 days)</summary><div id="past"></div></details>`);
   if($('#slotSave')){
     growthApi('slotsGet').then(r=>{$('#slotN').value=r.perSlot||0;$('#slotMsg').textContent=r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit right now.';}).catch(()=>{});
@@ -23,10 +26,10 @@ export function showEvents(){
     evList=s.docs.map(dd);
     clearTimeout(window._bblAuto);window._bblAuto=setTimeout(()=>autoSchedule(evList).catch(()=>{}),2500); // Instagram auto-posts
     const rows=s.docs.map(dd).filter(e=>e.active!==false&&e.date&&e.date>=t).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
-    $('#ev').innerHTML=rows.length?rows.map(e=>`<div class="card"><div><span class="mut small">${dlabel(e.date)}${e.time?' · '+t12(e.time):''}${e.endTime?' – '+t12(e.endTime):''}</span> ${e.date===t?'<span class="tag today">TODAY</span>':''} ${e.popup?'<span class="tag">ON WEBSITE</span>':''} ${e.popup?(e.preorder===false?'<span class="tag">WALK-UP ONLY</span>':'<span class="tag">PRE-ORDERS ON</span>'):''}</div>
+    $('#ev').innerHTML=rows.length?rows.map(e=>`<div class="card"><div><span class="mut small">${dlabel(e.date)}${e.time?' · '+t12(e.time):''}${e.endTime?' – '+t12(e.endTime):''}</span> ${e.date===t?'<span class="tag today">TODAY</span>':''} ${e.seriesId?'<span class="tag">🔁 REPEATS</span>':''} ${e.popup?'<span class="tag">ON WEBSITE</span>':''} ${e.popup?(e.preorder===false?'<span class="tag">WALK-UP ONLY</span>':'<span class="tag">PRE-ORDERS ON</span>'):''}</div>
     <h3 style="margin:4px 0">${esc(e.title)}</h3>
     ${e.location?`<div class="ib mut">${icon('pin',16)} ${esc(e.location)}</div>`:''}${e.notes?`<div class="mut small">${esc(e.notes)}</div>`:''}
-    <div style="margin-top:8px"><button class="btn sm" data-go="${e.popup?'popload':'load'}" data-arg="${e.id}" data-title="${esc(e.title)}">Load Out Sheet</button>${!e.catering?` <button class="btn ghost sm" data-ig="${e.id}">📸 Instagram post</button>`:''} <button class="link" data-pop="${e.id}" data-on="${e.popup?1:0}">${e.popup?'Hide from website':'Show on website'}</button>${e.popup?` <button class="link" data-pre="${e.id}" data-on="${e.preorder===false?0:1}">${e.preorder===false?'Turn on pre-orders':'Turn off pre-orders'}</button>`:''}  <button class="link" data-rme="${e.id}">Remove</button></div></div>`).join(''):'<p class="mut center">No upcoming events. Add one above.</p>';
+    <div style="margin-top:8px"><button class="btn sm" data-go="${e.popup?'popload':'load'}" data-arg="${e.id}" data-title="${esc(e.title)}">Load Out Sheet</button>${!e.catering?` <button class="btn ghost sm" data-ig="${e.id}">📸 Instagram post</button>`:''} <button class="link" data-pop="${e.id}" data-on="${e.popup?1:0}">${e.popup?'Hide from website':'Show on website'}</button>${e.popup?` <button class="link" data-pre="${e.id}" data-on="${e.preorder===false?0:1}">${e.preorder===false?'Turn on pre-orders':'Turn off pre-orders'}</button>`:''}  <button class="link" data-rpt="${e.id}">Repeat…</button> <button class="link" data-rme="${e.id}">Remove</button></div></div>`).join(''):'<p class="mut center">No upcoming events. Add one above.</p>';
     const cut=new Date(Date.now()-60*864e5).toLocaleDateString('en-CA');
     const past=s.docs.map(dd).filter(e=>e.active!==false&&e.date&&e.date<t&&e.date>=cut).sort((a,b)=>b.date.localeCompare(a.date));
     $('#past').innerHTML=past.length?past.map(e=>`<div class="card"><span class="mut small">${dlabel(e.date)}</span><h3 style="margin:4px 0">${esc(e.title)}</h3><button class="btn sm" data-go="${e.popup?'popload':'load'}" data-arg="${e.id}" data-title="${esc(e.title)}">Load Out Sheet</button></div>`).join(''):'<p class="mut small">No past events.</p>';
@@ -37,16 +40,59 @@ export function showEvents(){
     if(p){const on=p.dataset.on!=='1';updateDoc(doc(db,'events',p.dataset.pop),on?{popup:true,needsAnnounce:true}:{popup:false});return;}
     const pr=e.target.closest('[data-pre]');
     if(pr){updateDoc(doc(db,'events',pr.dataset.pre),{preorder:pr.dataset.on!=='1'});return;}
+    const rp=e.target.closest('[data-rpt]');
+    if(rp){const ev=evList.find(x=>x.id===rp.dataset.rpt);if(ev)repeatFrom(ev);return;}
     const r=e.target.closest('[data-rme]');
-    if(r&&confirm('Remove this event?'))updateDoc(doc(db,'events',r.dataset.rme),{active:false});
+    if(r){
+      const ev=evList.find(x=>x.id===r.dataset.rme);
+      const later=ev&&ev.seriesId?evList.filter(x=>x.seriesId===ev.seriesId&&x.active!==false&&x.id!==ev.id&&x.date>ev.date):[];
+      if(!confirm('Remove this date?'))return;
+      updateDoc(doc(db,'events',r.dataset.rme),{active:false});
+      if(later.length&&confirm(`This pop-up repeats. Also remove the ${later.length} later date${later.length>1?'s':''} (through ${dlabel(later[later.length-1].date)})?`))later.forEach(x=>updateDoc(doc(db,'events',x.id),{active:false}));
+    }
+  };
+  const showRep=()=>{const rule=$('#erep').value;$('#erepEnd').hidden=!rule;
+    if(rule&&!$('#eunt').value&&$('#ed').value){const[y,m,d]=$('#ed').value.split('-').map(Number);$('#eunt').value=new Date(Date.UTC(y,m-1,d)+(rule[0]==='m'?182:56)*864e5).toISOString().slice(0,10);}
+    const n=rule&&$('#ed').value?repeatDates($('#ed').value,rule,$('#eunt').value).length:0;
+    $('#erepMsg').textContent=rule?(n>1?`Adds ${n} dates. Each one works like its own event (load out sheet, pre-orders, Instagram).`:'Pick a first date and a "repeat until" date.'):'';};
+  ['#erep','#eunt','#ed'].forEach(id=>$(id).addEventListener('change',showRep));
+  // Fill the form from an existing event so it can be repeated (starts the week after it).
+  const repeatFrom=ev=>{
+    const box=$('#et').closest('details');box.open=true;
+    $('#et').value=ev.title||'';$('#etm').value=ev.time||'';$('#ete').value=ev.endTime||'';$('#el').value=ev.location||'';$('#en').value=ev.notes||'';
+    $('#epu').checked=!!ev.popup;$('#epre').checked=ev.preorder!==false;
+    const[y,m,d]=ev.date.split('-').map(Number);$('#ed').value=new Date(Date.UTC(y,m-1,d)+7*864e5).toISOString().slice(0,10);
+    $('#erep').value='w1';$('#eunt').value='';showRep();box.scrollIntoView({behavior:'smooth'});
   };
   $('#ea').onclick=()=>{
     const title=$('#et').value.trim(),date=$('#ed').value;
     if(!title||!date){alert('Please enter an event name and date.');return;}
     if($('#epu').checked&&$('#epre').checked&&!$('#etm').value){alert('Add a start time so customers can pre-order pickup times for this pop-up.');return;}
-    addDoc(collection(db,'events'),{title,date,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,needsAnnounce:$('#epu').checked,preorder:$('#epre').checked,by:S.me,at:serverTimestamp(),active:true});
-    ['et','ed','etm','ete','el','en'].forEach(i=>$('#'+i).value='');$('#epu').checked=false;$('#epre').checked=true;
-    document.querySelector('details.add').open=false;
+    const rule=$('#erep').value,dates=rule?repeatDates(date,rule,$('#eunt').value):[date];
+    if(rule&&dates.length<2){alert('Pick a "Repeat until" date after the first date.');return;}
+    if(rule&&!confirm(`Add ${dates.length} dates, ${dlabel(dates[0])} through ${dlabel(dates[dates.length-1])}?`))return;
+    const seriesId=rule?Date.now().toString(36)+Math.random().toString(36).slice(2,6):null;
+    const base={title,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,preorder:$('#epre').checked,by:S.me,active:true};
+    // Only the first date of a series sends the "new pop-up" email, so customers don't get one per date.
+    dates.forEach((d,i)=>addDoc(collection(db,'events'),{...base,date:d,needsAnnounce:base.popup&&i===0,...(seriesId?{seriesId,repeat:rule}:{}),at:serverTimestamp()}));
+    ['et','ed','etm','ete','el','en','eunt'].forEach(i=>$('#'+i).value='');$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';
+    $('#et').closest('details').open=false;
   };
+}
+// Dates for a repeating event, from the first date through "until" (at most 52).
+// w1 = weekly, w2 = every 2 weeks, mw = same weekday each month (e.g. 1st Friday), md = same date each month.
+export function repeatDates(first,rule,until){
+  const[y,m,d]=first.split('-').map(Number),start=Date.UTC(y,m-1,d);
+  const end=until?Date.UTC(...until.split('-').map((v,i)=>i===1?v-1:+v)):start;
+  const out=[],key=t=>new Date(t).toISOString().slice(0,10);
+  if(rule==='w1'||rule==='w2'){const step=(rule==='w1'?7:14)*864e5;for(let t=start;t<=end&&out.length<52;t+=step)out.push(key(t));return out;}
+  const dow=new Date(start).getUTCDay(),nth=Math.ceil(d/7);
+  for(let k=0;out.length<52;k++){
+    const mm=m-1+k,yy=y+Math.floor(mm/12),mo=((mm%12)+12)%12;let t;
+    if(rule==='md'){t=Date.UTC(yy,mo,d);if(new Date(t).getUTCMonth()!==mo)continue;} // e.g. no 31st this month
+    else{const f=new Date(Date.UTC(yy,mo,1)).getUTCDay();const day=1+((dow-f+7)%7)+(nth-1)*7;t=Date.UTC(yy,mo,day);if(new Date(t).getUTCMonth()!==mo)continue;} // e.g. no 5th Friday
+    if(t>end)break;out.push(key(t));
+  }
+  return out;
 }
 // END
