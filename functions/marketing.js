@@ -272,7 +272,7 @@ async function researchWeek(sq, brands) {
 }
 
 // ---------- Google reviews ----------
-const REVIEW_URL = process.env.REVIEW_URL || "{{brand.mapsUrl}}";
+const REVIEW_URL = "{{brand.reviewUrl}}"; // opens the "write a review" box on Google
 async function reviewGo(from) {
   const k = String(from || "other").replace(/[^a-z]/g, "").slice(0, 20) || "other";
   const { FieldValue } = require("firebase-admin/firestore");
