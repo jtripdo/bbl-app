@@ -70,23 +70,23 @@ async function status(who) {
   };
 }
 
-async function clockIn(who, geo, place) {
+async function clockIn(who, geo, place, meta = {}) {
   if (await openPunch(who.uid)) throw new ClockError("You're already clocked in.");
   const [st, rs] = await Promise.all([settings(), rates()]);
   const r = rs[who.uid] || {};
   const now = Date.now();
   await db().collection("punches").add({
     uid: who.uid, name: who.name || "", role: who.role || "staff", in: now, out: null, breaks: [],
-    rate: Number(r.rate) || 0, place: place === "popup" ? "popup" : "counter", inAt: where(geo, st.spots), edits: [], createdAt: now,
+    rate: Number(r.rate) || 0, place: place === "popup" ? "popup" : "counter", inAt: where(geo, st.spots), edits: meta.by ? [{ by: meta.by, at: now, why: "clocked in by manager", change: "clock in" }] : [], createdAt: now, ...(meta.station ? { station: true } : {}),
   });
   return status(who);
 }
-async function clockOut(who, geo) {
+async function clockOut(who, geo, meta = {}) {
   const p = await openPunch(who.uid);
   if (!p) throw new ClockError("You're not clocked in.");
   const st = await settings(), now = Date.now();
   const breaks = (p.breaks || []).map((b) => (b.end ? b : { ...b, end: now }));
-  await db().collection("punches").doc(p.id).update({ out: now, breaks, outAt: where(geo, st.spots) });
+  await db().collection("punches").doc(p.id).update({ out: now, breaks, outAt: where(geo, st.spots), ...(meta.by ? { edits: [...(p.edits || []), { by: meta.by, at: now, why: "clocked out by manager", change: "clock out" }] } : {}), ...(meta.station ? { outStation: true } : {}) });
   return status(who);
 }
 async function breakToggle(who) {
@@ -126,7 +126,7 @@ async function board(who, from, to) {
   const salOf = (name) => (sal.owners || []).find((o) => o.name.toLowerCase() === String(name || "").toLowerCase());
   return {
     period: per, now: Date.now(), settings: owner ? st : { periodStart: st.periodStart },
-    onNow: open.map((p) => ({ id: p.id, name: p.name, in: p.in, onBreak: (p.breaks || []).some((b) => !b.end), inAt: p.inAt })),
+    onNow: open.map((p) => ({ id: p.id, uid: p.uid, name: p.name, in: p.in, onBreak: (p.breaks || []).some((b) => !b.end), inAt: p.inAt })),
     punches: list.map((p) => ({ id: p.id, uid: p.uid, name: p.name, place: p.place || "counter", in: p.in, out: p.out, breaks: p.breaks || [], hours: r2(paidMs(p) / 3600000), inAt: p.inAt || null, outAt: p.outAt || null, edits: p.edits || [], ...(owner ? { rate: p.rate } : {}) })),
     team: team.filter((t) => t.active).map((t) => ({ uid: t.uid, name: t.name, role: t.role, ...(owner ? (t.role === "owner" ? { salary: (salOf(t.name) || {}).weekly || 0 } : { rate: (rs[t.uid] || {}).rate || 0, tips: (rs[t.uid] || {}).tips !== false }) : {}) })),
   };
@@ -212,4 +212,56 @@ async function asTimecards(from, to) {
   }));
 }
 
-module.exports = { status, clockIn, clockOut, breakToggle, board, fix, setRates, setSettings, settings, period, punchesBetween, paidMs, asTimecards, rates, staffList, ClockError };
+// ---------- clocking in someone else ----------
+async function person(uid) {
+  const d = await db().collection("staff").doc(clean(uid, 60)).get();
+  if (!d.exists || d.data().active === false) throw new ClockError("Pick someone on the team.");
+  return { uid: d.id, name: d.data().name || "", role: d.data().role || "staff" };
+}
+// A manager or owner clocks someone in/out right now (forgot their phone). Marked with the manager's name.
+async function punchFor(mgr, b) {
+  const p = await person(b.uid), meta = { by: mgr.name || "manager" };
+  if (b.op === "in") await clockIn(p, null, b.place, meta);
+  else if (b.op === "out") await clockOut(p, null, meta);
+  else if (b.op === "break") await breakToggle(p);
+  else throw new ClockError("Clock in or out?");
+  return board(mgr);
+}
+
+// ---------- shared iPad time clock (Device Mode) with 4-digit PINs ----------
+const crypto = require("crypto");
+const hashPin = (pin, salt) => crypto.createHash("sha256").update(salt + ":" + pin).digest("hex");
+function checkPinFormat(pin) { if (!/^\d{4}$/.test(String(pin || ""))) throw new ClockError("PINs are 4 numbers."); return String(pin); }
+async function setPin(uid, pin) {
+  const salt = crypto.randomBytes(8).toString("hex");
+  await db().collection("clockPins").doc(uid).set({ salt, hash: hashPin(checkPinFormat(pin), salt), setAt: Date.now(), fails: 0, lockUntil: 0 });
+  return { ok: true };
+}
+async function stationList() {
+  const [team, open, pins] = await Promise.all([staffList(), db().collection("punches").where("out", "==", null).get(), db().collection("clockPins").get()]);
+  const on = {}; open.docs.forEach((d) => { const p = d.data(); if (!p.deleted) on[p.uid] = (p.breaks || []).some((b) => !b.end) ? "break" : "on"; });
+  const has = new Set(pins.docs.map((d) => d.id));
+  return { people: team.filter((t) => t.active).map((t) => ({ uid: t.uid, name: t.name, status: on[t.uid] || "off", pin: has.has(t.uid) })).sort((a, b) => a.name.localeCompare(b.name)) };
+}
+async function stationPunch(b) {
+  const p = await person(b.uid);
+  const ref = db().collection("clockPins").doc(p.uid), s = await ref.get();
+  if (!s.exists) throw new ClockError("No PIN yet. Set one in the team app: Time Clock → My iPad PIN.");
+  const x = s.data(), now = Date.now();
+  if (x.lockUntil && x.lockUntil > now) throw new ClockError(`Too many wrong PINs. Try again in ${Math.ceil((x.lockUntil - now) / 60000)} min, or ask a manager.`);
+  if (hashPin(String(b.pin || ""), x.salt) !== x.hash) {
+    const fails = (x.fails || 0) + 1;
+    await ref.update({ fails: fails >= 5 ? 0 : fails, lockUntil: fails >= 5 ? now + 10 * 60000 : 0 });
+    throw new ClockError(fails >= 5 ? "Too many wrong PINs. Locked for 10 minutes." : "Wrong PIN. Try again.");
+  }
+  if (x.fails) await ref.update({ fails: 0 });
+  const meta = { station: true };
+  let st;
+  if (b.op === "in") st = await clockIn(p, b.geo, b.place, meta);
+  else if (b.op === "out") st = await clockOut(p, b.geo, meta);
+  else if (b.op === "break") st = await breakToggle(p);
+  else throw new ClockError("Clock in or out?");
+  return { name: p.name, open: st.open, periodHours: st.periodHours };
+}
+
+module.exports = { punchFor, setPin, stationList, stationPunch, person, status, clockIn, clockOut, breakToggle, board, fix, setRates, setSettings, settings, period, punchesBetween, paidMs, asTimecards, rates, staffList, ClockError };

@@ -24,7 +24,7 @@ import {showPhoneAlerts,listenForeground} from './phone.js';
 import {showQuotes} from './quotes.js';
 import {showGifts} from './gifts.js';
 import {showAppSpecials} from './appspecials.js';
-import {showTimeClock} from './timeclock.js?v=20261202c';
+import {showTimeClock,showStation} from './timeclock.js?v=20261202d';
 import {showPayroll} from './payroll.js?v=20261202a';
 import {showBills,showStatement,showOtherSales} from './books.js?v=20261202c';
 import {showMarketing} from './marketing.js?v=20261202a';
@@ -39,7 +39,7 @@ function renderBar(){
 }
 
 // Page access by role (set by owners on the Team screen). Owners see everything.
-const PAGE_OF={parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealprep',mpparhist:'mealprep',load:'events',popload:'events',poptemplate:'events',bo:'backoffice',boinv:'backoffice',boinvnew:'backoffice',boprod:'backoffice',bodefs:'backoffice',bopay:'backoffice',bobills:'backoffice',bosales:'backoffice',bostmt:'backoffice',borec:'backoffice',borecedit:'backoffice',bocount:'backoffice',bopl:'backoffice',boforecast:'backoffice',boorder:'backoffice',bocater:'backoffice',boquote:'backoffice',bopop:'backoffice',bofb:'backoffice',boardset:'website',prepitems:'labels'};
+const PAGE_OF={station:'clock',parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealprep',mpparhist:'mealprep',load:'events',popload:'events',poptemplate:'events',bo:'backoffice',boinv:'backoffice',boinvnew:'backoffice',boprod:'backoffice',bodefs:'backoffice',bopay:'backoffice',bobills:'backoffice',bosales:'backoffice',bostmt:'backoffice',borec:'backoffice',borecedit:'backoffice',bocount:'backoffice',bopl:'backoffice',boforecast:'backoffice',boorder:'backoffice',bocater:'backoffice',boquote:'backoffice',bopop:'backoffice',bofb:'backoffice',boardset:'website',prepitems:'labels'};
 const MANAGER_ONLY=['people','backoffice','website','appspecials','marketing'];
 export const canSee=p=>S.role==='owner'||((S.access&&S.access[p])||(MANAGER_ONLY.includes(p)?['manager']:['manager','staff'])).includes(S.role);
 
@@ -90,7 +90,7 @@ function go(v,arg,title){
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
     popload:()=>showPopLoad(arg,title),
     poptemplate:()=>showList(TEMPLATE,'Pop-up Load Out Template',{key:'template',back:'events',ph:'Add an item every pop-up needs',note:'Every pop-up gets these items on its Load Out Sheet. Mark items "Not needed" on a single pop-up instead of removing them here.'})
-  ,appspecials:showAppSpecials,marketing:showMarketing,clock:showTimeClock};
+  ,appspecials:showAppSpecials,marketing:showMarketing,clock:showTimeClock,station:showStation};
   (views[v]||showDash)();
 }
 
@@ -120,6 +120,9 @@ onAuthStateChanged(auth,async user=>{
   if(inviteCode()){try{history.replaceState(null,'',location.pathname);}catch(e){}}
   listenForeground();
   const qs=new URLSearchParams(location.search),jump=qs.get('go');
+  // This iPad is the shared time clock: open straight into it.
+  let mode='team';try{mode=localStorage.getItem('bblMode')||'team';}catch(e){}
+  if(jump==='station'||mode==='clock'){try{localStorage.setItem('bblMode','clock');history.replaceState(null,'',location.pathname);}catch(e){}go('station');return;}
   if(jump==='marketing'&&canSee('marketing')){try{history.replaceState(null,'',location.pathname);}catch(e){}go('marketing');return;}
   go((qs.get('gbp')||qs.get('ig'))?'website':canSee('today')?'today':'dash');
 });
