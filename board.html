@@ -15,6 +15,7 @@ body{background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;ove
 .head{display:flex;align-items:center;gap:1.4vw;flex:none}
 .head img{height:4.6vw;cursor:auto}
 .head h1{font:700 4.6vw/1 Antonio,sans-serif;text-transform:lowercase;margin:0}
+.head .where{margin-left:auto;font:700 2vw/1 Antonio,sans-serif;text-transform:lowercase;color:var(--brown);text-align:right}
 .head h1 span{background:linear-gradient(to bottom,transparent 18%,var(--butter) 18% 94%,transparent 94%);padding:0 .08em}
 .cats{flex:1;min-height:0;overflow:hidden;columns:2;column-gap:3.4vw;font-size:calc(1vw * var(--k))}
 .cat{break-inside:avoid;margin-bottom:2em}
@@ -73,7 +74,7 @@ body{background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;ove
 </head>
 <body>
 <div class="wrap">
-  <section class="menu"><div class="head"><img src="logo-ink.png" alt="{{brand.name}}" id="logo"><h1><span>menu</span></h1></div><div class="cats" id="cats"></div></section>
+  <section class="menu"><div class="head"><img src="logo-ink.png" alt="{{brand.name}}" id="logo"><h1><span>menu</span></h1><div class="where" id="where"></div></div><div class="cats" id="cats"></div></section>
   <div class="side">
     <section class="panel" id="rewardsPanel" aria-label="Rewards"></section>
     <section class="panel" id="cateringPanel" aria-label="Catering">
@@ -92,7 +93,11 @@ const money=c=>(c/100).toFixed(c%100?2:0);
 const $=id=>document.getElementById(id);
 window.bblSafeToReload=()=>true; // a menu board can refresh any time
 const q=new URLSearchParams(location.search);
-let loc=q.get('loc')||(()=>{try{return localStorage.getItem('bbl-board-loc')}catch(e){return null}})();
+// Each TV shows one location's menu: pick it on first start, or link straight to board.html?loc=popups / ?loc=pastapacks
+const POP_UPS='{{brand.square.popupsLocation}}';
+const ALIAS={popups:POP_UPS,popup:POP_UPS,'pop-ups':POP_UPS,pastapacks:'{{brand.square.counterLocation}}'};
+let loc=ALIAS[(q.get('loc')||'').toLowerCase()]||q.get('loc')||(()=>{try{return localStorage.getItem('bbl-board-loc')}catch(e){return null}})();
+if(q.get('loc'))try{localStorage.setItem('bbl-board-loc',loc)}catch(e){}
 const site=import('./special.js').catch(()=>null);
 
 async function pick(){
@@ -132,6 +137,15 @@ async function loadMenu(){
       fetch(`${FN}/kioskMenu?loc=${encodeURIComponent(loc)}`).then(r=>r.json()),
       mod?mod.getBoard():{cfg:{},heroImg:''},
       fetch(`${FN}/boardInfo?loc=${encodeURIComponent(loc)}`).then(r=>r.json()).catch(()=>({left:{},popular:[]}))]);
+    // Pop-up TV: special items only show when today's (or the next) pop-up includes them.
+    let curPop=null;
+    if(loc===POP_UPS){
+      const st=await fetch(`${FN}/onlineStores`).then(r=>r.json()).catch(()=>({stores:[]}));
+      const ps=((st.stores||[]).find(x=>x.id===POP_UPS)||{}).popups||[];
+      curPop=ps.find(p=>p.today)||ps[0]||null;
+    }
+    const limited=new Set(m.popupLimited||[]),extras=new Set((curPop&&curPop.extras)||[]);
+    $('where').textContent=loc===POP_UPS?(curPop?`${curPop.today?'today':curPop.day} · ${curPop.place||curPop.title}`:'pop-up'):'';
     if(m.error)throw new Error(m.error);
     CFG=b.cfg||{};HERO=b.heroImg||'';
     const low=CFG.low||{on:true,at:5},pop=CFG.popular||{on:true,min:5},tags=CFG.tags||{};
@@ -141,7 +155,7 @@ async function loadMenu(){
       if(low.on&&counts.length){const n=counts.reduce((a,b)=>a+b,0);if(n>0&&n<=low.at)c.push(`only ${n} left`);}
       if(pop.on&&(sold[i.name]||0)>=pop.min)c.push(`popular today`);
       return c.length?`<div class="t">${c.map(esc).join(' · ')}</div>`:'';};
-    const shown=m.items.filter(i=>!/cater/i.test((i.categoryNames||[]).join(' '))&&dayOk(i.categoryId));
+    const shown=m.items.filter(i=>!/cater/i.test((i.categoryNames||[]).join(' '))&&dayOk(i.categoryId)&&(!limited.has(i.id)||extras.has(i.id)));
     const hero=CFG.hero&&CFG.hero.itemId&&shown.find(i=>i.id===CFG.hero.itemId&&!i.variations.every(v=>v.soldOut));
     const himg=hero?(HERO||hero.image):'';
     HEROSLIDE=hero?{name:hero.name,price:priceOf(hero),label:CFG.hero.label||'lab favorite',img:himg}:null;
