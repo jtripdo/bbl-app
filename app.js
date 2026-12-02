@@ -26,7 +26,7 @@ import {showGifts} from './gifts.js';
 import {showAppSpecials} from './appspecials.js';
 import {showTimeClock} from './timeclock.js?v=20261202c';
 import {showPayroll} from './payroll.js?v=20261202a';
-import {showBills,showStatement} from './books.js?v=20261202a';
+import {showBills,showStatement} from './books.js?v=20261202b';
 import {showMarketing} from './marketing.js?v=20261202a';
 import {mountOrderSwitch} from './orderswitch.js';
 import {watchAlerts} from './alerts.js';

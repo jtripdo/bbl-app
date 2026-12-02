@@ -155,10 +155,11 @@ const SCHEMA = {
 };
 
 async function scan(images, known) {
-  if (!Array.isArray(images) || !images.length || images.length > 4) throw new BOError("Add 1 to 4 photos of the invoice.");
+  if (!Array.isArray(images) || !images.length || images.length > 4) throw new BOError("Add 1 to 4 photos (or a PDF) of the invoice.");
   const parts = images.map((im) => {
-    const m = String(im || "").match(/^data:(image\/(?:jpeg|png|webp|heic));base64,(.+)$/);
-    if (!m) throw new BOError("That photo couldn't be read. Try again.");
+    const m = String(im || "").match(/^data:(image\/(?:jpeg|png|webp|heic)|application\/pdf);base64,(.+)$/);
+    if (!m) throw new BOError("That file couldn't be read. Use a photo or a PDF.");
+    if (m[2].length > 14000000) throw new BOError("That PDF is too big. Send only the invoice pages.");
     return { inlineData: { mimeType: m[1], data: m[2] } };
   });
   const names = (Array.isArray(known) ? known : []).slice(0, 400).map((n) => String(n).slice(0, 80));
