@@ -327,6 +327,7 @@ function boughtRead(pre){
   return {pk,sz,u,paid,qty,per,date:$('#'+pre+'d').value||today(),vendor:$('#'+pre+'v').value.trim()};
 }
 function boughtWire(pre){
+  if(!$('#'+pre+'c'))return; // that product's row isn't on screen (yet)
   const f=()=>{const b=boughtRead(pre);$('#'+pre+'o').innerHTML=b.per&&b.u?`${amt(num($('#'+pre+'c').value)||1)} × ${amt(b.sz||1)} ${esc(b.u)} = ${amt(b.qty)} ${esc(b.u)} → <b>${money(b.per)} per ${esc(b.u)}</b>${b.pk&&b.sz?` · 1 ${esc(b.pk)} = ${amt(b.sz)} ${esc(b.u)} (remembered for invoices)`:''}`:b.paid?'Add the size and unit (e.g. 1 bag of 25 lb).':'';};
   ['c','k','s','u','p'].forEach(k=>{const el=$('#'+pre+k);if(el)el.oninput=f;});f();
 }
@@ -342,12 +343,28 @@ export function showProducts(){
   $('#apSave').onclick=async()=>{
     const name=$('#apn').value.trim(),b=boughtRead('ap'),unit=b.u||'each',price=b.per;
     if(!name){alert('Give it a name.');return;}
-    if(findProd(list,name)){alert('"'+name+'" is already in your products. Open it below to add what you paid.');return;}
     if(b.paid&&!(b.qty>0&&b.u)){alert('Add the size and unit, like 1 bag of 25 lb.');return;}
+    const clear=()=>{$('#apn').value='';['c','k','s','u','p','v'].forEach(k=>{const el=$('#ap'+k);if(el)el.value=k==='c'?'1':'';});boughtWire('ap');};
+    const show=id=>{open=id;draw();setTimeout(()=>{const r=document.querySelector(`[data-p="${id}"]`);if(r)r.scrollIntoView({behavior:'smooth',block:'center'});},50);};
+    // Already in your products (e.g. added from a recipe with no price): put this purchase on it instead.
+    const ex=findProd(list,name);
+    if(ex){
+      if(!(price>0)){alert('"'+ex.name+'" is already in your products. Add what you paid to update its price.');show(ex.id);return;}
+      const k=ex.unit&&b.u?convU(1,ex.unit,b.u):1;
+      if(k===null){alert('"'+ex.name+'" is measured in '+ex.unit+', which doesn\'t convert from '+b.u+'. Open it below and change its unit, or use '+ex.unit+'.');show(ex.id);return;}
+      const per=Math.round(price*(k||1)*10000)/10000,vend=b.vendor||'Manual price',upd={};
+      if(!ex.lastDate||b.date>=ex.lastDate)Object.assign(upd,{lastPrice:per,prevPrice:ex.lastPrice??null,lastDate:b.date,vendor:vend});
+      if(!ex.unit)upd.unit=b.u;
+      if(!ex.category&&$('#apSec').value)upd.category=$('#apSec').value;
+      if(b.pk&&b.sz){const q=ex.unit?convU(b.sz,b.u,ex.unit):b.sz;if(q!==null)Object.assign(upd,{packName:b.pk,packQty:Math.round(q*10000)/10000,packUnit:normU(ex.unit||b.u)});}
+      await updateDoc(doc(db,'boProducts',ex.id),upd);
+      await addDoc(collection(db,'boPrices'),{productId:ex.id,price:per,date:b.date,vendor:vend,paid:b.paid,at:serverTimestamp()});
+      clear();$('#apMsg').textContent=`Updated "${ex.name}" ✓ ${money(per)}/${ex.unit||b.u}`;show(ex.id);return;
+    }
     const vend=b.vendor||(price>0?'Manual price':'');
     const ref=await addDoc(collection(db,'boProducts'),{name,unit,category:$("#apSec").value,vendor:vend,lastPrice:price>0?price:null,prevPrice:null,lastDate:price>0?b.date:'',...(b.pk&&b.sz?{packName:b.pk,packQty:b.sz,packUnit:unit}:{}),by:S.me,at:serverTimestamp(),active:true,addedFrom:'manual'});
     if(price>0)await addDoc(collection(db,'boPrices'),{productId:ref.id,price,date:b.date,vendor:vend,paid:b.paid,at:serverTimestamp()});
-    $('#apn').value='';['c','k','s','u','p','v'].forEach(k=>{const el=$('#ap'+k);if(el)el.value=k==='c'?'1':'';});boughtWire('ap');$('#apMsg').textContent='Added ✓';
+    clear();$('#apMsg').textContent=`Added "${name}" ✓${price>0?' '+money(price)+'/'+unit:''}`;show(ref.id);
   };
   const draw=()=>{
     const q=($('#pq').value||'').trim().toLowerCase();
