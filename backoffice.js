@@ -35,6 +35,7 @@ const STYLE=`<style>
 .bo-up{color:#ef8a6f;font-weight:700}.bo-down{color:var(--ok);font-weight:700}
 .good{color:var(--ok)}.warn{color:var(--acc)}.bad{color:#ef8a6f}
 .bo-line{display:grid;grid-template-columns:1fr 78px 92px 30px;gap:6px;align-items:start}
+.bo-line select{grid-column:1/-1;margin:-4px 0 10px;padding:6px 10px;font-size:14px;width:auto;justify-self:start}
 .bo-line input{margin-bottom:6px}
 .bo-ing{display:grid;grid-template-columns:1fr 84px 30px;gap:6px;align-items:start}
 .bo-ing input{margin-bottom:6px}
@@ -120,11 +121,12 @@ export function showInvoices(){
   setView(STYLE+topbar('Invoices','bo')+`<button class="btn full" data-go="boinvnew">+ Enter an invoice</button><div id="il"><p class="mut">Loading…</p></div>`);
   sub(onSnapshot(query(collection(db,'boInvoices'),orderBy('date','desc'),limit(100)),s=>{
     const rows=s.docs.map(dd);
-    $('#il').innerHTML=rows.length?rows.map(i=>`<div class="card" data-go="boinvnew" data-arg="${i.id}"><div class="ih"><b>${esc(i.vendor)}</b><b>${money(i.total)}</b></div><div class="mut small">${esc(dlabel(i.date))}${i.number?' · #'+esc(i.number):''} · ${(i.lines||[]).length} item${(i.lines||[]).length===1?'':'s'}</div></div>`).join('')
+    $('#il').innerHTML=rows.length?rows.map(i=>`<div class="card" data-go="boinvnew" data-arg="${i.id}"><div class="ih"><b>${esc(i.vendor)}</b><b>${money(i.total)}</b></div><div class="mut small">${esc(dlabel(i.date))}${i.number?' · #'+esc(i.number):''} · ${(i.lines||[]).length} item${(i.lines||[]).length===1?'':'s'}</div>${i.byCategory?`<div class="mut small">${Object.keys(i.byCategory).sort().map(c=>`${esc(c)} ${money(i.byCategory[c])}`).join(' · ')}</div>`:''}</div>`).join('')
       :'<p class="mut center">No invoices yet. Enter your first one above.</p>';
   }));
 }
 
+const INV_CATS=["Dry goods","Produce","Dairy & eggs","Proteins","Frozen","Beverages","Paper & packaging","Cleaning & supplies","Other"];
 export function showInvoiceForm(id){
   setView(STYLE+topbar(id?'Invoice':'Enter an invoice','boinv')+`
   ${id?'':`<label class="btn full" style="display:block;text-align:center;margin-top:0">📷 Snap the invoice<input id="scan" type="file" accept="image/*" capture="environment" multiple hidden></label>
@@ -137,16 +139,19 @@ export function showInvoiceForm(id){
   <div class="bo-line mut small" style="font-weight:700"><span>Product</span><span>Qty</span><span>Line total</span><span></span></div>
   <div id="lines"></div><datalist id="pl"></datalist>
   <button class="link" id="addl">+ Add a line</button>
-  <div class="card" style="margin-top:12px"><div class="ih"><span>Invoice total</span><b id="itot">$0.00</b></div><div id="new" class="mut small"></div></div>
+  <div class="card" style="margin-top:12px"><div class="ih"><span>Invoice total</span><b id="itot">$0.00</b></div><div id="icats" class="mut" style="margin-top:6px"></div><div id="new" class="mut small"></div></div>
   <button class="btn full" id="isave">${id?'Save changes':'Save invoice'}</button>
   ${id?'<button class="link" id="idel">Delete this invoice</button>':''}
   <p id="imsg" class="mut small"></p>`);
   let prods=[],inv=null;
   $('#idt').value=today();
-  const lineHtml=(l={})=>`<div class="bo-line" data-l data-unit="${esc(l.unit||'')}"><input data-f="name" list="pl" placeholder="Product" maxlength="80" value="${esc(l.name||'')}"><input data-f="qty" inputmode="decimal" placeholder="Qty" value="${l.qty??''}"><input data-f="total" inputmode="decimal" placeholder="$" value="${l.total??''}"><button class="x" data-rml>✕</button></div>`;
-  const read=()=>[...document.querySelectorAll('[data-l]')].map(r=>({unit:r.dataset.unit||'',name:r.querySelector('[data-f=name]').value.trim(),qty:num(r.querySelector('[data-f=qty]').value),total:num(r.querySelector('[data-f=total]').value)})).filter(l=>l.name);
+  const catSel=c=>`<select data-f="cat" aria-label="Section"><option value="">Section…</option>${INV_CATS.map(x=>`<option ${x===c?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  const lineHtml=(l={})=>`<div class="bo-line" data-l data-unit="${esc(l.unit||'')}"><input data-f="name" list="pl" placeholder="Product" maxlength="80" value="${esc(l.name||'')}"><input data-f="qty" inputmode="decimal" placeholder="Qty" value="${l.qty??''}"><input data-f="total" inputmode="decimal" placeholder="$" value="${l.total??''}"><button class="x" data-rml>✕</button>${catSel(l.category||'')}</div>`;
+  const read=()=>[...document.querySelectorAll('[data-l]')].map(r=>({unit:r.dataset.unit||'',name:r.querySelector('[data-f=name]').value.trim(),qty:num(r.querySelector('[data-f=qty]').value),total:num(r.querySelector('[data-f=total]').value),category:r.querySelector('[data-f=cat]').value})).filter(l=>l.name);
   const tally=()=>{
     const ls=read();$('#itot').textContent=money(ls.reduce((a,l)=>a+l.total,0));
+    const by={};ls.forEach(l=>{const c=l.category||'Not coded';by[c]=(by[c]||0)+l.total;});
+    $('#icats').innerHTML=Object.keys(by).length?Object.keys(by).sort().map(c=>`<div class="ih small"><span>${esc(c)}</span><span>${money(by[c])}</span></div>`).join(''):'';
     const fresh=[...new Set(ls.filter(l=>!findProd(prods,l.name)).map(l=>l.name))];
     $('#new').innerHTML=fresh.length?'New products will be added: '+fresh.map(esc).join(', ')+'. Check their units under Products & Prices.':'';
   };
@@ -156,7 +161,7 @@ export function showInvoiceForm(id){
     sub(onSnapshot(doc(db,'boInvoices',id),s=>{
       if(inv||!s.exists())return;inv={id:s.id,...s.data()};
       $('#iv').value=inv.vendor||'';$('#idt').value=inv.date||today();$('#inum').value=inv.number||'';
-      $('#lines').innerHTML='';(inv.lines||[]).forEach(addLine);addLine();tally();
+      $('#lines').innerHTML='';(inv.lines||[]).forEach(l=>{const p=findProd(prods,l.name)||{};addLine({...l,category:l.category||(INV_CATS.includes(p.category)?p.category:'')});});addLine();tally();
     }));
   } else {for(let i=0;i<3;i++)addLine();}
   $('#lines').addEventListener('input',e=>{
@@ -164,7 +169,7 @@ export function showInvoiceForm(id){
     const rows=[...document.querySelectorAll('[data-l]')];
     if(rows.length&&rows[rows.length-1].querySelector('[data-f=name]').value.trim())addLine();
     const r=e.target.closest('[data-l]');
-    if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value);r.querySelector('[data-f=qty]').placeholder=p&&p.unit?p.unit:'Qty';}
+    if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value);r.querySelector('[data-f=qty]').placeholder=p&&p.unit?p.unit:'Qty';const cs=r.querySelector('[data-f=cat]');if(p&&p.category&&INV_CATS.includes(p.category)&&!cs.value)cs.value=p.category;}
   });
   $('#lines').addEventListener('click',e=>{if(e.target.closest('[data-rml]')){e.target.closest('[data-l]').remove();tally();}});
   $('#addl').onclick=()=>addLine();
@@ -177,7 +182,7 @@ export function showInvoiceForm(id){
       if(r.vendor&&!$('#iv').value.trim())$('#iv').value=r.vendor;
       if(r.date)$('#idt').value=r.date;
       if(r.invoiceNumber)$('#inum').value=r.invoiceNumber;
-      $('#lines').innerHTML='';(r.lines||[]).forEach(l=>addLine({name:(findProd(prods,l.name)||{}).name||l.name,qty:l.qty,unit:l.unit,total:l.total.toFixed(2)}));addLine();tally();
+      $('#lines').innerHTML='';(r.lines||[]).forEach(l=>{const p=findProd(prods,l.name)||{};addLine({name:p.name||l.name,qty:l.qty,unit:l.unit,total:l.total.toFixed(2),category:INV_CATS.includes(p.category)?p.category:l.category});});addLine();tally();
       const sum=(r.lines||[]).reduce((a,l)=>a+l.total,0);
       const off=r.invoiceTotal&&Math.abs(r.invoiceTotal-sum)>0.05;
       $('#scanMsg').innerHTML=`Found ${(r.lines||[]).length} lines. <b>Check each one</b>, then save.`+(off?` <span class="warn">Lines add up to ${money(sum)} but the invoice says ${money(r.invoiceTotal)} (tax or fees may explain it).</span>`:'');
@@ -190,6 +195,7 @@ export function showInvoiceForm(id){
     if(!date){alert('Please pick the invoice date.');return;}
     if(!ls.length){alert('Add at least one line.');return;}
     if(ls.some(l=>!(l.qty>0)||!(l.total>=0))){alert('Each line needs a quantity and a line total.');return;}
+    if(ls.some(l=>!l.category)&&!confirm('Some lines have no section (dry, produce…). Save anyway?'))return;
     $('#isave').disabled=true;$('#imsg').textContent='Saving…';
     try{
       const lines=[];
@@ -197,18 +203,21 @@ export function showInvoiceForm(id){
         let p=findProd(prods,l.name);
         const unitPrice=Math.round(l.total/l.qty*10000)/10000;
         if(!p){
-          const ref=await addDoc(collection(db,'boProducts'),{name:l.name,unit:l.unit||'',category:'',vendor,lastPrice:unitPrice,prevPrice:null,lastDate:date,by:S.me,at:serverTimestamp(),active:true});
-          p={id:ref.id,name:l.name,unit:'',lastPrice:unitPrice,lastDate:date};prods.push(p);
+          const ref=await addDoc(collection(db,'boProducts'),{name:l.name,unit:l.unit||'',category:l.category||'',vendor,lastPrice:unitPrice,prevPrice:null,lastDate:date,by:S.me,at:serverTimestamp(),active:true});
+          p={id:ref.id,name:l.name,unit:'',category:l.category||'',lastPrice:unitPrice,lastDate:date};prods.push(p);
         } else if(!p.lastDate||date>=p.lastDate){
           // Newest invoice sets the current price; older ones only go into history
           const upd={lastPrice:unitPrice,lastDate:date,vendor};
           if(p.lastPrice!==unitPrice)upd.prevPrice=p.lastPrice??null;
           await updateDoc(doc(db,'boProducts',p.id),upd);Object.assign(p,upd);
         }
+        // The section chosen on the invoice becomes the product's section (Products & Prices groups by it).
+        if(l.category&&p.category!==l.category){await updateDoc(doc(db,'boProducts',p.id),{category:l.category});p.category=l.category;}
         await addDoc(collection(db,'boPrices'),{productId:p.id,price:unitPrice,date,vendor,at:serverTimestamp()});
-        lines.push({productId:p.id,name:p.name,qty:l.qty,total:l.total,unitPrice});
+        lines.push({productId:p.id,name:p.name,qty:l.qty,total:l.total,unitPrice,category:l.category||''});
       }
-      const d={vendor,date,number:$('#inum').value.trim(),lines,total:Math.round(lines.reduce((a,l)=>a+l.total,0)*100)/100};
+      const byCat={};lines.forEach(l=>{const c=l.category||'Not coded';byCat[c]=Math.round(((byCat[c]||0)+l.total)*100)/100;});
+      const d={vendor,date,number:$('#inum').value.trim(),lines,byCategory:byCat,total:Math.round(lines.reduce((a,l)=>a+l.total,0)*100)/100};
       if(id)await updateDoc(doc(db,'boInvoices',id),{...d,editedBy:S.me,editedAt:serverTimestamp()});
       else await addDoc(collection(db,'boInvoices'),{...d,by:S.me,at:serverTimestamp()});
       document.querySelector('[data-go=boinv]').click();
