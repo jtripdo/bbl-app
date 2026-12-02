@@ -32,11 +32,15 @@ export function noPhoto(it, cls = "") {
   return `<div class="noimg ${cls}" role="img" aria-label="Photo coming soon"><span class="soon-line">${esc(a)} <span class="hl">${esc(b)}</span></span><span class="soon-sub">photo coming soon · #weloveBBL</span></div>`;
 }
 
+// Our own photos for items that don't have one in Square yet (matched by name).
+const OWN_PHOTOS = [[/bacon.*egg.*cheese|\bb\.?e\.?c\b/i, "item-bec.jpg"]];
+const photoOf = (it) => it.image || (OWN_PHOTOS.find(([re]) => re.test(it.name || "")) || [])[1] || "";
+
 export function renderItems(el, items) {
   el.innerHTML = items.map((it) => {
     const out = it.variations.every((v) => v.soldOut);
-    const img = it.image
-      ? `<img src="${esc(it.image)}" alt="" loading="lazy">`
+    const img = photoOf(it)
+      ? `<img src="${esc(photoOf(it))}" alt="" loading="lazy">`
       : noPhoto(it);
     return `<button class="item${out ? " out" : ""}" data-item="${esc(it.id)}">
       ${img}
@@ -90,7 +94,7 @@ export function renderSheet(el, item, sel) {
 
   const blocked = missingChoices(item, sel).length > 0;
   el.innerHTML = `
-    ${item.image ? `<img src="${esc(item.image)}" alt="">` : noPhoto(item, "big")}
+    ${photoOf(item) ? `<img src="${esc(photoOf(item))}" alt="">` : noPhoto(item, "big")}
     <h2>${esc(item.name)}</h2>
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ""}
     ${variations}${groups}
