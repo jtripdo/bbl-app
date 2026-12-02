@@ -396,6 +396,12 @@ exports.dailyReport = onSchedule({ schedule: "0 22 * * *", timeZone: "{{brand.ti
 });
 
 // 17) Monday summary email to the owner (8 AM).
+// Every morning: draft replies to new Google reviews. 1st of the month: the marketing report card.
+exports.marketingDaily = onSchedule({ schedule: "15 9 * * *", timeZone: "{{brand.timezone}}", timeoutSeconds: 300 }, async () => {
+  await marketing.reviewsSync().catch((e) => logger.warn("Review sync failed", { err: e.message }));
+  if (new Date().toLocaleDateString("en-CA", { timeZone: "{{brand.timezone}}" }).endsWith("-01")) await marketing.monthlyReport(true).catch((e) => logger.error("Marketing report failed", { err: e.message }));
+});
+
 // Monday morning: refresh marketing insights, draft the week, and alert the owner that approvals are ready.
 exports.marketingWeekly = onSchedule({ schedule: "30 8 * * 1", timeZone: "{{brand.timezone}}", timeoutSeconds: 300 }, async () => {
   await marketing.weekly().catch((e) => logger.error("Marketing weekly failed", { err: e.message }));
@@ -406,7 +412,7 @@ exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "{{brand.ti
 });
 
 // 18) Growth: catering inquiries (public), team phone alerts, Google Business Profile connect.
-exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) => {
+exports.growth = onRequest({ cors: true, timeoutSeconds: 300 }, async (req, res) => {
   const b = req.method === "GET" ? req.query : (req.body || {});
   try {
     if (b.action === "gbpCallback") {
@@ -414,6 +420,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
       catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.domain}}/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
     }
     if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://{{brand.domain}}" })); return res.redirect(302, r.redirect); }
+    if (b.action === "reviewGo") return res.redirect(302, await marketing.reviewGo(b.from));
     if (b.action === "voucherInfo") return res.json(await vouchers.info(b));
     if (b.action === "giftBalance") return res.json(await giftcards.balance(b.code));
     if (b.action === "giftStatus") return res.json(await giftcards.purchaseStatus(b.id));
@@ -446,8 +453,10 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 60 }, async (req, res) 
     if (!mgr) return res.status(403).json({ error: "Managers only." });
     if (b.action === "mktInsights") return res.json(await marketing.insights(!!b.force));
     if (b.action === "mktQueue") return res.json(await marketing.queue());
-    if (b.action === "mktDraft" || b.action === "mktDecide") {
+    if (["mktDraft", "mktDecide", "mktReport", "mktReviews"].includes(b.action)) {
       if (who.role !== "owner") return res.status(403).json({ error: "Only the owner can approve marketing." });
+      if (b.action === "mktReport") { await marketing.monthlyReport(false); return res.json(await marketing.queue()); }
+      if (b.action === "mktReviews") { await marketing.reviewsSync(); return res.json(await marketing.queue()); }
       return res.json(b.action === "mktDraft" ? await marketing.draftWeek(who) : await marketing.decide(b, who));
     }
     if (b.action === "voucherCreate") return res.json(await vouchers.create(b, who));

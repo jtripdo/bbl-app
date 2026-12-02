@@ -2,7 +2,7 @@
 const MODELS = (process.env.TEXT_MODEL || "gemini-3.5-flash,gemini-2.5-flash").split(",");
 class AiError extends Error {}
 
-async function generate(parts, { temperature = 0.8, maxTokens = 800 } = {}) {
+async function generate(parts, { temperature = 0.8, maxTokens = 800, search = false } = {}) {
   const { applicationDefault } = require("firebase-admin/app");
   const token = (await applicationDefault().getAccessToken()).access_token;
   const project = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || JSON.parse(process.env.FIREBASE_CONFIG || "{}").projectId;
@@ -14,7 +14,8 @@ async function generate(parts, { temperature = 0.8, maxTokens = 800 } = {}) {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       // Newer Gemini models "think" first, and that thinking counts toward maxOutputTokens.
       // Leave plenty of room so the answer itself never gets cut off.
-      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { temperature, maxOutputTokens: maxTokens + 6000 } }),
+      // search: let the model look things up on Google (for local research).
+      body: JSON.stringify({ contents: [{ role: "user", parts }], ...(search ? { tools: [{ googleSearch: {} }] } : {}), generationConfig: { temperature, maxOutputTokens: maxTokens + 6000 } }),
     });
     const d = await r.json().catch(() => ({}));
     if (r.status === 404) { lastErr = `model ${model} not found`; continue; }

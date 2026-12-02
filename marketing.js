@@ -17,12 +17,16 @@ export async function showMarketing(){
     <div class="sec">📣 Waiting for your OK</div><div id="mkQ"><p class="mut">Loading…</p></div>
     ${owner()?`<button class="btn ghost full" id="mkDraft" style="margin-top:8px">✨ Make this week's drafts now</button>`:''}
     <div class="sec">This week's game plan</div><div id="mkPlan"></div>
+    <div class="sec">Google reviews</div><div id="mkRev"></div>
+    <div class="sec">Report card</div><div id="mkReport"></div>
+    ${owner()?`<button class="btn ghost sm" id="mkRepNow">📊 Make this month's report card now</button>`:''}
     <div class="sec">Customers · last 4 weeks</div><div id="mkIns"><p class="mut">Loading sales and Rewards…</p></div>
     <div class="sec">Instagram results</div><div id="mkIg"></div>
     <button class="btn ghost sm" id="mkRefresh">↻ Refresh numbers</button>`);
-  if($('#mkDraft'))$('#mkDraft').onclick=async()=>{const b=$('#mkDraft');b.disabled=true;b.textContent='✨ Planning the week… (about 30 seconds)';
+  if($('#mkDraft'))$('#mkDraft').onclick=async()=>{const b=$('#mkDraft');b.disabled=true;b.textContent='✨ Planning the week and researching Tampa… (about 1 minute)';
     try{drawQueue(await growthApi('mktDraft'));b.textContent='✨ Make more drafts';}catch(e){alert(e.message);b.textContent="✨ Make this week's drafts now";}b.disabled=false;};
   $('#mkRefresh').onclick=()=>loadInsights(true);
+  if($('#mkRepNow'))$('#mkRepNow').onclick=async()=>{const b=$('#mkRepNow');b.disabled=true;b.textContent='📊 Grading the month…';try{drawQueue(await growthApi('mktReport'));}catch(e){alert(e.message);}b.disabled=false;b.textContent="📊 Make this month's report card now";};
   loadQueue();loadInsights(false);
 }
 
@@ -30,39 +34,70 @@ async function loadQueue(){
   try{drawQueue(await growthApi('mktQueue'));}catch(e){$('#mkQ').innerHTML=`<p class="bad">${esc(e.message)}</p>`;}
 }
 function drawQueue(q){
-  $('#mkPlan').innerHTML=q.plan&&q.plan.plan&&q.plan.plan.length?`<div class="card"><ul style="margin:0;padding-left:18px">${q.plan.plan.map(x=>`<li style="margin:4px 0">${esc(x)}</li>`).join('')}</ul><div class="small mut" style="margin-top:6px">Planned ${when(q.plan.atMs)}</div></div>`:`<p class="mut small">The first plan arrives Monday morning${owner()?', or tap "Make this week\'s drafts now"':''}.</p>`;
+  const P=q.plan||{};const ul=a=>`<ul style="margin:6px 0 0;padding-left:18px">${a.map(x=>`<li style="margin:4px 0">${esc(x)}</li>`).join('')}</ul>`;
+  const box=(t,inner,open)=>`<details class="card" style="margin-bottom:8px" ${open?'open':''}><summary><b>${t}</b></summary>${inner}</details>`;
+  $('#mkPlan').innerHTML=P.plan&&P.plan.length?
+    box('🎯 Focus',ul(P.plan),true)+
+    (P.shots&&P.shots.length?box('📷 Shot list for the team',ul(P.shots)):'')+
+    (P.reels&&P.reels.length?box('🎬 Reels to film',P.reels.map((r,i)=>`<div style="margin-top:8px"><b>Reel ${i+1}: ${esc(r.hook)}</b><div class="small">${esc(r.shots)}</div><div class="small mut">${esc(r.caption)}</div></div>`).join('')):'')+
+    (P.stories&&P.stories.length?box('📱 Stories, day by day',ul(P.stories)):'')+
+    (P.seasonal&&P.seasonal.length?box('📅 Coming up (next 6 weeks)',ul(P.seasonal)):'')+
+    (P.competitors&&P.competitors.length?box('👀 What competitors are doing',ul(P.competitors)):'')+
+    `<div class="small mut">Planned ${when(P.atMs)}</div>`
+    :`<p class="mut small">The first plan arrives Monday morning${owner()?', or tap "Make this week\'s drafts now"':''}.</p>`;
+  const R=q.report;
+  $('#mkReport').innerHTML=R?`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${new Date(R.month+'-15').toLocaleDateString([], {month:'long',year:'numeric'})}</b><b style="font-size:28px">${esc(R.grade)}</b></div>
+    <div class="small" style="margin-top:6px"><b>Wins</b></div>${ul(R.wins)}<div class="small" style="margin-top:6px"><b>Misses</b></div>${ul(R.misses)}<div class="small" style="margin-top:6px"><b>Next month</b></div>${ul(R.next)}</div>`
+    :`<p class="mut small">Arrives on the 1st of each month.</p>`;
+  $('#mkRev').innerHTML=`<div class="card"><div class="two"><div><b style="font-size:22px">${q.reviews?q.reviews.total:'–'}</b><div class="small mut">Google reviews${q.reviews&&q.reviews.avg?` · ${(+q.reviews.avg).toFixed(1)} ★`:''}</div></div><div><b style="font-size:22px">${q.reviewClicks}</b><div class="small mut">taps on "Leave us a review"</div></div></div>
+    <div class="small mut" style="margin-top:6px">Customers see a review button when their order is ready. New reviews get a drafted reply here every morning${q.reviews?'':' once Google is connected (Website → Google)'}.</div></div>`;
   $('#mkQ').innerHTML=q.pending.length?q.pending.map(card).join(''):`<p class="mut small">All caught up. 🎉 You'll get a phone alert when new drafts are ready.</p>`;
-  if(q.done.length)$('#mkQ').insertAdjacentHTML('beforeend',`<details style="margin-top:8px"><summary class="small mut">Recently handled (${q.done.length})</summary>${q.done.map(x=>`<div class="small" style="margin:6px 0">${x.status==='skipped'?'⏭️ Skipped':'✅ Approved'} · ${x.kind==='ig'?'Instagram':'App special'}: ${esc((x.kind==='ig'?x.caption:x.title)||'').slice(0,70)}${x.status!=='skipped'?` <span class="mut">· ${when(x.postAt||x.startMs)}</span>`:''}</div>`).join('')}</details>`);
+  if(q.done.length)$('#mkQ').insertAdjacentHTML('beforeend',`<details style="margin-top:8px"><summary class="small mut">Recently handled (${q.done.length})</summary>${q.done.map(x=>`<div class="small" style="margin:6px 0">${x.status==='skipped'?'⏭️ Skipped':'✅ Approved'} · ${KIND[x.kind]||x.kind}: ${esc((x.caption||x.title||x.text||x.subject||x.name||x.reply||x.message||'')).slice(0,70)}${x.credited!=null?` <span class="mut">· ${x.credited} credited</span>`:''}</div>`).join('')}</details>`);
   $('#mkQ').onclick=onQueueClick;
   $('#mkQ').onchange=async e=>{const f=e.target.closest('input[type=file]');if(!f||!f.files[0])return;
     try{photos[f.dataset.id]=await shrink(f.files[0]);const im=$(`#mkImg_${f.dataset.id}`);im.innerHTML=`<img src="${photos[f.dataset.id]}" alt="" style="width:100%;border-radius:12px;display:block">`;}catch(err){alert(err.message);}};
 }
+const KIND={ig:'📸 Instagram post',special:'📱 App special',gbp:'🗺️ Google post',newsletter:'✉️ Email to subscribers',winback:'💛 Win-back offer',boost:'🚀 Boost a post',outreach:'🤝 Outreach',review:'⭐ Google review reply'};
+const OUT={influencer:'Food creator',press:'Local press',catering:'Catering prospect'};
+const area=(x,f,v,rows,ro)=>`<textarea data-f="${f}" rows="${rows}" ${ro} style="width:100%">${esc(v||'')}</textarea>`;
+const line=(f,v,ro,extra='')=>`<input data-f="${f}" value="${esc(v??'')}" ${ro} ${extra} style="width:100%;margin-top:8px">`;
+const pic=x=>`<div id="mkImg_${x.id}" style="margin:8px 0">${photos[x.id]?`<img src="${photos[x.id]}" alt="" style="width:100%;border-radius:12px;display:block">`:x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" style="width:100%;border-radius:12px;display:block">`:x.kind==='ig'?`<div class="small warn" style="padding:16px;border:1.5px dashed currentColor;border-radius:12px;text-align:center">No menu photo yet. Add one to approve.</div>`:''}</div>`;
 function card(x){
   const ro=!owner()?'disabled':'';
-  if(x.kind==='ig')return `<div class="card" style="margin-bottom:12px"><div class="small"><b>📸 Instagram post</b> <span class="mut">· ${esc(x.item||'')}</span></div>
-    <div id="mkImg_${x.id}" style="margin:8px 0">${photos[x.id]?`<img src="${photos[x.id]}" alt="" style="width:100%;border-radius:12px;display:block">`:x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" style="width:100%;border-radius:12px;display:block">`:`<div class="small warn" style="padding:16px;border:1.5px dashed currentColor;border-radius:12px;text-align:center">No menu photo yet. Add one to approve.</div>`}</div>
-    <textarea id="mkCap_${x.id}" rows="7" ${ro} style="width:100%">${esc(x.caption)}</textarea>
-    <label class="small mut">Posts on <input type="datetime-local" id="mkAt_${x.id}" value="${localInput(x.postAt)}" ${ro}></label>
-    <div class="small mut" style="margin-top:6px">💡 ${esc(x.why||'')}</div>
-    ${owner()?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" data-ok="${x.id}">✅ Approve</button><label class="btn ghost sm" style="cursor:pointer">📷 ${x.imgUrl||photos[x.id]?'Change photo':'Add photo'}<input type="file" accept="image/*" data-id="${x.id}" hidden></label><button class="btn ghost sm" data-skip="${x.id}">Skip</button></div>`:''}</div>`;
-  return `<div class="card" style="margin-bottom:12px"><div class="small"><b>📱 App special</b> <span class="mut">· shows in the customer app for 2 days and sends app users a phone notification</span></div>
-    <input id="mkT_${x.id}" value="${esc(x.title)}" maxlength="60" ${ro} style="width:100%;margin-top:8px;font-weight:700">
-    <textarea id="mkB_${x.id}" rows="3" ${ro} style="width:100%">${esc(x.body)}</textarea>
-    <label class="small mut">Starts <input type="datetime-local" id="mkAt_${x.id}" value="${localInput(x.startMs)}" ${ro}></label>
-    <div class="small mut" style="margin-top:6px">💡 ${esc(x.why||'')}</div>
-    ${owner()?`<div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" data-ok="${x.id}">✅ Approve</button><button class="btn ghost sm" data-skip="${x.id}">Skip</button></div>`:''}</div>`;
+  let body='',ok='✅ Approve',extra='';
+  if(x.kind==='ig'){body=`${pic(x)}${area(x,'caption',x.caption,7,ro)}<label class="small mut">Posts on <input type="datetime-local" data-f="postAt" value="${localInput(x.postAt)}" ${ro}></label>`;
+    extra=`<label class="btn ghost sm" style="cursor:pointer">📷 ${x.imgUrl||photos[x.id]?'Change photo':'Add photo'}<input type="file" accept="image/*" data-id="${x.id}" hidden></label>`;}
+  else if(x.kind==='special')body=`<div class="small mut">Shows in the customer app for 2 days and sends app users a phone notification.</div>${line('title',x.title,ro,'maxlength="60" style="font-weight:700"')}${area(x,'body',x.body,3,ro)}<label class="small mut">Starts <input type="datetime-local" data-f="startMs" value="${localInput(x.startMs)}" ${ro}></label>`;
+  else if(x.kind==='gbp')body=`<div class="small mut">Posts on your Google Business page with an "Order online" button.</div>${pic(x)}${area(x,'text',x.text,5,ro)}`;
+  else if(x.kind==='newsletter'){body=`<div class="small mut">Goes to everyone on your email list (needs customer emails turned on).</div>${line('subject',x.subject,ro,'style="font-weight:700"')}${area(x,'body',x.body,8,ro)}`;ok='✅ Approve & send';}
+  else if(x.kind==='winback'){body=`<div class="small mut">For the <b>${x.count}</b> Rewards members who haven't ordered in 30–90 days. Each gets a credit in their Rewards, plus a note in the BBL app (and an email if customer emails are on).</div>
+    <div class="two" style="margin-top:8px"><label class="small mut">Credit $<input type="number" data-f="amount" value="${x.amount}" min="1" max="20" step="1" ${ro}></label><label class="small mut">Good for (days)<input type="number" data-f="days" value="${x.days}" min="3" max="60" ${ro}></label></div>${area(x,'message',x.message,3,ro)}
+    <div class="small mut">Most it could cost: $${(x.amount*x.count).toLocaleString()} if everyone uses it.</div>`;ok='✅ Approve & send';}
+  else if(x.kind==='boost'){body=`<a href="${esc(x.link)}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none;margin:8px 0">${x.img?`<img src="${esc(x.img)}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px">`:''}<span class="small">${esc(x.cap)}</span></a>
+    <div class="small">Suggested: <b>$${x.budget}</b> for <b>${x.days} days</b>, people within about 5 miles of Pasta Packs, goal "More profile visits".</div>
+    <div class="small mut" style="margin-top:4px">Instagram only lets you pay from the app: open the post → <b>Boost post</b> → set the budget, then tap Done here.</div>`;ok='✅ Done, I boosted it';}
+  else if(x.kind==='outreach'){body=`<div style="margin-top:6px"><b>${esc(x.name)}</b> <span class="small mut">· ${OUT[x.type]||''}${x.handle?' · '+esc(x.handle):''}</span></div>
+    ${x.url?`<a class="small" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.url.replace(/^https:\/\//,'').slice(0,50))}</a>`:''}${area(x,'pitch',x.pitch,6,ro)}`;
+    extra=`<button class="btn ghost sm" data-copy="${x.id}">📋 Copy message</button>${x.handle?`<a class="btn ghost sm" href="https://instagram.com/${esc(x.handle.replace('@',''))}" target="_blank" rel="noopener">Open Instagram</a>`:''}`;ok='✅ Sent it';}
+  else if(x.kind==='review'){body=`<div style="margin-top:6px"><b>${'★'.repeat(x.stars||0)}${'☆'.repeat(5-(x.stars||0))}</b> <span class="small mut">${esc(x.reviewer)}</span></div><div class="small" style="margin:4px 0 8px">${esc(x.comment||'(no comment, just stars)')}</div>${area(x,'reply',x.reply,4,ro)}`;ok='✅ Post reply';}
+  return `<div class="card" data-card="${x.id}" style="margin-bottom:12px"><div class="small"><b>${KIND[x.kind]||x.kind}</b>${x.item?` <span class="mut">· ${esc(x.item)}</span>`:''}</div>${body}
+    ${x.why?`<div class="small mut" style="margin-top:6px">💡 ${esc(x.why)}</div>`:''}
+    ${owner()?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" data-ok="${x.id}">${ok}</button>${extra}<button class="btn ghost sm" data-skip="${x.id}">Skip</button></div>`:''}</div>`;
 }
 async function onQueueClick(e){
+  const c=e.target.closest('button[data-copy]');
+  if(c){const t=$(`[data-card="${c.dataset.copy}"] [data-f="pitch"]`).value;try{await navigator.clipboard.writeText(t);c.textContent='✓ Copied';}catch(err){alert(t);}return;}
   const b=e.target.closest('button[data-ok],button[data-skip]');if(!b)return;
   const id=b.dataset.ok||b.dataset.skip;
   const body={id,decision:b.dataset.ok?'approve':'skip'};
   if(b.dataset.ok){
-    const t=$(`#mkAt_${id}`).value?new Date($(`#mkAt_${id}`).value).getTime():0;
-    if($(`#mkCap_${id}`)){body.caption=$(`#mkCap_${id}`).value;body.postAt=t;if(photos[id])body.image=photos[id];}
-    else{body.title=$(`#mkT_${id}`).value;body.body=$(`#mkB_${id}`).value;body.startMs=t;}
+    document.querySelectorAll(`[data-card="${id}"] [data-f]`).forEach(f=>{body[f.dataset.f]=f.type==='datetime-local'?(f.value?new Date(f.value).getTime():0):f.value;});
+    if(photos[id])body.image=photos[id];
+    const w=document.querySelector(`[data-card="${id}"] [data-f="amount"]`);
+    if(w&&!confirm(`Send a $${w.value} credit to these members now?`))return;
   }
-  b.disabled=true;const old=b.textContent;b.textContent=b.dataset.ok?'Scheduling…':'Skipping…';
-  try{delete photos[id];drawQueue(await growthApi('mktDecide',body));}catch(err){alert(err.message);b.disabled=false;b.textContent=old;}
+  b.disabled=true;const old=b.textContent;b.textContent=b.dataset.ok?'Working…':'Skipping…';
+  try{const q=await growthApi('mktDecide',body);delete photos[id];drawQueue(q);}catch(err){alert(err.message);b.disabled=false;b.textContent=old;}
 }
 
 async function loadInsights(force){
