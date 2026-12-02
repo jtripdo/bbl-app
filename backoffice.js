@@ -2,6 +2,7 @@
 // Data lives in Firestore (boProducts, boPrices, boInvoices, boRecipes, boCounts).
 // Square sales and menu come from the backOffice server function.
 import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,serverTimestamp,query,where,orderBy,limit,growthApi,setDoc} from './core.js';
+const INV_CATS=["Dry goods","Produce","Dairy & eggs","Proteins","Frozen","Beverages","Paper & packaging","Cleaning & supplies","Other"];
 
 const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/backOffice';
 async function boApi(action,body={}){
@@ -126,7 +127,6 @@ export function showInvoices(){
   }));
 }
 
-const INV_CATS=["Dry goods","Produce","Dairy & eggs","Proteins","Frozen","Beverages","Paper & packaging","Cleaning & supplies","Other"];
 export function showInvoiceForm(id){
   setView(STYLE+topbar(id?'Invoice':'Enter an invoice','boinv')+`
   ${id?'':`<label class="btn full" style="display:block;text-align:center;margin-top:0">📷 Snap the invoice<input id="scan" type="file" accept="image/*" capture="environment" multiple hidden></label>
@@ -238,14 +238,22 @@ function shrink(file){
 // ---------- Products & prices ----------
 export function showProducts(){
   setView(STYLE+topbar('Products & Prices','bo')+`<input id="pq" placeholder="Search products" maxlength="60">
-  <p class="mut small">Prices update from your newest invoice. Set each product's unit (how you measure it in recipes and counts) and a category.</p><div id="pl"></div>`);
+  <p class="mut small">Prices update from your newest invoice. Set each product's unit (how you measure it in recipes and counts) and a section. Sections are remembered for every future invoice.</p><div id="sortBox"></div><div id="pl"></div>`);
   let list=[],open=null;
   const draw=()=>{
     const q=($('#pq').value||'').trim().toLowerCase();
     const rows=list.filter(p=>!q||((p.name||'')+' '+(p.category||'')+' '+(p.vendor||'')).toLowerCase().includes(q));
     const g={};rows.forEach(p=>{const c=p.category||'Uncategorized';(g[c]=g[c]||[]).push(p);});
+    const unsorted=list.filter(p=>!p.category||!INV_CATS.includes(p.category));
+    $('#sortBox').innerHTML=unsorted.length?`<div class="card"><b>${unsorted.length} product${unsorted.length>1?'s':''} without a section</b><div class="mut small">Sort them into Dry goods, Produce, Dairy & eggs, Proteins and so on in one tap. You can change any of them after.</div><button class="btn sm" id="sortGo" style="margin-top:8px">✨ Sort them for me</button> <span class="small" id="sortMsg"></span></div>`:'';
+    if($('#sortGo'))$('#sortGo').onclick=async()=>{
+      $('#sortGo').disabled=true;$('#sortMsg').textContent='Sorting…';
+      try{const r=await boApi('categorize',{names:unsorted.map(p=>p.name)});let n=0;
+        for(const p of unsorted){const c=r.categories[p.name];if(c){await updateDoc(doc(db,'boProducts',p.id),{category:c});n++;}}
+        $('#sortMsg').innerHTML=`<span class="good">Sorted ${n}.</span>`;}
+      catch(x){$('#sortMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;$('#sortGo').disabled=false;}};
     const cats=[...new Set(list.map(p=>p.category).filter(Boolean))];
-    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}</div>${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>=0.05?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><input id="ec" list="cats" placeholder="Category" maxlength="40" value="${esc(p.category||'')}"></div><datalist id="cats">${cats.map(x=>`<option value="${esc(x)}">`).join('')}</datalist><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}"><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button></td></tr>`:'');}).join('')+'</table></div>').join('')
+    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}</div>${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>=0.05?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}"><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button></td></tr>`:'');}).join('')+'</table></div>').join('')
       :`<p class="mut center">${list.length?'No products match.':'No products yet. They\'re added automatically when you enter an invoice.'}</p>`;
     if(open){
       getHistory(open).then(h=>{const el=$('#ph');if(el)el.innerHTML=h.length?'<div class="sec" style="margin-top:6px">Price history</div>'+h.map(x=>`<div class="hl ih"><span>${esc(dlabel(x.date))} · ${esc(x.vendor||'')}</span><span>${money(x.price)}</span></div>`).join(''):'No price history yet.';});

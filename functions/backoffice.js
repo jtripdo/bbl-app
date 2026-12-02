@@ -178,6 +178,35 @@ async function scan(images, known) {
   throw new Error("No invoice model available: " + lastErr);
 }
 
+// Sorts product names into sections (for products added before invoices were coded).
+async function categorize(names) {
+  const list = (Array.isArray(names) ? names : []).map((n) => String(n).slice(0, 80)).filter(Boolean).slice(0, 300);
+  if (!list.length) return { categories: {} };
+  const { applicationDefault } = require("firebase-admin/app");
+  const token = (await applicationDefault().getAccessToken()).access_token;
+  const project = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || JSON.parse(process.env.FIREBASE_CONFIG || "{}").projectId;
+  const schema = { type: "OBJECT", properties: { items: { type: "ARRAY", items: { type: "OBJECT", properties: { name: { type: "STRING" }, category: { type: "STRING", enum: CATEGORIES } }, required: ["name", "category"] } } }, required: ["items"] };
+  const prompt = "Restaurant supplier products. Put each into one category: Dry goods (flour, sugar, oils, spices, canned and shelf-stable), Produce (fresh fruit, vegetables, herbs), " +
+    "Dairy & eggs (milk, buttermilk, butter, cheese, cream, eggs), Proteins (meat, poultry, sausage, bacon, seafood), Frozen (anything sold frozen), " +
+    "Beverages (coffee, tea, juice, soda, water), Paper & packaging (to-go boxes, cups, napkins, foil, film, gloves), Cleaning & supplies (chemicals, sanitizer, trash bags, smallwares), Other. " +
+    "Return every name exactly as given.\n" + list.map((n) => "- " + n).join("\n");
+  for (const model of MODELS) {
+    const url = `https://aiplatform.googleapis.com/v1/projects/${project}/locations/global/publishers/google/models/${model.trim()}:generateContent`;
+    const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0, maxOutputTokens: 16000 } }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 404) continue;
+    if (!r.ok) throw new Error(`Gemini ${r.status}: ${JSON.stringify(d).slice(0, 200)}`);
+    const text = (((d.candidates || [])[0] || {}).content || {}).parts?.filter((p) => !p.thought).map((p) => p.text || "").join("") || "";
+    try {
+      const out = {};
+      for (const it of JSON.parse(text).items || []) if (list.includes(it.name) && CATEGORIES.includes(it.category)) out[it.name] = it.category;
+      return { categories: out };
+    } catch (e) { continue; }
+  }
+  throw new BOError("Couldn't sort the products right now. Try again in a minute.");
+}
+
 // Item sales on the same weekday for the last few weeks, for the prep forecast.
 async function history(date, weeks) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BOError("Pick a valid date.");
@@ -207,6 +236,7 @@ async function handle(req) {
   if (b.action === "menu") return menu();
   if (b.action === "popupStats") return popupStats(String(b.date || ""));
   if (b.action === "scan") return scan(b.images, b.known);
+  if (b.action === "categorize") return categorize(b.names);
   if (b.action === "history") return history(String(b.date || ""), b.weeks);
   if (b.action === "labor") return require("./labor").labor(String(b.from || ""), String(b.to || ""));
   if (b.action === "reportGet") return require("./report").getSettings();
