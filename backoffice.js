@@ -14,13 +14,25 @@ async function boApi(action,body={}){
   return d;
 }
 
-const ALERT_PCT=5; // flag price changes of 5% or more
+const ALERT_PCT=0; // flag every price change, up or down
 const money=n=>'$'+(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const money0=n=>((Number(n)||0)<0?'−':'')+'$'+Math.abs(Math.round(Number(n)||0)).toLocaleString('en-US');
 const per=(n,u)=>money(n)+(u?'/'+esc(u):'');
 const num=v=>{const n=parseFloat(String(v).replace(/[$,]/g,''));return isFinite(n)?n:0;};
 const pct=(a,b)=>b?(a/b*100):0;
-const pctTxt=n=>(Math.round(n*10)/10)+'%';
+const pctTxt=n=>(n<1?Math.round(n*100)/100:Math.round(n*10)/10)+'%';
+// After saving an invoice: every price that moved since the last invoice, and the dollar effect.
+function showPriceSummary(vendor,changes){
+  const up=changes.filter(c=>c.pct>0).sort((a,b)=>b.pct-a.pct),down=changes.filter(c=>c.pct<0).sort((a,b)=>a.pct-b.pct);
+  const net=changes.reduce((a,c)=>a+c.impact,0);
+  const row=c=>`<tr><td>${esc(c.name)}<div class="mut small">${money(c.old)} → ${money(c.now)}${c.unit?' / '+esc(c.unit):''}</div></td><td class="r"><div class="${c.pct>0?'bo-up':'bo-down'}">${c.pct>0?'▲':'▼'} ${Math.abs(c.pct).toFixed(Math.abs(c.pct)<1?2:1)}%</div><div class="mut small">${c.impact>=0?'+':'-'}${money(Math.abs(c.impact))}</div></td></tr>`;
+  setView(topbar('Invoice saved','boinv')+(changes.length?`<div class="card"><b>${esc(vendor||'This invoice')}: ${up.length} went up, ${down.length} went down</b>
+    <div class="${net>0?'bo-up':'bo-down'}" style="font-size:22px;font-weight:800;margin-top:4px">${net>=0?'+':'-'}${money(Math.abs(net))} on this invoice</div><div class="mut small">compared with what you paid last time</div></div>
+    ${up.length?`<div class="sec">▲ Went up</div><div class="card"><table class="bo-t">${up.map(row).join('')}</table></div>`:''}
+    ${down.length?`<div class="sec">▼ Went down</div><div class="card"><table class="bo-t">${down.map(row).join('')}</table></div>`:''}`
+    :`<div class="card"><b>✓ No price changes</b><div class="mut small">Everything on this invoice cost the same as last time (new items get their first price today).</div></div>`)
+    +`<button class="btn full" data-go="boinv" style="margin-top:12px">Done</button>`);
+}
 const chg=p=>p.prevPrice&&p.lastPrice?(p.lastPrice-p.prevPrice)/p.prevPrice*100:0;
 const byName=(a,b)=>(a.name||'').localeCompare(b.name||'');
 const live=r=>r.active!==false;
@@ -111,9 +123,9 @@ export function showBO(){
     const c=s.docs.map(dd)[0];$('#k4').innerHTML=c?`${money0(c.value)}<div class="mut small" style="font-size:12px;font-weight:400">${esc(dlabel(c.date))}</div>`:'—';
   }));
   watchProducts(list=>{
-    const a=list.filter(p=>Math.abs(chg(p))>=ALERT_PCT).sort((x,y)=>Math.abs(chg(y))-Math.abs(chg(x))).slice(0,8);
+    const a=list.filter(p=>Math.abs(chg(p))>ALERT_PCT).sort((x,y)=>Math.abs(chg(y))-Math.abs(chg(x))).slice(0,30);
     $('#alerts').innerHTML=a.length?`<div class="card"><table class="bo-t">${a.map(p=>{const c=chg(p);return `<tr><td>${esc(p.name)}<div class="mut small">${esc(p.vendor||'')}</div></td><td class="r">${per(p.lastPrice,p.unit)}<div class="${c>0?'bo-up':'bo-down'}">${c>0?'▲':'▼'} ${pctTxt(Math.abs(c))}</div></td></tr>`;}).join('')}</table></div>`
-      :'<p class="mut small">No price changes of '+ALERT_PCT+'% or more on your latest invoices.</p>';
+      :'<p class="mut small">No price changes on your latest invoices.</p>';
   });
 }
 
@@ -198,7 +210,7 @@ export function showInvoiceForm(id){
     if(ls.some(l=>!l.category)&&!confirm('Some lines have no section (dry, produce…). Save anyway?'))return;
     $('#isave').disabled=true;$('#imsg').textContent='Saving…';
     try{
-      const lines=[];
+      const lines=[],changes=[];
       for(const l of ls){
         let p=findProd(prods,l.name);
         const unitPrice=Math.round(l.total/l.qty*10000)/10000;
@@ -209,6 +221,8 @@ export function showInvoiceForm(id){
           // Newest invoice sets the current price; older ones only go into history
           const upd={lastPrice:unitPrice,lastDate:date,vendor};
           if(p.lastPrice!==unitPrice)upd.prevPrice=p.lastPrice??null;
+          // Any change at all from the last invoice, and what it cost (or saved) on this one.
+          if(!id&&p.lastPrice>0&&p.lastPrice!==unitPrice)changes.push({name:p.name,unit:p.unit||l.unit||'',old:p.lastPrice,now:unitPrice,pct:Math.round((unitPrice-p.lastPrice)/p.lastPrice*10000)/100,impact:Math.round((unitPrice-p.lastPrice)*l.qty*100)/100});
           await updateDoc(doc(db,'boProducts',p.id),upd);Object.assign(p,upd);
         }
         // The section chosen on the invoice becomes the product's section (Products & Prices groups by it).
@@ -218,9 +232,10 @@ export function showInvoiceForm(id){
       }
       const byCat={};lines.forEach(l=>{const c=l.category||'Not coded';byCat[c]=Math.round(((byCat[c]||0)+l.total)*100)/100;});
       const d={vendor,date,number:$('#inum').value.trim(),lines,byCategory:byCat,total:Math.round(lines.reduce((a,l)=>a+l.total,0)*100)/100};
-      if(id)await updateDoc(doc(db,'boInvoices',id),{...d,editedBy:S.me,editedAt:serverTimestamp()});
-      else await addDoc(collection(db,'boInvoices'),{...d,by:S.me,at:serverTimestamp()});
-      document.querySelector('[data-go=boinv]').click();
+      if(id){await updateDoc(doc(db,'boInvoices',id),{...d,editedBy:S.me,editedAt:serverTimestamp()});document.querySelector('[data-go=boinv]').click();return;}
+      const ref=await addDoc(collection(db,'boInvoices'),{...d,changes,by:S.me,at:serverTimestamp()});
+      if(changes.length)growthApi('alert',{kind:'prices',id:ref.id}).catch(()=>{});
+      showPriceSummary(vendor,changes);
     }catch(e){$('#imsg').textContent='Couldn\'t save: '+e.message;$('#isave').disabled=false;}
   };
 }
@@ -253,7 +268,7 @@ export function showProducts(){
         $('#sortMsg').innerHTML=`<span class="good">Sorted ${n}.</span>`;}
       catch(x){$('#sortMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;$('#sortGo').disabled=false;}};
     const cats=[...new Set(list.map(p=>p.category).filter(Boolean))];
-    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}</div>${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>=0.05?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}"><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button></td></tr>`:'');}).join('')+'</table></div>').join('')
+    $('#pl').innerHTML=rows.length?Object.keys(g).sort().map(c=>`<div class="sec">${esc(c)}</div><div class="card"><table class="bo-t">`+g[c].map(p=>{const ch=chg(p);return `<tr data-p="${p.id}"><td><b>${esc(p.name)}</b><div class="mut small">${esc(p.vendor||'')}${p.lastDate?' · '+esc(dlabel(p.lastDate)):''}</div>${!p.unit?'<span class="bo-pill warn">Set unit</span>':''}</td><td class="r">${p.lastPrice?per(p.lastPrice,p.unit):'—'}${Math.abs(ch)>0?`<div class="${ch>0?'bo-up':'bo-down'} small">${ch>0?'▲':'▼'} ${pctTxt(Math.abs(ch))}</div>`:''}</td></tr>`+(open===p.id?`<tr><td colspan="2"><div class="two"><input id="eu" placeholder="Unit (lb, each, oz)" maxlength="12" value="${esc(p.unit||'')}"><select id="ec" aria-label="Section"><option value="">Section…</option>${[...new Set([...INV_CATS,...cats])].map(x=>`<option ${x===p.category?'selected':''}>${esc(x)}</option>`).join('')}</select></div><input id="en" placeholder="Name" maxlength="80" value="${esc(p.name)}"><div id="ph" class="mut small">Loading price history…</div><button class="btn sm" data-sv="${p.id}">Save</button> <button class="link" data-rm="${p.id}">Remove product</button></td></tr>`:'');}).join('')+'</table></div>').join('')
       :`<p class="mut center">${list.length?'No products match.':'No products yet. They\'re added automatically when you enter an invoice.'}</p>`;
     if(open){
       getHistory(open).then(h=>{const el=$('#ph');if(el)el.innerHTML=h.length?'<div class="sec" style="margin-top:6px">Price history</div>'+h.map(x=>`<div class="hl ih"><span>${esc(dlabel(x.date))} · ${esc(x.vendor||'')}</span><span>${money(x.price)}</span></div>`).join(''):'No price history yet.';});
