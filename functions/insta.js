@@ -174,7 +174,15 @@ async function save(b, who) {
   const ref = b.id ? db().collection("igPosts").doc(clean(b.id, 40)) : db().collection("igPosts").doc();
   const cur = b.id ? await ref.get() : null;
   // Auto-posts are created once per pop-up; never bring back one you canceled or that already posted.
-  if (b.auto && cur && cur.exists) return { id: ref.id, status: cur.data().status, skipped: true };
+  if (b.auto && cur && cur.exists) {
+    // A newer auto-post design: swap in the new image on posts that haven't gone out yet.
+    const d = cur.data(), design = Math.floor(Number(b.design)) || 1;
+    if (d.status === "scheduled" && d.auto && !d.videoId && (d.design || 1) < design && b.image) {
+      await ref.update({ imageId: await saveImage(b.image), design });
+      return { id: ref.id, status: "scheduled", updated: true };
+    }
+    return { id: ref.id, status: d.status, skipped: true };
+  }
   if (cur && cur.exists && cur.data().status === "posted") throw new IgError("That post is already on Instagram.");
   const keep = cur && cur.exists && !b.image && !b.videoId ? cur.data() : {};
   const videoId = b.videoId ? clean(b.videoId, 40) : keep.videoId || null;
@@ -183,7 +191,7 @@ async function save(b, who) {
   if (!imageId && !videoId) throw new IgError("Add a photo or video.");
   const postAt = b.now ? Date.now() : Number(b.postAt) || 0;
   if (!b.now && !(postAt > Date.now() - 60000)) throw new IgError("Pick a time in the future.");
-  await ref.set({ eventId, caption, imageId, videoId, containerId: "", postAt, status: "scheduled", auto: !!b.auto, by: who.name || "", atMs: Date.now(), error: "" }, { merge: true });
+  await ref.set({ eventId, caption, imageId, videoId, containerId: "", postAt, status: "scheduled", auto: !!b.auto, design: Math.floor(Number(b.design)) || 1, by: who.name || "", atMs: Date.now(), error: "" }, { merge: true });
   if (b.now) return publish(ref.id);
   return { id: ref.id, status: "scheduled", postAt };
 }
