@@ -33,7 +33,8 @@ function fileData(f){return new Promise((ok,bad)=>{
 // ---------- Bills & expenses ----------
 export function showBills(){
   setView(topbar('Bills & expenses','bo')+`<p class="mut small">Rent, insurance, utilities and every other business cost that isn't a food invoice. Snap it, pick what it's for, and it lands on the P&amp;L.</p>
-    <label class="btn full" style="cursor:pointer">📷 Snap a bill or receipt<input type="file" id="bFile" accept="image/*,application/pdf" multiple hidden></label>
+    <label class="btn full" style="cursor:pointer">📷 Snap a bill or receipt<input type="file" id="bFile" accept="image/*" capture="environment" multiple hidden></label>
+    <div class="two" style="margin-top:6px"><label class="btn ghost sm" style="text-align:center;cursor:pointer">📄 Upload a PDF<input type="file" id="bPdf" accept="application/pdf,image/*" multiple hidden></label><input id="bPaste" placeholder="…or paste a copied bill here" aria-label="Paste a bill"></div>
     <div id="bMsg" class="small mut" style="margin:6px 0"></div><button class="btn ghost sm" id="bNew">+ Type one in</button>
     <div id="bForm"></div><div class="sec" style="display:flex;justify-content:space-between"><span id="bMonthL"></span><span><button class="link" id="bPrev">‹</button> <button class="link" id="bNext">›</button></span></div><div id="bList"><p class="mut">Loading…</p></div>`);
   let bills=[],vend={},m=monthOf(today());
@@ -73,14 +74,18 @@ export function showBills(){
   $('#bNew').onclick=()=>form({});
   $('#bPrev').onclick=()=>{m=prevMonth(m);draw();};
   $('#bNext').onclick=()=>{const [y,mo]=m.split('-').map(Number);m=new Date(Date.UTC(y,mo,15)).toISOString().slice(0,7);draw();};
-  $('#bFile').onchange=async e=>{
-    const files=[...e.target.files].slice(0,4);e.target.value='';if(!files.length)return;
+  // Photos, an emailed PDF (from Files or Mail), or a pasted copy all go through the same reader.
+  const readBill=async list=>{
+    const files=[...list].filter(f=>/^image\/|application\/pdf/.test(f.type)).slice(0,4);if(!files.length){$('#bMsg').innerHTML='<span class="bad">That wasn\'t a photo or PDF.</span>';return;}
     $('#bMsg').innerHTML='<b>Reading the bill…</b> about 10–20 seconds.';
     try{const data=await Promise.all(files.map(fileData));const r=await boApi('billRead',{files:data.map(x=>({data:x}))});
       const known=vend[vkey(r.vendor)];$('#bMsg').textContent='';
       form({vendor:r.vendor,date:r.date||today(),amount:r.total,category:known||r.category,note:[r.description,r.servicePeriod].filter(Boolean).join(' · ')},true);}
     catch(err){$('#bMsg').innerHTML=`<span class="bad">${esc(err.message)}</span>`;}
   };
+  $('#bFile').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)readBill(f);};
+  $('#bPdf').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)readBill(f);};
+  $('#bPaste').onpaste=e=>{const f=[...(e.clipboardData&&e.clipboardData.files||[])];e.preventDefault();$('#bPaste').value='';if(f.length)readBill(f);else $('#bMsg').innerHTML='<span class="warn">Nothing to read was pasted. In Mail, open the PDF, tap Share → Save to Files, then use Upload a PDF.</span>';};
   onSnapshot(collection(db,'boBills'),s=>{bills=s.docs.map(d=>({id:d.id,...d.data()}));draw();});
   onSnapshot(collection(db,'boBillVendors'),s=>{vend={};s.docs.forEach(d=>vend[d.id]=d.data().category);});
 }

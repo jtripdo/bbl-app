@@ -178,6 +178,7 @@ export function showInvoices(){
 export function showInvoiceForm(id){
   setView(STYLE+topbar(id?'Invoice':'Enter an invoice','boinv')+`
   ${id?'':`<label class="btn full" style="display:block;text-align:center;margin-top:0">📷 Snap the invoice<input id="scan" type="file" accept="image/*" capture="environment" multiple hidden></label>
+  <div class="two" style="margin-top:6px"><label class="btn ghost sm" style="text-align:center;cursor:pointer">📄 Upload a PDF<input id="scanPdf" type="file" accept="application/pdf,image/*" multiple hidden></label><input id="scanPaste" placeholder="…or paste a copied invoice here" aria-label="Paste an invoice"></div>
   <p class="mut small" id="scanMsg" style="margin-top:-8px">Take a photo (or up to 4 for long invoices). The lines fill in below so you can check them before saving.</p>`}
   <div class="card">
     <input id="iv" list="ivs" placeholder="Vendor (e.g. Sysco, Restaurant Depot)" maxlength="60"><datalist id="ivs"></datalist>
@@ -234,11 +235,13 @@ export function showInvoiceForm(id){
   });
   $('#lines').addEventListener('click',e=>{if(e.target.closest('[data-rml]')){e.target.closest('[data-l]').remove();tally();}});
   $('#addl').onclick=()=>addLine();
-  if(!id)$('#scan').onchange=async e=>{
-    const files=[...e.target.files].slice(0,4);e.target.value='';if(!files.length)return;
+  // Photos, an emailed PDF (from Files or Mail), or a pasted copy all go through the same reader.
+  const readFile=f=>f.type==='application/pdf'?new Promise((ok,bad)=>{if(f.size>9e6)return bad(new Error('That PDF is over 9 MB. Send only the invoice pages.'));const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>bad(new Error('Couldn\'t open that PDF.'));r.readAsDataURL(f);}):shrink(f);
+  const scanFiles=async list=>{
+    const files=[...list].filter(f=>/^image\/|application\/pdf/.test(f.type)).slice(0,4);if(!files.length){$('#scanMsg').innerHTML='<span class="bad">That wasn\'t a photo or PDF.</span>';return;}
     $('#scanMsg').innerHTML='<b>Reading the invoice…</b> this takes about 10–20 seconds.';
     try{
-      const images=await Promise.all(files.map(shrink));
+      const images=await Promise.all(files.map(readFile));
       const r=await boApi('scan',{images,known:prods.map(p=>p.name)});
       if(r.vendor&&!$('#iv').value.trim())$('#iv').value=r.vendor;
       if(r.date)$('#idt').value=r.date;
@@ -249,6 +252,11 @@ export function showInvoiceForm(id){
       $('#scanMsg').innerHTML=`Found ${(r.lines||[]).length} lines. <b>Check each one</b>, then save.`+(off?` <span class="warn">Lines add up to ${money(sum)} but the invoice says ${money(r.invoiceTotal)} (tax or fees may explain it).</span>`:'');
     }catch(err){$('#scanMsg').innerHTML=`<span class="bad">${esc(err.message)}</span> You can still type the lines in.`;}
   };
+  if(!id){
+    $('#scan').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)scanFiles(f);};
+    $('#scanPdf').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)scanFiles(f);};
+    $('#scanPaste').onpaste=e=>{const f=[...(e.clipboardData&&e.clipboardData.files||[])];e.preventDefault();$('#scanPaste').value='';if(f.length)scanFiles(f);else $('#scanMsg').innerHTML='<span class="warn">Nothing to read was pasted. In Mail, open the PDF, tap Share → Save to Files, then use Upload a PDF.</span>';};
+  }
   if(id)$('#idel').onclick=async()=>{if(!confirm('Delete this invoice? Product prices already updated from it stay as they are.'))return;await deleteDoc(doc(db,'boInvoices',id));document.querySelector('[data-go=boinv]').click();};
   $('#isave').onclick=async()=>{
     const vendor=$('#iv').value.trim(),date=$('#idt').value,ls=read();
