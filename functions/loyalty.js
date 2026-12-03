@@ -545,6 +545,22 @@ async function nearOnly(people, e) {
   for (const p of people) if (await geo.near(p, ev).catch(() => true)) out.push(p);
   return out;
 }
+// Owner test: how far is this pop-up from a ZIP, would that person be alerted, and send the phone alert to one app member only.
+async function testNear(e, zip, miles, phone) {
+  const geo = require("./geo");
+  const pref = nearPref(zip, miles);
+  if (!pref.zip) throw new RewardsError("Enter a 5-digit ZIP.");
+  const ev = await geo.eventPoint(e);
+  if (!ev) return { found: false, message: `Google couldn't find "${e.location || e.title}". Everyone would get this alert. Try a fuller location, like a street address or "Business name, City".` };
+  const z = await geo.point(pref.zip);
+  if (!z) return { found: false, message: "Couldn't find that ZIP." };
+  const d = Math.round(geo.miles(z, ev) * 10) / 10;
+  const yes = !pref.miles || d <= pref.miles;
+  let pushed = 0;
+  const p = String(phone || "").replace(/\D/g, "").slice(-10);
+  if (p.length === 10 && yes) pushed = await require("./appspecials").notifyPhones([p], "📍 BBL pop-up near you (test)", `${e.location || e.title || "Pop-up"} · ${dayLong(e.date)}. ${d} miles from ${pref.zip}.`, "/bbl.html#popups");
+  return { found: true, miles: d, alerted: yes, pushed, message: `${e.location || e.title} is ${d} miles from ${pref.zip}. ${yes ? `Someone who chose ${pref.miles ? "within " + pref.miles + " miles" : "all pop-ups"} WOULD get the alert.` : `Someone who chose within ${pref.miles} miles would NOT get it.`}${p.length === 10 && yes ? (pushed ? " Test phone alert sent ✓" : " No phone alert went out: that number hasn't turned on notifications in the customer app yet (BBL app → allow notifications).") : ""}` };
+}
 async function announcePopup(id, e) {
   await pushNear(e, `📍 BBL pop-up near you`, `${e.location || e.title || "New pop-up"} · ${dayLong(e.date)}${e.time ? ", " + e.time : ""}. Tap to pre-order.`).catch(() => 0);
   const people = await nearOnly(await activeSubscribers(), e);
@@ -699,7 +715,7 @@ async function adminBroadcast(subject, message) {
 // Birthday stored as MM-DD; keep a month field for the daily query.
 function withBirthMonth(data) { return data.birthday ? { ...data, birthMonth: data.birthday.slice(0, 2) } : data; }
 
-module.exports = { setNear,
+module.exports = { setNear, testNear,
   RewardsError, phone10, join, peek, sendCode, verifyCode, tokenPhone, tokenInfo, appPhone, signOutToken, account, subscribe, unsubscribe,
   orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
   adminSearch, adminMember, adminAdjust, adminSale, adminRedeem, adminStats, adminBroadcast, withBirthMonth,
