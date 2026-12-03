@@ -69,7 +69,7 @@ function html(r) {
   <h3 style="margin:18px 0 6px;font-size:15px">BBL Rewards</h3><p style="margin:0">${r.newMembers} new member${r.newMembers === 1 ? "" : "s"} today</p>
   <h3 style="margin:18px 0 6px;font-size:15px">Tomorrow · ${dayName(r.tomorrow)}</h3>
   <p style="margin:0">${r.tmr.length ? r.tmr.map((e) => `${e.time ? t12(e.time) + " · " : ""}<b>${mail.esc(e.title)}</b>${e.location ? " · " + mail.esc(e.location) : ""}`).join("<br>") : "No events or catering on the calendar."}</p>
-  ${mail.button("https://{{brand.domain}}/app.html", "Open the team app")}`;
+  ${mail.button("https://{{brand.site}}/app.html", "Open the team app")}`;
 }
 
 async function send(day = todayKey(), test = false) {

@@ -163,11 +163,11 @@ function addStructuredData() {
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: { "@type": "Place", name: e.place || "{{brand.name}} pop-up", address: { "@type": "PostalAddress", streetAddress: e.place || "", addressLocality: "Tampa", addressRegion: "FL", addressCountry: "US" } },
-    image: ["https://{{brand.domain}}/og.png", "https://{{brand.domain}}/logo-ink.png"],
-    organizer: { "@type": "Organization", "@id": "https://{{brand.domain}}/#business", name: "{{brand.name}}", url: "https://{{brand.domain}}" },
+    image: ["https://{{brand.site}}/og.png", "https://{{brand.site}}/logo-ink.png"],
+    organizer: { "@type": "Organization", "@id": "https://{{brand.site}}/#business", name: "{{brand.name}}", url: "https://{{brand.site}}" },
     performer: { "@type": "Organization", name: "{{brand.name}}" },
     isAccessibleForFree: true,
-    ...(e.preorder ? { offers: { "@type": "Offer", url: `https://{{brand.domain}}/order.html?loc=popups&date=${e.date}`, availability: "https://schema.org/InStock", validFrom: new Date().toISOString().slice(0, 10) } } : {}),
+    ...(e.preorder ? { offers: { "@type": "Offer", url: `https://{{brand.site}}/order.html?loc=popups&date=${e.date}`, availability: "https://schema.org/InStock", validFrom: new Date().toISOString().slice(0, 10) } } : {}),
   }));
   const s = document.createElement("script");
   s.type = "application/ld+json";
@@ -184,16 +184,16 @@ document.addEventListener("click", async (ev) => {
   if (!ic && !sh) return;
   const e = S.events[Number((ic || sh).dataset.ics ?? (ic || sh).dataset.share)];
   if (!e) return;
-  const url = `https://{{brand.domain}}/popups.html?date=${e.date}`;
+  const url = `https://{{brand.site}}/popups.html?date=${e.date}`;
   if (ic) {
     const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//{{brand.name}}//Pop-ups//EN", "BEGIN:VEVENT",
-      `UID:${e.date}-${(e.time || "").replace(":", "")}@{{brand.domain}}`,
+      `UID:${e.date}-${(e.time || "").replace(":", "")}@{{brand.site}}`,
       `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,
       `DTSTART;TZID={{brand.timezone}}:${icsTime(e.date, e.time)}`,
       `DTEND;TZID={{brand.timezone}}:${icsTime(e.date, endOf(e))}`,
       `SUMMARY:${icsEsc("BBL pop-up" + (e.place ? " · " + e.place : ""))}`,
       `LOCATION:${icsEsc(e.place)}`, `URL:${url}`,
-      `DESCRIPTION:${icsEsc("{{brand.name}} pop-up. Pre-order: https://{{brand.domain}}/order.html?loc=popups")}`,
+      `DESCRIPTION:${icsEsc("{{brand.name}} pop-up. Pre-order: https://{{brand.site}}/order.html?loc=popups")}`,
       "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));

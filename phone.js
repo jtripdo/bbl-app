@@ -41,7 +41,7 @@ export function showPhoneAlerts(){
   setView(topbar('Phone Alerts','dash')+`<p class="mut small">Get a notification on this phone when something needs attention, even when the app is closed.</p><div id="pa"><p class="mut">Checking this phone…</p></div>`);
   const box=$('#pa');
   if(isiOS()&&!standalone()){
-    box.innerHTML=`<div class="card"><b>First, add the app to your Home Screen</b><p class="small">iPhones only send alerts to apps on the Home Screen:</p><ol class="small" style="padding-left:18px;margin:6px 0"><li>Open {{brand.domain}}/app.html in Safari</li><li>Tap the Share button (square with an arrow)</li><li>Tap <b>Add to Home Screen</b></li><li>Open BBL from the new icon and come back here</li></ol></div>`;
+    box.innerHTML=`<div class="card"><b>First, add the app to your Home Screen</b><p class="small">iPhones only send alerts to apps on the Home Screen:</p><ol class="small" style="padding-left:18px;margin:6px 0"><li>Open {{brand.site}}/app.html in Safari</li><li>Tap the Share button (square with an arrow)</li><li>Tap <b>Add to Home Screen</b></li><li>Open BBL from the new icon and come back here</li></ol></div>`;
     return;
   }
   if(!supported()){box.innerHTML='<p class="mut">This browser can\'t get alerts. On iPhone, update to the latest iOS and use the Home Screen app.</p>';return;}

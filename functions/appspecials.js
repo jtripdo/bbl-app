@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 
-const SITE = "https://{{brand.domain}}";
+const SITE = "https://{{brand.site}}";
 const db = () => getFirestore();
 class SpecialError extends Error {}
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);

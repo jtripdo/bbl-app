@@ -701,8 +701,8 @@ export function showCateringCustomers(){
     });
     const days=d=>d?Math.floor((Date.now()-new Date(d+'T12:00').getTime())/86400000):9999;
     const list=Object.values(by).sort((a,b)=>(a.next?1:0)-(b.next?1:0)||days(b.last||b.lastQuote)-days(a.last||a.lastQuote));
-    const msg=c=>c.orders?`Hi ${c.name.split(' ')[0]}, it's Joe from {{brand.name}}! Thanks again for having us cater${c.company?' for '+c.company:''}. Got another event coming up? We'd love to feed your crew again: https://{{brand.domain}}/cater.html`
-      :`Hi ${c.name.split(' ')[0]}, it's Joe from {{brand.name}}. Just checking in on the catering quote I sent. Happy to adjust anything, or you can book here: https://{{brand.domain}}/cater.html`;
+    const msg=c=>c.orders?`Hi ${c.name.split(' ')[0]}, it's Joe from {{brand.name}}! Thanks again for having us cater${c.company?' for '+c.company:''}. Got another event coming up? We'd love to feed your crew again: https://{{brand.site}}/cater.html`
+      :`Hi ${c.name.split(' ')[0]}, it's Joe from {{brand.name}}. Just checking in on the catering quote I sent. Happy to adjust anything, or you can book here: https://{{brand.site}}/cater.html`;
     $('#cc').innerHTML=list.length?list.map(c=>{const d=days(c.last),due=c.orders&&!c.next&&d>=30;return `<div class="card" style="${due?'box-shadow:inset 4px 0 0 var(--acc),var(--shadow)':''}"><div class="ih"><b>${esc(c.name)}${c.company?` <span class="mut small">· ${esc(c.company)}</span>`:''}</b><b>${c.orders?money(c.spent):'<span class="mut small">quote only</span>'}</b></div>
       <div class="mut small">${c.orders?`${c.orders} order${c.orders>1?'s':''} · `:''}${c.next?`<span style="color:var(--ok)">booked ${esc(dlabel(c.next))}</span>`:c.last?`last event ${esc(dlabel(c.last))} (${d} days ago)`:''}${c.quotes?`${c.orders?' · ':''}${c.quotes} quote${c.quotes>1?'s':''}, last ${esc(dlabel(c.lastQuote))} (${money(c.quoteTotal)})`:''}${due?' · <span class="warn">time to follow up</span>':''}</div>
       <div class="mut small">${[c.phone,c.email].filter(Boolean).map(esc).join(' · ')}</div>

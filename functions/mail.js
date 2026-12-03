@@ -1,7 +1,7 @@
 // Sends email through Brevo (free plan: 300 emails/day). Needs BREVO_API_KEY.
 const FROM = { name: "{{brand.name}}", email: process.env.MAIL_FROM || "{{brand.email}}" };
 const ADDRESS = process.env.BUSINESS_ADDRESS || "{{brand.name}} · Tampa, FL";
-const SITE = "https://{{brand.domain}}";
+const SITE = "https://{{brand.site}}";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // Simple branded layout. `body` is HTML; `unsub` adds the unsubscribe footer (required for marketing emails).

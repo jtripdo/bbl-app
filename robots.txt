@@ -9,4 +9,4 @@ Disallow: /track.html
 Disallow: /feedback.html
 Disallow: /redeem.html
 
-Sitemap: https://{{brand.domain}}/sitemap.xml
+Sitemap: https://{{brand.site}}/sitemap.xml

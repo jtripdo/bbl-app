@@ -12,8 +12,8 @@ const DEFAULT_POPUP_HOURS = 3;     // used when a pop-up has no end time
 const PREP_MIN = 15;      // earliest pickup = now + this
 const SLOT_MIN = 15;      // pickup times every 15 minutes
 const ASAP_CUTOFF_MIN = 5; // stop ASAP orders this close to closing
-const SITE = "https://{{brand.domain}}/order.html";
-const APP_RETURN = "https://{{brand.domain}}/order.html?app=1&paid=1";
+const SITE = "https://{{brand.site}}/order.html";
+const APP_RETURN = "https://{{brand.site}}/order.html?app=1&paid=1";
 const DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 // ---------- time zone helpers ----------

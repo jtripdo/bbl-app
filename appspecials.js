@@ -117,7 +117,7 @@ function drawOffer(o){
 function drawLaunch(l){
   const el=$('#asLaunch');if(!el)return;
   const pretty=p=>`(${p.slice(0,3)}) ${p.slice(3,6)}-${p.slice(6)}`;
-  if(l.live){el.innerHTML=`<div class="card" style="box-shadow:inset 4px 0 0 #7fc48a,var(--shadow)"><b>🚀 The BBL app is live</b><div class="small mut">Since ${new Date(l.liveAt||Date.now()).toLocaleDateString([], {month:'short',day:'numeric'})}. Anyone can get it at {{brand.domain}}/bbl.</div>
+  if(l.live){el.innerHTML=`<div class="card" style="box-shadow:inset 4px 0 0 #7fc48a,var(--shadow)"><b>🚀 The BBL app is live</b><div class="small mut">Since ${new Date(l.liveAt||Date.now()).toLocaleDateString([], {month:'short',day:'numeric'})}. Anyone can get it at {{brand.site}}/bbl.</div>
     ${S.role==='owner'?'<button class="link" id="lnOff" style="margin-top:6px">Hide it again</button>':''}</div>`;
     const off=$('#lnOff');if(off)off.onclick=async()=>{if(!confirm("Hide the app again? New people won't be able to sign in, and the website, menu board, kiosk and emails stop mentioning it. People already signed in keep using it."))return;DATA.launch=await growthApi('appLaunchSet',{live:false});drawLaunch(DATA.launch);};
     return;}
@@ -126,7 +126,7 @@ function drawLaunch(l){
     <p class="small mut" style="margin:4px 0 8px">Nothing public mentions the app yet. Only these phone numbers can sign in to it (use their BBL Rewards number):</p>
     <div id="lnList">${(l.testers||[]).map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0"><span>${pretty(p)}</span><button class="link" data-rm="${p}">Remove</button></div>`).join('')||'<p class="small mut">No testers yet. Add your own number.</p>'}</div>
     <div style="display:flex;gap:8px;margin-top:6px"><input id="lnPhone" type="tel" placeholder="(813) 555-0123" style="flex:1;margin:0"><button class="btn ghost" id="lnAdd">Add</button></div>
-    <p class="small" style="margin:10px 0 6px">To test: on your iPhone open <b>{{brand.domain}}/bbl</b> in Safari, add it to your home screen, open it and sign in.</p>
+    <p class="small" style="margin:10px 0 6px">To test: on your iPhone open <b>{{brand.site}}/bbl</b> in Safari, add it to your home screen, open it and sign in.</p>
     <button class="btn full" id="lnGo" style="margin-top:6px">🚀 Go live</button><p class="small" id="lnMsg"></p></div>`;
   const save=async(body,msg)=>{try{DATA.launch=await growthApi('appLaunchSet',body);drawLaunch(DATA.launch);if(msg)$('#lnMsg').innerHTML=msg;}catch(e){$('#lnMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
   $('#lnAdd').onclick=()=>{const d=$('#lnPhone').value.replace(/\D/g,'').slice(-10);if(d.length!==10){$('#lnMsg').innerHTML='<span class="bad">Enter a 10-digit phone number.</span>';return;}save({testers:[...(l.testers||[]),d]});};

@@ -164,7 +164,7 @@ function weeklyHtml(r) {
   ${r.top.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Top sellers</h3><p style="margin:0">${r.top.map((i) => `${i.qty}× ${mail.esc(i.name)}`).join("<br>")}</p>` : ""}
   <h3 style="margin:18px 0 6px;font-size:15px">Coming up this week</h3>
   <p style="margin:0">${r.coming.length ? r.coming.map((e) => `${short(e.date)} · <b>${mail.esc(e.title)}</b>${e.catering && e.total ? ` · ${$(Number(e.total) * 100)}` : ""}`).join("<br>") : "Nothing on the calendar yet."}</p>
-  ${mail.button("https://{{brand.domain}}/app.html", "Open the team app")}`;
+  ${mail.button("https://{{brand.site}}/app.html", "Open the team app")}`;
 }
 async function weeklySend(test = false) {
   const report = require("./report");

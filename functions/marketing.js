@@ -182,7 +182,7 @@ async function draftWeek(who) {
   const brands = await inspo();
   const research = await researchWeek(sq, brands).catch((e) => { logger.warn("Research failed", { err: e.message }); return null; });
   const prompt =
-    "You are the ad agency for {{brand.name}} (@{{brand.instagram}}), a Tampa biscuit sandwich spot with a counter inside Pasta Packs (4334 S Manhattan Ave), pop-ups around Tampa Bay, catering for any size event, online ordering at {{brand.domain}}, a customer app and BBL Rewards. " +
+    "You are the ad agency for {{brand.name}} (@{{brand.instagram}}), a Tampa biscuit sandwich spot with a counter inside Pasta Packs (4334 S Manhattan Ave), pop-ups around Tampa Bay, catering for any size event, online ordering at {{brand.site}}, a customer app and BBL Rewards. " +
     "Using ONLY the facts below, plan this week's marketing. Never invent prices, discounts, deals, dates, times, places or menu items. Today is " + today + ". " +
     "Reply with JSON only, no other text, in this shape:\n" +
     '{"plan":["3 to 5 short bullets: what the numbers say and this week\'s focus"],' +
@@ -349,7 +349,7 @@ async function winback(x, amount, days, message, who) {
     const m = d.data();
     const t = await db().collection("custPush").where("phone", "==", d.id).get();
     if (!t.empty) {
-      const res = await require("firebase-admin/messaging").getMessaging().sendEachForMulticast({ tokens: t.docs.map((z) => z.data().token), notification: { title: `We miss you${m.name ? ", " + m.name.split(" ")[0] : ""}! 🧈`, body: `${message} $${amount} credit is in your BBL Rewards for ${days} days.`.slice(0, 200) }, webpush: { fcmOptions: { link: "https://{{brand.domain}}/bbl.html" } } }).catch(() => null);
+      const res = await require("firebase-admin/messaging").getMessaging().sendEachForMulticast({ tokens: t.docs.map((z) => z.data().token), notification: { title: `We miss you${m.name ? ", " + m.name.split(" ")[0] : ""}! 🧈`, body: `${message} $${amount} credit is in your BBL Rewards for ${days} days.`.slice(0, 200) }, webpush: { fcmOptions: { link: "https://{{brand.site}}/bbl.html" } } }).catch(() => null);
       if (res) pushed += res.successCount;
     }
     if (m.email) {
@@ -402,7 +402,7 @@ async function decide(b, who) {
     if (!conf || !conf.refresh || !conf.location) throw new MktError("Connect Google first (Website → Google).");
     const text = clean(b.text ?? x.text, 1400);
     const { at } = await gbp.access();
-    const p = await gbp.gapi(at, "POST", `https://mybusiness.googleapis.com/v4/${conf.account}/${conf.location}/localPosts`, { languageCode: "en-US", topicType: "STANDARD", summary: text, ...(x.imgUrl ? { media: [{ mediaFormat: "PHOTO", sourceUrl: x.imgUrl }] } : {}), callToAction: { actionType: "ORDER", url: "https://{{brand.domain}}/order.html?src=google" } }).catch((e) => { throw new MktError(e.message); });
+    const p = await gbp.gapi(at, "POST", `https://mybusiness.googleapis.com/v4/${conf.account}/${conf.location}/localPosts`, { languageCode: "en-US", topicType: "STANDARD", summary: text, ...(x.imgUrl ? { media: [{ mediaFormat: "PHOTO", sourceUrl: x.imgUrl }] } : {}), callToAction: { actionType: "ORDER", url: "https://{{brand.site}}/order.html?src=google" } }).catch((e) => { throw new MktError(e.message); });
     await ref.update({ status: "approved", text, gbpPost: p.name || "", decidedBy: who.name || "", decidedAt: Date.now() });
   } else if (x.kind === "newsletter") {
     const subject = clean(b.subject ?? x.subject, 90), body = clean(b.body ?? x.body, 3000);

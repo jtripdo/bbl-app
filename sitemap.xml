@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://{{brand.domain}}/</loc></url>
-  <url><loc>https://{{brand.domain}}/popups.html</loc></url>
-  <url><loc>https://{{brand.domain}}/order.html</loc></url>
-  <url><loc>https://{{brand.domain}}/catering.html</loc></url>
-  <url><loc>https://{{brand.domain}}/catering-rewards.html</loc></url>
-  <url><loc>https://{{brand.domain}}/cater.html</loc></url>
-  <url><loc>https://{{brand.domain}}/rewards.html</loc></url>
-  <url><loc>https://{{brand.domain}}/about.html</loc></url>
-  <url><loc>https://{{brand.domain}}/group.html</loc></url>
-  <url><loc>https://{{brand.domain}}/giftcards.html</loc></url>
-  <url><loc>https://{{brand.domain}}/bbl.html</loc></url>
+  <url><loc>https://{{brand.site}}/</loc></url>
+  <url><loc>https://{{brand.site}}/popups.html</loc></url>
+  <url><loc>https://{{brand.site}}/order.html</loc></url>
+  <url><loc>https://{{brand.site}}/catering.html</loc></url>
+  <url><loc>https://{{brand.site}}/catering-rewards.html</loc></url>
+  <url><loc>https://{{brand.site}}/cater.html</loc></url>
+  <url><loc>https://{{brand.site}}/rewards.html</loc></url>
+  <url><loc>https://{{brand.site}}/about.html</loc></url>
+  <url><loc>https://{{brand.site}}/group.html</loc></url>
+  <url><loc>https://{{brand.site}}/giftcards.html</loc></url>
+  <url><loc>https://{{brand.site}}/bbl.html</loc></url>
 </urlset>

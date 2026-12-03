@@ -10,7 +10,7 @@ const { square } = require("./square");
 const mail = require("./mail");
 
 const db = () => getFirestore();
-const SITE = "https://{{brand.domain}}";
+const SITE = "https://{{brand.site}}";
 const TZ = "{{brand.timezone}}";
 const SELL_AT = process.env.GIFT_LOCATION || "{{brand.square.counterLocation}}";
 const MIN = 500, MAX = 50000; // $5 to $500

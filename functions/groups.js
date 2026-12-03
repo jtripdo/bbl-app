@@ -8,7 +8,7 @@ const kiosk = require("./kiosk");
 const online = require("./online");
 
 const db = () => getFirestore();
-const SITE = "https://{{brand.domain}}";
+const SITE = "https://{{brand.site}}";
 const MAX_ENTRIES = 60;
 const MAX_LINES = 90;
 class GroupError extends Error {}
