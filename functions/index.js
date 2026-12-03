@@ -558,6 +558,11 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "sendDomainStatus") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." }); return res.json(await require("./senddomain").status()); }
     if (b.action === "sendDomainRecords") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." }); return res.json(await require("./senddomain").records()); }
     if (b.action === "sendDomainCheck") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." }); return res.json(await require("./senddomain").check()); }
+    if (b.action === "inboxStatus") return res.json(await require("./inbox").status());
+    if (b.action === "inboxReply") return res.json(await require("./inbox").reply(b, who));
+    if (b.action === "inboxSet") return res.json(await require("./inbox").setStatus(b, who));
+    if (b.action === "inboxDelete") return res.json(await require("./inbox").remove(b));
+    if (b.action === "inboxFile") return res.json(await require("./inbox").attachment(b));
     if (b.action === "quoteRepliesOff") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn this off." }); return res.json(await require("./quotereplies").turnOff()); }
     if (b.action === "quoteCreate") {
       // Managers see the real reason (e.g. Square's message) so it can be fixed.

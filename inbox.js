@@ -1,0 +1,74 @@
+// Inbox: emails to {{brand.email}} land here (not in anyone's personal mailbox).
+// Read them, reply from the business address, turn a catering inquiry into a quote, mark done.
+import {db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi} from './core.js';
+
+const when=t=>{const d=new Date(t),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([], {month:'short',day:'numeric'});};
+const CATER=/cater|event|party|wedding|shower|office|lunch|breakfast|brunch|guests|people|headcount|quote|order for/i;
+
+export function showInbox(){
+  let tab='new',list=[];
+  setView(topbar('Inbox')+`<div id="ibPage"><p class="mut small">Emails to <b>{{brand.email}}</b>. They come here instead of anyone's personal inbox. Reply right from here, and it sends from {{brand.email}}.</p>
+  <div id="ibSetup"></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0" id="ibTabs"></div>
+  <div id="ibList"><p class="mut small">Loading…</p></div></div>`);
+  growthApi('inboxStatus').then(r=>{if(!r.on)$('#ibSetup').innerHTML=`<div class="card small" style="border:2px solid var(--acc,#F4B931)"><b>Almost ready.</b> New emails start showing up here once email setup finishes (Brevo is still verifying). You'll get a phone alert when it's on.</div>`;}).catch(()=>{});
+  const draw=()=>{
+    const n=k=>list.filter(e=>e.status===k).length;
+    $('#ibTabs').innerHTML=[['new',`New (${n('new')})`],['done','Done'],['spam',`Spam${n('spam')?` (${n('spam')})`:''}`],['all','All']].map(([k,l])=>`<button class="btn sm ${tab===k?'':'ghost'}" data-tab="${k}">${l}</button>`).join('');
+    const rows=list.filter(e=>tab==='all'||e.status===tab).sort((a,b)=>b.at-a.at).slice(0,150);
+    $('#ibList').innerHTML=rows.length?rows.map(e=>`<button class="card" data-open="${e.id}" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;${e.status==='new'?'box-shadow:inset 4px 0 0 var(--acc,#F4B931),var(--shadow)':''}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.name||e.from)}</b><span class="mut small" style="white-space:nowrap">${when(e.at)}</span></div>
+      <div class="small" style="margin-top:2px;${e.status==='new'?'font-weight:700':''}">${esc(e.subject)}</div>
+      <div class="mut small" style="margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(e.text||'').replace(/\s+/g,' ').slice(0,140))}</div>
+      <div class="small" style="margin-top:4px">${e.files&&e.files.length?`<span class="tag" style="background:#555">📎 ${e.files.length}</span> `:''}${e.quoteId?'<span class="tag">Quote reply</span> ':''}${(e.replies||[]).length?'<span class="tag" style="background:#3c8d5a">Replied</span>':''}</div></button>`).join(''):`<p class="mut center">${tab==='new'?'All caught up. 🎉':'Nothing here.'}</p>`;
+  };
+  $('#ibPage').addEventListener('click',x=>{
+    const t=x.target.closest('[data-tab]');if(t){tab=t.dataset.tab;draw();return;}
+    const o=x.target.closest('[data-open]');if(o){const e=list.find(z=>z.id===o.dataset.open);if(e)openMail(e,list);}
+  });
+  sub(onSnapshot(collection(db,'inbox'),s=>{list=s.docs.map(dd);draw();},e=>{$('#ibList').innerHTML=`<p class="bad small">${esc(e.message)}</p>`;}));
+}
+
+function openMail(e,list){
+  const w=document.createElement('div');
+  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:16px';
+  const earlier=list.filter(z=>z.from===e.from&&z.id!==e.id).sort((a,b)=>b.at-a.at).slice(0,5);
+  const catering=!e.quoteId&&CATER.test(e.subject+' '+e.text);
+  w.innerHTML=`<div style="max-width:560px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">${new Date(e.at).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</b><button class="link" data-x>Close</button></div>
+    <h2 style="margin:8px 0 4px">${esc(e.subject)}</h2>
+    <div class="small"><b>${esc(e.name||'')}</b> <span class="mut">&lt;${esc(e.from)}&gt;</span></div>
+    ${e.status==='spam'?'<p class="small bad">Marked as possible spam. Be careful with links.</p>':''}
+    <div class="card" style="white-space:pre-wrap;margin-top:10px;font-size:15px;line-height:1.45">${esc(e.text)}</div>
+    ${e.files&&e.files.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${e.files.map((f,i)=>`<button class="btn ghost sm" data-file="${i}">📎 ${esc(f.name)}</button>`).join('')}</div>`:''}
+    ${(e.replies||[]).map(r=>`<div class="card small" style="box-shadow:inset 4px 0 0 #3c8d5a,var(--shadow)"><b>${esc(r.by||'We')} replied</b> <span class="mut">${when(r.at)}</span><div style="white-space:pre-wrap;margin-top:4px">${esc(r.text)}</div></div>`).join('')}
+    ${e.quoteId?'<button class="btn ghost sm" data-go="boquote">Open catering quotes</button>':''}
+    ${catering?`<button class="btn full" data-quote style="margin-top:8px">🧾 Make a catering quote from this</button>`:''}
+    <label class="small mut" style="display:block;margin-top:12px">Reply to ${esc(e.name||e.from)}</label>
+    <textarea id="ibR" rows="5" maxlength="6000" placeholder="Write your reply… (your name and {{brand.name}} are added at the bottom)"></textarea>
+    <button class="btn full" data-send>Send reply from {{brand.email}}</button><p class="small" id="ibMsg"></p>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">
+      ${e.status!=='done'?'<button class="link" data-st="done">✓ Mark done</button>':'<button class="link" data-st="new">Mark as new</button>'}
+      ${e.status!=='spam'?'<button class="link" data-st="spam">Spam</button>':'<button class="link" data-st="new">Not spam</button>'}
+      ${!catering&&!e.quoteId?'<button class="link" data-quote>Make a quote from this</button>':''}
+      <button class="link" data-del style="color:#e07a6a">Delete</button></div>
+    ${earlier.length?`<h3 style="margin-top:16px">Earlier from ${esc(e.name||e.from)}</h3>${earlier.map(z=>`<div class="card small"><b>${esc(z.subject)}</b> <span class="mut">${when(z.at)}</span><div class="mut" style="white-space:pre-wrap;max-height:90px;overflow:hidden">${esc(z.text)}</div></div>`).join('')}`:''}
+  </div>`;
+  document.body.appendChild(w);
+  const close=()=>w.remove(),msg=h=>{w.querySelector('#ibMsg').innerHTML=h;};
+  w.addEventListener('click',async x=>{
+    if(x.target===w||x.target.closest('[data-x]'))return close();
+    if(x.target.closest('[data-go]'))return close();
+    const q=x.target.closest('[data-quote]');if(q){close();const m=await import('./quotes.js');m.fromEmail(`From: ${e.name||''} <${e.from}>\nSubject: ${e.subject}\n\n${e.text}`);return;}
+    const st=x.target.closest('[data-st]');if(st){try{await growthApi('inboxSet',{id:e.id,status:st.dataset.st});close();}catch(err){msg(`<span class="bad">${esc(err.message)}</span>`);}return;}
+    if(x.target.closest('[data-del]')){if(!confirm('Delete this email from the Inbox? This can\'t be undone.'))return;try{await growthApi('inboxDelete',{id:e.id});close();}catch(err){msg(`<span class="bad">${esc(err.message)}</span>`);}return;}
+    const f=x.target.closest('[data-file]');if(f){f.disabled=true;const was=f.textContent;f.textContent='Opening…';
+      try{const r=await growthApi('inboxFile',{id:e.id,i:Number(f.dataset.file)});const bin=atob(r.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+        const url=URL.createObjectURL(new Blob([u],{type:r.type}));const a=document.createElement('a');a.href=url;a.download=r.name;a.target='_blank';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+      catch(err){alert(err.message);}f.disabled=false;f.textContent=was;return;}
+    const sd=x.target.closest('[data-send]');if(sd){const text=w.querySelector('#ibR').value.trim();if(!text){msg('<span class="bad">Write a reply first.</span>');return;}
+      if(!confirm(`Send this reply to ${e.from}?`))return;
+      sd.disabled=true;msg('Sending…');
+      try{await growthApi('inboxReply',{id:e.id,text});msg('<span class="good">Sent ✓</span>');setTimeout(close,900);}catch(err){msg(`<span class="bad">${esc(err.message)}</span>`);sd.disabled=false;}}
+  });
+}
