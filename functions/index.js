@@ -568,15 +568,5 @@ exports.igImage = onRequest(async (req, res) => {
   res.set("Content-Type", "image/jpeg").set("Cache-Control", "public, max-age=86400").send(buf);
 });
 
-// Batch recipes → recipe cards in Recipes/Training (no prices), whenever a recipe is added, edited or removed.
-const { onDocumentWritten } = require("firebase-functions/v2/firestore");
-exports.recipeCards = onDocumentWritten("boRecipes/{id}", async (event) => {
-  const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
-  await recipecards.onRecipeWrite(event.params.id, after).catch((e) => logger.error("Recipe card sync failed", { err: e.message }));
-});
-// Product renamed → card ingredient names follow.
-exports.recipeCardsProducts = onDocumentWritten("boProducts/{id}", async (event) => {
-  const b = event.data && event.data.before && event.data.before.data(), a = event.data && event.data.after && event.data.after.data();
-  if (b && a && b.name === a.name && b.unit === a.unit) return;
-  await recipecards.syncAll().catch((e) => logger.error("Recipe card sync failed", { err: e.message }));
-});
+// Recipe cards are refreshed by the app (syncRecipeCards) after a recipe or product is saved.
+
