@@ -13,7 +13,7 @@ const STATE={live:['Live','good'],scheduled:['Scheduled','warn'],ended:['Ended',
 function shrink(file,max=900,q=0.8){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file);const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q));};i.onerror=()=>bad(new Error("That photo couldn't be opened."));i.src=u;});}
 
 export async function showAppSpecials(){
-  setView(topbar('App Specials','dash')+`<p class="mut small">Specials only BBL app customers see, at the top of their app. You can also send them a phone notification.</p>
+  setView(topbar('App Specials')+`<p class="mut small">Specials only BBL app customers see, at the top of their app. You can also send them a phone notification.</p>
     <div id="asLaunch"></div><div id="asStats"></div><div id="asOffer"></div><button class="btn full" id="asNew">+ New app special</button><div id="asForm"></div><div class="sec">Your specials</div><div id="asList"><p class="mut">Loading…</p></div>`);
   $('#asNew').onclick=()=>form({});
   load();

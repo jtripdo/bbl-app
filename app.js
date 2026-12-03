@@ -46,13 +46,14 @@ export const canSee=p=>S.role==='owner'||((S.access&&S.access[p])||(MANAGER_ONLY
 // Home screen: grouped into Every shift / Team / Manager. Hubs group pages that belong together.
 const HUBS={
   checklists:{title:'Checklists',pages:[['opening','sun','Opening','Resets every day'],['closing','moon','Closing','Resets every day'],['cleaning','sparkles','Cleaning','Resets every day']]},
-  prephub:{title:'Prep',pages:[['prep','chef','Prep Sheet',"Today's prep tasks"],['labels','tag','Labels','Print prep labels'],['mealprep','utensils','Meal Prep','Menu, recipes and par']]}
+  prephub:{title:'Prep',pages:[['prep','chef','Prep Sheet',"Today's prep tasks"],['par','box','Par Sheets','Counts and what to make'],['labels','tag','Labels','Print prep labels'],['mealprep','utensils','Meal Prep','Our meal prep client: menu, recipes and par']]},
+  mkthub:{title:'Marketing',pages:[['marketing','megaphone','Marketing','Posts, approvals, reviews and reports'],['loyalty','star','Rewards','Points and members'],['gifts','gift','Gift Cards','Sell and look up gift cards'],['appspecials','phone','App Specials','Deals shown in the ordering app'],['website','globe','Website','buttermilkbiscuitlab.com and the menu board']]}
 };
 const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[0]]=h;}));
 const SECTIONS=[
-  ['Every shift',[['clock','clock','Time Clock'],['checklists','check','Checklists'],['prephub','chef','Prep'],['par','box','Par Sheets'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
+  ['Every shift',[['clock','clock','Time Clock'],['checklists','check','Checklists'],['prephub','chef','Prep'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
   ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Recipes/Training']]],
-  ['Business',[['marketing','megaphone','Marketing'],['backoffice','chart','Back Office'],['loyalty','star','Rewards'],['gifts','gift','Gift Cards'],['appspecials','phone','App Specials'],['website','globe','Website'],['people','users','Team']]],
+  ['Business',[['mkthub','megaphone','Marketing'],['backoffice','chart','Back Office'],['people','users','Team']]],
   ['Setup',[['alerts','bell','Phone Alerts'],['mode','tablet','Device Mode']]]
 ];
 const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);

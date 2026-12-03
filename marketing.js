@@ -13,7 +13,7 @@ const owner=()=>S.role==='owner';
 const photos={}; // draft id -> picked photo (data URL)
 
 export async function showMarketing(){
-  setView(topbar('Marketing','dash')+`<p class="mut small">Your marketing team: it learns from sales, Rewards and Instagram, plans the week every Monday, and drafts posts for you. Nothing goes out until you approve it.</p>
+  setView(topbar('Marketing')+`<p class="mut small">Your marketing team: it learns from sales, Rewards and Instagram, plans the week every Monday, and drafts posts for you. Nothing goes out until you approve it.</p>
     <div class="sec">📣 Waiting for your OK</div><div id="mkQ"><p class="mut">Loading…</p></div>
     ${owner()?`<button class="btn ghost full" id="mkDraft" style="margin-top:8px">✨ Make this week's drafts now</button>`:''}
     <div class="sec">This week's game plan</div><div id="mkPlan"></div>
