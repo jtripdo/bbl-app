@@ -36,7 +36,13 @@ async function getDomain(create) {
 
 // Records to add in Squarespace (new records only: SPF and DMARC are skipped when they'd clash with records already there).
 async function records() {
-  const d = await getDomain(true);
+  await settings().set({ pending: true, since: Date.now() }, { merge: true }); // keep checking even if Brevo won't list the records here
+  let d;
+  try { d = await getDomain(true); }
+  catch (e) {
+    if (/not authorized|unauthori|permission/i.test(e.message)) throw new DomainError(`Brevo won't let the app add ${DOMAIN} (its key can't manage domains). Add it in Brevo instead: Senders, domains & dedicated IPs → Domains → Add a domain → ${DOMAIN}. The app keeps checking every 30 minutes and switches on its own once Brevo says it's authenticated.`);
+    throw e;
+  }
   const recs = [];
   const walk = (o) => { for (const v of Object.values(o || {})) { if (v && typeof v === "object" && (v.value || v.host_name)) recs.push(v); else if (v && typeof v === "object") walk(v); } };
   walk(d.dns_records || d.dnsRecords || {});
@@ -57,13 +63,26 @@ async function status() {
   return { domain: DOMAIN, from: FROM, on: !!(e.exists && e.data().from === FROM), pending: !!v.pending, error: v.error || "", checkedAt: v.checkedAt || 0 };
 }
 
-// Ask Brevo to verify; once it's verified, send everything from the new address.
-async function check() {
+// Is the new address allowed to send yet? Ask Brevo's domain page; if this API key can't read domains,
+// try sending one short setup note from the new address instead (Brevo refuses it until the domain is verified).
+async function verified() {
   await fetch(`https://api.brevo.com/v3/senders/domains/${DOMAIN}/authenticate`, { method: "PUT", headers: hdr() }).catch(() => {});
-  const d = await getDomain(false).catch((e) => ({ error: e.message }));
-  if (d.error || !(d.authenticated || d.verified)) {
-    await settings().set({ checkedAt: Date.now(), error: d.error || "Brevo hasn't verified it yet" }, { merge: true });
-    return { on: false, message: "Brevo hasn't verified the records yet (this can take a few hours after you add them). The app keeps checking every 30 minutes and will send you a phone alert when emails switch over. Nothing else to do." };
+  const r = await fetch(`https://api.brevo.com/v3/senders/domains/${DOMAIN}`, { headers: hdr() }).catch(() => null);
+  if (r && r.ok) { const d = await r.json().catch(() => ({})); return { ok: !!(d.authenticated || d.verified), why: "Brevo hasn't verified it yet" }; }
+  const t = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: hdr(), body: JSON.stringify({
+    sender: { name: "{{brand.name}}", email: FROM }, to: [{ email: FROM }], subject: "Email setup check",
+    htmlContent: `<p>The team app can now send emails from ${FROM}. You can delete this.</p>` }) }).catch(() => null);
+  if (t && t.ok) return { ok: true };
+  const e = t ? await t.json().catch(() => ({})) : {};
+  return { ok: false, why: `Brevo won't send from ${FROM} yet${e.message ? ` (${String(e.message).slice(0, 120)})` : ""}` };
+}
+
+// Once it's verified, send everything from the new address.
+async function check() {
+  const v = await verified();
+  if (!v.ok) {
+    await settings().set({ checkedAt: Date.now(), error: v.why }, { merge: true });
+    return { on: false, message: "Brevo hasn't verified welovebbl.com yet. Once it shows Authenticated in Brevo, the app switches on its own (it checks every 30 minutes) and sends you a phone alert. Nothing else to do." };
   }
   await getFirestore().collection("settings").doc("email").set({ from: FROM }, { merge: true });
   await settings().set({ pending: false, checkedAt: Date.now(), error: "", on: true }, { merge: true });
