@@ -1,6 +1,6 @@
 # BBL Online Ordering
 
-Customer page: **https://jtripdo.github.io/bbl-app/order.html**. Link it from the "Order online" button on buttermilkbiscuitlab.com.
+Customer page: **https://jtripdo.github.io/bbl-app/order.html**. Link it from the "Order online" button on welovebbl.com.
 
 ## What customers can do
 
