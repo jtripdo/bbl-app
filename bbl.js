@@ -168,8 +168,9 @@ async function drawPopups() {
     <h1 class="h h1">where's the <span class="hl">lab?</span></h1>
     <p class="mut" style="margin:6px 0 16px">Every upcoming pop-up. Pre-order in the app and skip the line.</p>
     <div id="pList"><p class="mut">Loading…</p></div>
-    <div class="card ink"><b style="color:var(--butter)">Never miss a pop-up</b><p class="small" style="margin:6px 0 10px">We'll email you when we add a date.</p>
-      <button class="btn butter" id="pAlert">Email me pop-up alerts</button><div id="pAlertMsg" class="small" style="margin-top:8px"></div></div>
+    <div class="card ink"><b style="color:var(--butter)">Never miss a pop-up</b><p class="small" style="margin:6px 0 10px">We'll let you know when we add a date. Add your ZIP to only hear about pop-ups near you, and get a phone alert when we're close by.</p>
+      <div style="display:flex;gap:8px;margin-bottom:10px"><input id="pZip" inputmode="numeric" maxlength="5" placeholder="ZIP (optional)" style="flex:1;min-width:0;padding:10px;border-radius:12px;border:0;font:inherit"><select id="pMiles" style="flex:1;min-width:0;padding:10px;border-radius:12px;border:0;font:inherit"><option value="0">All pop-ups</option><option value="5">Within 5 mi</option><option value="10" selected>Within 10 mi</option><option value="20">Within 20 mi</option></select></div>
+      <button class="btn butter" id="pAlert">Turn on pop-up alerts</button><div id="pAlertMsg" class="small" style="margin-top:8px"></div></div>
     <div class="card"><b>Want the lab at your spot?</b><p class="small mut" style="margin:6px 0 10px">Breweries, markets, offices and events.</p><a class="btn full" href="catering.html#inquire">Book a pop-up</a></div>`;
   const m = await import("./special.js");
   const list = await m.getPopups();
@@ -187,7 +188,15 @@ async function drawPopups() {
 app.addEventListener("click", async (e) => {
   if (e.target.id !== "pAlert") return;
   e.target.disabled = true;
-  try { const m = await account(); await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "subscribe", email: m.email, name: m.name }) }); $("pAlertMsg").innerHTML = `<span style="color:var(--butter)">You're on the list. We'll email ${esc(m.email)}.</span>`; }
+  try {
+    const m = await account();
+    const zip = ($("pZip").value || "").trim(), miles = zip ? $("pMiles").value : 0;
+    const r = await fetch(`${functionsBase}/rewards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "subscribe", source: "app", email: m.email, name: m.name, zip, miles }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "Try again.");
+    await api({ action: "appNear", token: appAcct().token, zip, miles }).catch(() => {});
+    $("pAlertMsg").innerHTML = `<span style="color:var(--butter)">${zip && Number(miles) ? `You're set: pop-ups within ${miles} miles of ${esc(zip)}. We'll email ${esc(m.email)}${"Notification" in window && Notification.permission === "granted" ? " and send a phone alert" : ""}.` : `You're on the list. We'll email ${esc(m.email)}.`}</span>`;
+  }
   catch (x) { e.target.disabled = false; $("pAlertMsg").textContent = "That didn't work. Try again."; }
 });
 async function drawCatering() {

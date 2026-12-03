@@ -311,7 +311,8 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
       case "account": return res.json(await loyalty.account(b.token));
       case "giftAdd": { const p = await loyalty.tokenPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await giftcards.addToWallet(p, b.code)); }
       case "giftSend": { const p = await loyalty.tokenPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); const a = await loyalty.account(b.token); return res.json(await giftcards.sendFromWallet(p, b, a.name)); }
-      case "subscribe": return res.json(await loyalty.subscribe(b.email, b.name, "popups"));
+      case "subscribe": return res.json(await loyalty.subscribe(b.email, b.name, b.source === "app" ? "app" : "popups", b.zip, b.miles));
+      case "appNear": { const p = await loyalty.appPhone(b.token); if (!p) throw new loyalty.RewardsError("Please sign in again."); return res.json(await loyalty.setNear(p, b.zip, b.miles)); }
       // ---- customer app ----
       case "appJoin": return res.json(await loyalty.join({ ...b, source: "app" }));
       case "appGate": return res.json({ ok: await appSpecials.canUseApp(b.phone) });
