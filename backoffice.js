@@ -1,7 +1,9 @@
 // Back Office: invoices, product prices, recipe costing, inventory counts, food cost & P&L.
 // Data lives in Firestore (boProducts, boPrices, boInvoices, boRecipes, boCounts).
 // Square sales and menu come from the backOffice server function.
-import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,serverTimestamp,query,where,orderBy,limit,growthApi,setDoc} from './core.js';
+import {recipeCardHtml,STYLE as CARD_STYLE} from './training.js';
+import {takePhoto} from './photo.js';
+import {db,auth,S,$,esc,sub,dd,setView,topbar,today,dstr,dlabel,collection,doc,addDoc,updateDoc,deleteDoc,onSnapshot,getDocs,getDoc,serverTimestamp,query,where,orderBy,limit,growthApi,setDoc} from './core.js';
 const INV_CATS=["Dry goods","Produce","Dairy & eggs","Proteins","Frozen","Beverages","Paper & packaging","Cleaning & supplies","Other"];
 
 const FN='https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/backOffice';
@@ -493,6 +495,12 @@ export function showRecipeForm(id){
   <button class="link" id="addi">+ Add an ingredient</button>
   <div class="card" style="margin-top:12px" id="sum"></div>
   <div class="sec">Method (optional)</div><textarea id="rsteps" rows="4" placeholder="1. Cut cold butter into flour…" style="width:100%"></textarea>
+  <div id="cardF" hidden><div class="sec">Recipe card</div><div class="card"><p class="small mut" style="margin-top:0">Saving this batch recipe makes a branded recipe card in <b>Recipes/Training</b> for the team, with the ingredients and method above (no prices). Add the extras here:</p>
+    <input id="rcCat" list="rcCats" placeholder="Category (e.g. Biscuits, Sauces, Prep)" maxlength="30"><datalist id="rcCats"><option value="Biscuits"><option value="Sauces &amp; gravy"><option value="Proteins"><option value="Prep"><option value="Sweets"><option value="Batch recipes"></datalist>
+    <textarea id="rcNotes" rows="3" maxlength="1500" placeholder="Good to know: allergens, shelf life, common mistakes (optional)" style="width:100%"></textarea>
+    <input id="rcVid" placeholder="Video link (YouTube, Instagram, Google Drive…) optional" maxlength="300">
+    <div id="rcPh" class="tr-ph"></div><button class="btn ghost sm" id="rcAddPh">📷 Add a photo</button> <span class="mut small">up to 4</span>
+    <button class="btn ghost full" id="rcPrev" style="margin-top:10px">👀 Preview the recipe card</button><div id="rcPrevBox" style="margin-top:10px"></div></div></div>
   <div class="sec">Scale it up or down</div>
   <div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Make</span><input id="sx" inputmode="decimal" style="width:90px"><b id="sxu">portions</b></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${['¼','½','1','2','3','4','10'].map(m=>`<button class="btn ghost sm" data-mult="${m==='¼'?0.25:m==='½'?0.5:m}">${m}×</button>`).join('')}</div>
@@ -501,7 +509,20 @@ export function showRecipeForm(id){
   <button class="btn full" id="rsave">Save</button>${id?'<button class="link" id="rdel">Remove this recipe</button>':''}`);
   let prods=[],recs=[],rec=null,menu=[],make=null;
   const bats=()=>recs.filter(r=>isBatch(r)&&r.id!==id);
-  const setType=()=>{$('#menuF').hidden=batch;$('#batchF').hidden=!batch;};setType();
+  const setType=()=>{$('#menuF').hidden=batch;$('#batchF').hidden=!batch;$('#cardF').hidden=!batch;};setType();
+  // Recipe card extras (category, notes, video, photos) live with the batch recipe and sync to Recipes/Training.
+  if(!document.getElementById('cardStyle')){const st=document.createElement('div');st.id='cardStyle';st.innerHTML=CARD_STYLE;document.head.appendChild(st.firstElementChild);}
+  let cardPh=[],cardLoaded=false;
+  const drawPh=()=>{$('#rcPh').innerHTML=cardPh.map((p,i)=>`<span style="position:relative"><img src="${p}"><button class="x" data-rp="${i}" style="position:absolute;top:2px;right:2px">✕</button></span>`).join('');};
+  $('#rcPh').onclick=e=>{const b=e.target.closest('[data-rp]');if(b){cardPh.splice(Number(b.dataset.rp),1);drawPh();}};
+  $('#rcAddPh').onclick=async()=>{if(cardPh.length>=4){alert('Up to 4 photos.');return;}try{const p=await takePhoto();if(p){cardPh.push(p);drawPh();}}catch(e){alert(e.message);}};
+  const loadCard=async(r)=>{if(cardLoaded||!r||!r.id)return;cardLoaded=true;
+    let c=r.card;if(!c){const t=await getDoc(doc(db,'training','bo_'+r.id)).catch(()=>null);if(t&&t.exists()){const v=t.data();c={category:v.category,notes:v.notes,video:v.video,photoCount:v.photoCount||0};}}
+    if(!c)return;$('#rcCat').value=c.category&&c.category!=='Batch recipes'?c.category:'';$('#rcNotes').value=c.notes||'';$('#rcVid').value=c.video||'';
+    for(let i=0;i<(c.photoCount||0);i++){const p=await getDoc(doc(db,'trainingPhotos',`bo_${r.id}_${i}`)).catch(()=>null);if(p&&p.exists())cardPh.push(p.data().img);}drawPh();};
+  $('#rcPrev').onclick=()=>{const name=$('#rn').value.trim()||'Your recipe',w=num($('#rw').value);
+    const ing=read().filter(i=>i.name&&i.qty).map(i=>{const b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `${+i.qty.toFixed(2)} ${i.unit||(b?(b.yieldUnit||''):'')} ${i.name}`.replace(/\s+/g,' ');}).join('\n');
+    $('#rcPrevBox').innerHTML=recipeCardHtml({title:name,yield:`${num($('#ryq').value)||1} ${$('#ryu').value.trim()||'units'}${w?` (plan on about ${w}% waste)`:''}`,category:$('#rcCat').value.trim()||'Batch recipes',ingredients:ing,steps:$('#rsteps').value,notes:$('#rcNotes').value.trim(),video:$('#rcVid').value.trim(),auto:true},cardPh,1);};
   const findBat=n=>bats().find(r=>r.name.toLowerCase()===String(n||'').trim().toLowerCase());
   const unitOf=i=>{if(i.recipeId){const b=recs.find(x=>x.id===i.recipeId);return b?yUnit(b):'';}const p=prods.find(x=>x.id===i.productId);return p&&p.unit||'';};
   // Weight-bought products default to your recipe weight unit (grams unless you change it).
@@ -536,7 +557,7 @@ export function showRecipeForm(id){
   let gotP=false,gotR=false;
   watchProducts(l=>{prods=l;gotP=true;opts();if(gotR&&!document.querySelector('[data-i]'))init();calc();});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live);gotR=true;
-    if(id&&!rec){const r=recs.find(x=>x.id===id);if(r){rec=r;batch=isBatch(r);setType();const h=document.querySelector('#view h1,#view h2,.topbar h1');if(h)h.textContent=batch?'Edit batch recipe':'Edit menu item';$('#rn').value=r.name||'';$('#rp').value=r.price||'';$('#rpo').value=r.portions||1;$('#ryq').value=batch?r.portions||'':'';$('#ryu').value=r.yieldUnit||'';$('#rew').value=r.eachG||'';$('#rsteps').value=r.steps||'';$('#rw').value=r.waste||'';fillMenu();}}
+    if(id&&!rec){const r=recs.find(x=>x.id===id);if(r){rec=r;batch=isBatch(r);setType();const h=document.querySelector('#view h1,#view h2,.topbar h1');if(h)h.textContent=batch?'Edit batch recipe':'Edit menu item';$('#rn').value=r.name||'';$('#rp').value=r.price||'';$('#rpo').value=r.portions||1;$('#ryq').value=batch?r.portions||'':'';$('#ryu').value=r.yieldUnit||'';$('#rew').value=r.eachG||'';$('#rsteps').value=r.steps||'';$('#rw').value=r.waste||'';fillMenu();if(batch)loadCard(r);}}
     opts();if(gotP&&!document.querySelector('[data-i]'))init();calc();}));
   const init=()=>{
     if(id&&!rec)return;
@@ -579,10 +600,16 @@ export function showRecipeForm(id){
     }
     const ings=read().filter(i=>i.productId||i.recipeId).map(({productId,recipeId,qty,unit})=>recipeId?(unit?{recipeId,qty,unit}:{recipeId,qty}):{productId,qty,unit});
     const waste=Math.min(90,Math.max(0,num($('#rw').value)));
-    const d=batch?{type:'batch',waste,name,eachG:num($('#rew').value)||0,yieldUnit:$('#ryu').value.trim()||'units',portions:num($('#ryq').value),ingredients:ings,steps:$('#rsteps').value.trim(),squareName:'',price:0}
+    const vid=$('#rcVid').value.trim();if(batch&&vid&&!/^https:\/\//.test(vid)){alert('The video link should start with https://');return;}
+    const card={category:$('#rcCat').value.trim()||'Batch recipes',notes:$('#rcNotes').value.trim(),video:vid,photoCount:cardPh.length};
+    const d=batch?{type:'batch',card,waste,name,eachG:num($('#rew').value)||0,yieldUnit:$('#ryu').value.trim()||'units',portions:num($('#ryq').value),ingredients:ings,steps:$('#rsteps').value.trim(),squareName:'',price:0}
       :{type:'menu',waste,name,squareName:$('#rsq').value,price:num($('#rp').value),portions:Math.max(0.01,num($('#rpo').value)||1),ingredients:ings,steps:$('#rsteps').value.trim()};
+    let rid=id;
     if(id)await updateDoc(doc(db,'boRecipes',id),{...d,editedBy:S.me,editedAt:serverTimestamp()});
-    else await addDoc(collection(db,'boRecipes'),{...d,by:S.me,at:serverTimestamp(),active:true});
+    else rid=(await addDoc(collection(db,'boRecipes'),{...d,by:S.me,at:serverTimestamp(),active:true})).id;
+    if(batch&&rid){const old=(rec&&rec.card&&rec.card.photoCount)||8;
+      for(let i=0;i<cardPh.length;i++)await setDoc(doc(db,'trainingPhotos',`bo_${rid}_${i}`),{img:cardPh[i],cardId:'bo_'+rid});
+      for(let i=cardPh.length;i<old;i++)await deleteDoc(doc(db,'trainingPhotos',`bo_${rid}_${i}`)).catch(()=>{});}
     growthApi('syncRecipeCards').catch(()=>{});
     document.querySelector('[data-go=borec]').click();
   };
