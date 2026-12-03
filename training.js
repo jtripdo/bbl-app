@@ -1,6 +1,6 @@
 // Training: recipe cards (with batch scaling) and SOP cards (steps, photos, video),
 // plus "I've got it" sign-offs so managers can see who's trained on what.
-import {db,S,$,esc,sub,dd,setView,topbar,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,serverTimestamp} from './core.js';
+import {db,S,$,esc,sub,dd,setView,topbar,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,serverTimestamp,growthApi} from './core.js';
 import {takePhoto,viewPhoto} from './photo.js';
 
 const isMgr=()=>S.role==='owner'||S.role==='manager';
@@ -16,6 +16,13 @@ const STYLE=`<style>
 .tr-x{display:flex;gap:6px;margin:8px 0}.tr-x button{flex:1;background:var(--card2);color:var(--ink);border:0;border-radius:999px;padding:8px;font-weight:700}
 .tr-x button.on{background:var(--acc);color:#1a1208}
 .tr-ing div{padding:7px 0;border-top:1px solid var(--line)}
+.rc{background:#EDE3CC;color:#1F1A14;border-radius:20px;overflow:hidden;box-shadow:var(--shadow)}
+.rc-top{background:#1F1A14;color:#EDE3CC;padding:16px 18px 14px;position:relative}
+.rc-brand{font-family:'BBL Lab',inherit;font-size:15px;letter-spacing:.5px;opacity:.85;line-height:1}.rc-tag{position:absolute;right:16px;top:14px;background:#F4B931;color:#1F1A14;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;letter-spacing:.5px}
+.rc-top h2{margin:10px 0 2px;color:#fff;font-size:28px;line-height:1.05}.rc-top .y{color:#F4B931;font-weight:700}
+.rc-body{padding:14px 18px 18px}.rc .sec{color:#7a6a50}.rc .tr-ing div{border-top:1px dashed #cdbf9e;display:flex;gap:10px}.rc .tr-ing b{min-width:92px}
+.rc .tr-steps li{border-top:1px dashed #cdbf9e}.rc .tr-x button{background:#fff;color:#1F1A14}.rc .tr-x button.on{background:#F4B931}
+.rc-foot{background:#F4B931;color:#1F1A14;padding:8px 18px;font-weight:800;font-size:13px;display:flex;justify-content:space-between}
 </style>`;
 
 // Scale the amount at the start of an ingredient line: "1 1/2 cups", "1/2 lb", "2.5 qt".
@@ -32,10 +39,12 @@ function scaleLine(line,k){
 }
 
 export function showTraining(){
-  setView(STYLE+topbar('Training')+`<div class="tr-tabs"><button data-tab="sop" class="on">How-to (SOPs)</button><button data-tab="recipe">Recipes</button></div>
+  setView(STYLE+topbar('Recipes/Training')+`<div class="tr-tabs"><button data-tab="recipe" class="on">Recipes</button><button data-tab="sop">How-to (SOPs)</button></div>
     <input id="q" placeholder="Search" maxlength="40"><div id="list"><p class="mut">Loading…</p></div>
     ${isMgr()?`<button class="btn full" id="new">+ New card</button><div class="sec">Who's trained</div><div id="who"><p class="mut small">Loading…</p></div>`:''}`);
-  let tab='sop',cards=[],done=[];
+  let tab='recipe',cards=[],done=[];
+  // Bring in any batch recipes from Recipes & Costing that don't have a card yet (managers, once per visit).
+  if(isMgr()&&!window.__rcSynced){window.__rcSynced=1;growthApi('syncRecipeCards').catch(()=>{});}
   const mine=id=>done.some(d=>d.cardId===id&&d.uid===S.uid);
   const draw=()=>{
     if(!$('#q')||!$('#list'))return;
@@ -59,13 +68,24 @@ export function showTraining(){
 }
 
 async function showCard(id){
-  setView(STYLE+topbar('Training','training')+`<div id="card"><p class="mut">Loading…</p></div>`);
+  setView(STYLE+topbar('Recipes/Training','training')+`<div id="card"><p class="mut">Loading…</p></div>`);
   const [s,dn]=await Promise.all([getDoc(doc(db,'training',id)),getDoc(doc(db,'trainingDone',`${id}__${S.uid}`))]);
   if(!s.exists()){$('#card').innerHTML='<p class="mut">This card was removed.</p>';return;}
   const c={id,...s.data()};let k=1;
   const photos=[];for(let i=0;i<(c.photoCount||0);i++){const p=await getDoc(doc(db,'trainingPhotos',`${id}_${i}`));if(p.exists())photos.push(p.data().img);}
   const vid=c.video?`<a class="btn ghost full" href="${esc(c.video)}" target="_blank" rel="noopener">▶ Watch the video</a>`:'';
+  const fmtIng=x=>{const m=scaleLine(x,k).match(/^\s*([\d.\/ ]+\s*(?:[a-zA-Z]+(?:\s?oz)?)?)\s+(.*)$/);return m?`<b>${esc(m[1].trim())}</b><span>${esc(m[2])}</span>`:`<span>${esc(scaleLine(x,k))}</span>`;};
+  const branded=()=>`<div class="rc"><div class="rc-top"><div class="rc-brand">buttermilk<br>biscuit lab</div><span class="rc-tag">RECIPE</span><h2>${esc(c.title)}</h2>${c.yield?`<div class="y">Makes ${esc(c.yield)}</div>`:''}<div class="small" style="opacity:.7;margin-top:2px">${esc(c.category||'')}</div></div>
+      <div class="rc-body">${photos.length?`<div class="tr-ph">${photos.map((p,i)=>`<img src="${p}" data-ph="${i}">`).join('')}</div>`:''}${vid}
+      ${c.ingredients?`<div class="sec">Ingredients</div><div class="tr-x">${[0.5,1,2,3].map(x=>`<button data-k="${x}" class="${x===k?'on':''}">${x===0.5?'½':x}×</button>`).join('')}</div>
+        <div class="tr-ing">${c.ingredients.split('\n').filter(x=>x.trim()).map(x=>`<div>${fmtIng(x)}</div>`).join('')}</div>`:''}
+      ${c.steps?`<div class="sec">Method</div><ol class="tr-steps">${c.steps.split('\n').filter(x=>x.trim()).map(x=>`<li>${esc(x.replace(/^\s*\d+[.)]\s*/,''))}</li>`).join('')}</ol>`:''}
+      ${c.notes?`<div class="sec">Good to know</div><div style="white-space:pre-wrap">${esc(c.notes)}</div>`:''}</div>
+      <div class="rc-foot"><span>#weloveBBL</span><span>${c.auto?'Synced from Recipes &amp; Costing':''}</span></div></div>`;
   const draw=()=>{
+    if(c.type==='recipe'){$('#card').innerHTML=branded()+`
+      ${dn.exists()?`<p class="center tr-ok">✓ You signed off ${new Date(dn.data().at).toLocaleDateString()}</p>`:`<button class="btn full" id="got" style="margin-top:10px">I've got it ✓</button>`}
+      ${isMgr()?`<p class="center"><button class="link" id="ed">Edit</button>${c.auto?'':' · <button class="link" id="rm">Remove</button>'}</p>`:''}`;return;}
     $('#card').innerHTML=`<div class="card"><div class="mut small">${esc(c.category||'General')}${c.type==='recipe'&&c.yield?' · makes '+esc(c.yield):''}</div><h2 style="margin:4px 0 8px">${esc(c.title)}</h2>
       ${photos.length?`<div class="tr-ph">${photos.map((p,i)=>`<img src="${p}" data-ph="${i}">`).join('')}</div>`:''}${vid}
       ${c.type==='recipe'&&c.ingredients?`<div class="sec">Ingredients</div><div class="tr-x">${[0.5,1,2,3].map(x=>`<button data-k="${x}" class="${x===k?'on':''}">${x===0.5?'½':x}×</button>`).join('')}</div>
@@ -86,7 +106,7 @@ async function showCard(id){
 }
 
 function editCard(c,type,existing=[]){
-  const t=c?c.type:type;
+  const t=c?c.type:type,auto=!!(c&&c.auto);
   setView(STYLE+topbar(c?'Edit card':'New card','training')+`<div class="card">
     <select id="ty"><option value="sop">How-to (SOP)</option><option value="recipe">Recipe</option></select>
     <input id="ti" placeholder="Title (e.g. Opening the flat-top / Buttermilk biscuits)" maxlength="80">
@@ -97,11 +117,13 @@ function editCard(c,type,existing=[]){
     <textarea id="no" rows="3" maxlength="1500" placeholder="Good to know: allergens, shelf life, common mistakes (optional)"></textarea>
     <input id="vi" placeholder="Video link (YouTube, Instagram, Google Drive…) optional" maxlength="300">
     <div id="phs" class="tr-ph"></div><button class="btn ghost sm" id="ap">📷 Add a photo</button> <span class="mut small">up to 4</span>
-    <button class="btn full" id="sv">Save card</button></div>`);
+    <button class="btn full" id="sv">Save card</button></div>
+    ${auto?`<div class="card" style="margin-top:8px"><b>Ingredients, amounts, yield and method</b><p class="small mut">These come from the batch recipe in Back Office → Recipes &amp; Costing, so the card and the costing always match. Change them there and this card updates by itself.</p>${isMgr()?`<button class="btn ghost sm" data-go="borecedit" data-arg="${esc(c.recipeId)}">Open the recipe</button>`:''}</div>`:''}`);
   let photos=[...existing];
   const drawPh=()=>{$('#phs').innerHTML=photos.map((p,i)=>`<span style="position:relative"><img src="${p}"><button class="x" data-rp="${i}" style="position:absolute;top:2px;right:2px">✕</button></span>`).join('');};
   $('#ty').value=t;$('#ti').value=c?c.title:'';$('#ca').value=c?c.category||'':'';$('#yi').value=c?c.yield||'':'';$('#ing').value=c?c.ingredients||'':'';$('#st').value=c?c.steps||'':'';$('#no').value=c?c.notes||'':'';$('#vi').value=c?c.video||'':'';
   const sync=()=>{const r=$('#ty').value==='recipe';$('#ing').style.display=r?'':'none';$('#yi').style.display=r?'':'none';};sync();$('#ty').onchange=sync;
+  if(auto){['ty','ti','yi','ing','st'].forEach(i=>{$('#'+i).disabled=true;$('#'+i).style.opacity=.55;});}
   drawPh();
   $('#phs').onclick=e=>{const b=e.target.closest('[data-rp]');if(b){photos.splice(Number(b.dataset.rp),1);drawPh();}};
   $('#ap').onclick=async()=>{if(photos.length>=4){alert('Up to 4 photos.');return;}try{const p=await takePhoto();if(p){photos.push(p);drawPh();}}catch(e){alert(e.message);}};
@@ -112,7 +134,9 @@ function editCard(c,type,existing=[]){
     $('#sv').disabled=true;
     const d={type:$('#ty').value,title,category:$('#ca').value.trim(),yield:$('#yi').value.trim(),ingredients:$('#ing').value,steps:$('#st').value,notes:$('#no').value.trim(),video:vid,photoCount:photos.length,by:S.me,at:serverTimestamp(),active:true};
     let id=c&&c.id;
-    if(id)await updateDoc(doc(db,'training',id),d);else id=(await addDoc(collection(db,'training'),d)).id;
+    // Synced cards: only the card's own extras are saved; the recipe keeps the ingredients and method.
+    if(auto){const {category,notes,video,photoCount}=d;await updateDoc(doc(db,'training',id),{category,notes,video,photoCount});}
+    else if(id)await updateDoc(doc(db,'training',id),d);else id=(await addDoc(collection(db,'training'),d)).id;
     for(let i=0;i<photos.length;i++)await setDoc(doc(db,'trainingPhotos',`${id}_${i}`),{img:photos[i],cardId:id});
     for(let i=photos.length;i<(c?c.photoCount||0:0);i++)await deleteDoc(doc(db,'trainingPhotos',`${id}_${i}`));
     showCard(id);

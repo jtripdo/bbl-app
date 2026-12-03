@@ -18,6 +18,7 @@ const team = require("./team");
 const growth = require("./growth");
 const marketing = require("./marketing");
 const clock = require("./clock");
+const recipecards = require("./recipecards");
 const payroll = require("./payroll");
 const docreader = require("./docreader");
 const push = require("./push");
@@ -442,6 +443,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     const who = await team.caller(req);
     if (!who) return res.status(401).json({ error: "Please sign in again." });
     const mgr = who.role === "owner" || who.role === "manager";
+    if (b.action === "syncRecipeCards") { if (!mgr) return res.status(403).json({ error: "Managers only." }); return res.json(await recipecards.syncAll()); }
     // Time clock: everyone clocks themselves; managers fix shifts; owners set pay.
     if (b.action === "clockStatus") return res.json(await clock.status(who));
     if (b.action === "clockIn") return res.json(await clock.clockIn(who, b.geo, b.place));
@@ -564,4 +566,17 @@ exports.igImage = onRequest(async (req, res) => {
   const buf = await insta.image(req.query.id).catch(() => null);
   if (!buf) return res.status(404).send("not found");
   res.set("Content-Type", "image/jpeg").set("Cache-Control", "public, max-age=86400").send(buf);
+});
+
+// Batch recipes → recipe cards in Recipes/Training (no prices), whenever a recipe is added, edited or removed.
+const { onDocumentWritten } = require("firebase-functions/v2/firestore");
+exports.recipeCards = onDocumentWritten("boRecipes/{id}", async (event) => {
+  const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+  await recipecards.onRecipeWrite(event.params.id, after).catch((e) => logger.error("Recipe card sync failed", { err: e.message }));
+});
+// Product renamed → card ingredient names follow.
+exports.recipeCardsProducts = onDocumentWritten("boProducts/{id}", async (event) => {
+  const b = event.data && event.data.before && event.data.before.data(), a = event.data && event.data.after && event.data.after.data();
+  if (b && a && b.name === a.name && b.unit === a.unit) return;
+  await recipecards.syncAll().catch((e) => logger.error("Recipe card sync failed", { err: e.message }));
 });
