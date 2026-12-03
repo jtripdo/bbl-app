@@ -117,7 +117,7 @@ async function repliesCard(){
   el.innerHTML=`<div class="card" style="margin-top:10px"><b>Get customer email replies in each quote</b>
     <p class="small" style="margin:6px 0">Brevo is set up for you. You just copy a few records into Squarespace, then tap <b>Check &amp; turn on</b>.</p>
     <button class="btn sm" id="rRec">Show my Squarespace records</button><div id="rList"></div>
-    <button class="btn sm" id="rGo" style="margin-top:10px">Check &amp; turn on</button><p class="small" id="rMsg">${st.error?`<span class="mut">Last check: ${esc(st.error)}</span>`:''}</p></div>`;
+    <button class="btn sm" id="rGo" style="margin-top:10px">Check &amp; turn on</button><p class="small" id="rMsg">${st.pending?'<span class="good">Waiting on Brevo to verify. The app keeps trying every 30 minutes and will send you a phone alert when replies are on. Nothing else to do.</span>':st.error?`<span class="mut">Last check: ${esc(st.error)}</span>`:''}</p></div>`;
   const copyBtn=(v)=>`<button class="btn ghost sm" data-cp="${esc(v)}">Copy</button>`;
   $('#rRec').onclick=async()=>{$('#rRec').disabled=true;$('#rList').innerHTML='<p class="small mut">Setting it up in Brevo…</p>';
     try{const r=await growthApi('quoteRepliesRecords');
