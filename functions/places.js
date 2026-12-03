@@ -1,6 +1,6 @@
 // Address suggestions as people type (Google Places API, "New" version).
 // Runs through this project's own Google account (no API key in the pages): the function's service
-// account signs the request. Suggestions are US-only and favor Tampa Bay.
+// account signs the request. Suggestions are limited to the Tampa Bay service area.
 const { applicationDefault } = require("firebase-admin/app");
 
 const PROJECT = "{{brand.firebase.projectId}}";
@@ -33,7 +33,7 @@ async function autocomplete(b) {
     headers: { authorization: `Bearer ${tok}`, "x-goog-user-project": PROJECT, "content-type": "application/json",
       "x-goog-fieldmask": "suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.placeId" },
     body: JSON.stringify({ input, includedRegionCodes: ["us"], languageCode: "en",
-      locationBias: { circle: { center: TAMPA, radius: 50000 } }, ...(session ? { sessionToken: session } : {}) }),
+      locationRestriction: { rectangle: { low: { latitude: 26.6, longitude: -83.3 }, high: { latitude: 29.2, longitude: -81.2 } } }, origin: TAMPA, ...(session ? { sessionToken: session } : {}) }),
   });
   let r = await call();
   if (r.status === 403) { // API not switched on yet: turn it on, then try again shortly
