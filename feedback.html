@@ -11,7 +11,7 @@ button{width:100%;padding:14px;border:0;border-radius:999px;background:#F4B931;c
 </head>
 <body><main><img src="logo-ink.png" alt="{{brand.name}}">
 <div id="form"><h1>Sorry we missed the mark.</h1><p>Tell us what happened. It goes straight to Joe, and we'll make it right.</p>
-<textarea id="note" rows="5" maxlength="1500" placeholder="What could we do better?"></textarea>
+<textarea id="note" rows="5" maxlength="1500" placeholder="What could we do better?"></textarea><div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden"><label>Leave this empty<input name="website" id="website" tabindex="-1" autocomplete="off"></label></div>
 <input id="name" maxlength="60" placeholder="Your name (optional)" autocomplete="name">
 <input id="contact" maxlength="100" placeholder="Phone or email if you'd like us to reach out (optional)">
 <p class="e" id="err" role="alert"></p><button id="send">Send to Joe</button></div>
@@ -24,7 +24,7 @@ document.getElementById('send').onclick=async()=>{
   const b=document.getElementById('send'),err=document.getElementById('err');err.textContent='';
   const note=document.getElementById('note').value.trim();if(!note){err.textContent='Tell us what happened.';return;}
   b.disabled=true;b.textContent='Sending…';
-  try{const r=await fetch('https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'feedback',o:q.get('o'),t:q.get('t'),r:q.get('r'),note,name:document.getElementById('name').value,contact:document.getElementById('contact').value})});
+  try{const r=await fetch('https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'feedback',website:document.getElementById('website').value,o:q.get('o'),t:q.get('t'),r:q.get('r'),note,name:document.getElementById('name').value,contact:document.getElementById('contact').value})});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'That didn\'t send. Please try again.');
     document.getElementById('form').style.display='none';document.getElementById('done').style.display='';}
   catch(e){err.textContent=e.message;b.disabled=false;b.textContent='Send to Joe';}
