@@ -144,14 +144,13 @@ async function inbound(req) {
       }
       if (s.exists && String(s.data().token || "").slice(0, 8) === m[2].toLowerCase()) q = s.data();
     }
-    const fwd = (why) => mail.send({ email: "{{brand.email}}" }, `${why}: ${clip(it.Subject, 120)}`,
-      mail.layout("customer email", `<p><b>From:</b> ${mail.esc(name)} &lt;${mail.esc(from)}&gt;</p><p style="white-space:pre-wrap">${mail.esc(text)}</p>${files.length ? `<p><b>Attachments:</b> ${files.map(mail.esc).join(", ")} (open the quote's reply in Brevo to download)</p>` : ""}`), "internal",
-      { replyTo: from ? { email: from, name } : undefined }).catch(() => {});
-    if (!q || spam >= 8) { await fwd(q ? "Possible spam reply to a quote" : "Reply to a catering email"); continue; }
-    await ref.update({ replies: FieldValue.arrayUnion({ at: Date.now(), from, name: clip(name, 80), subject: clip(it.Subject, 160), text, files }), replyAt: Date.now() });
+    // Not a quote reply (or looks like spam): it goes to the team app's Inbox.
+    if (!q || spam >= 8) { await require("./inbox").file(it, text, spam, null); continue; }
+    const who = require("./inbox").sender(it) || { from, name };
+    await ref.update({ replies: FieldValue.arrayUnion({ at: Date.now(), from: who.from, name: clip(who.name, 80), subject: clip(it.Subject, 160), text, files }), replyAt: Date.now() });
     filed++;
+    await require("./inbox").file(it, text, 0, ref.id); // a copy in the Inbox, already marked done
     await require("./push").notify("catering", `✉️ ${q.name} replied`, clip(text.replace(/\s+/g, " "), 140), "/app.html?go=boquote").catch(() => {});
-    await fwd(`Reply from ${q.name} (saved to their quote)`);
   }
   return { status: 200, filed };
 }

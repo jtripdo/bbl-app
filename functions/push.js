@@ -12,6 +12,7 @@ const KINDS = {
   temps: { label: "Temps out of range", managers: false },
   handoff: { label: "Shift handoff notes", managers: false },
   catering: { label: "New catering orders and inquiries", managers: true },
+  inbox: { label: "New emails to {{brand.email}}", managers: true, ownerDefault: true },
   marketing: { label: "Marketing approvals ready", managers: true, ownerDefault: true },
   prices: { label: "Invoice price changes", managers: true, ownerDefault: true },
 };
