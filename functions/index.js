@@ -269,6 +269,9 @@ exports.cateringOrder = onRequest({ cors: true }, async (req, res) => {
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     if (b.action === "quote") return res.json(await catering.quote(b));
     if (b.action === "checkout") return res.json(await catering.checkout(b));
+    if (b.action === "proposal") return res.json(await catering.proposal(b));
+    if (b.action === "proposalApprove") return res.json(await catering.proposalApprove(b));
+    if (b.action === "proposalChanges") return res.json(await catering.proposalChanges(b));
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
     if ((err instanceof kiosk.UserError || err instanceof loyalty.RewardsError)) return res.status(400).json({ error: err.message });
@@ -528,6 +531,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "vendorOrder") return res.json(await growth.vendorOrder(b, who));
     if (b.action === "quoteDelete") return res.json(await catering.deleteQuote(b.id, who));
     if (b.action === "quoteMenu") return res.json(await catering.teamMenu());
+    if (b.action === "quoteDraft") return res.json(await catering.draftFromEmail(b));
     if (b.action === "quoteCreate") {
       // Managers see the real reason (e.g. Square's message) so it can be fixed.
       try { return res.json(await catering.teamQuote(b, who)); }

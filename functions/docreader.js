@@ -4,7 +4,7 @@ class ReadError extends Error {}
 const MODELS = (process.env.INVOICE_MODEL || "gemini-3.5-flash,gemini-2.5-flash").split(",");
 
 // files: [{ data: "data:image/jpeg;base64,..." | "data:application/pdf;base64,..." }]
-async function read(files, prompt, schema) {
+async function read(files, prompt, schema, opts = {}) {
   const parts = [];
   for (const f of (Array.isArray(files) ? files : []).slice(0, 6)) {
     const m = String(f && f.data || "").match(/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/=]+)$/);
@@ -12,7 +12,7 @@ async function read(files, prompt, schema) {
     if (m[2].length > 14_000_000) throw new ReadError("That file is too big. Try a smaller PDF or fewer pages.");
     parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
   }
-  if (!parts.length) throw new ReadError("Add a photo or PDF first.");
+  if (!parts.length && !opts.textOnly) throw new ReadError("Add a photo or PDF first.");
   parts.push({ text: prompt });
   const { applicationDefault } = require("firebase-admin/app");
   const token = (await applicationDefault().getAccessToken()).access_token;
