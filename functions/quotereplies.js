@@ -1,0 +1,106 @@
+// Customer email replies → the right catering quote.
+// Quote emails use a reply address like q-<quoteId>-<code>@reply.<domain>. Brevo receives mail for that
+// subdomain (two MX records) and posts it to quoteInbound, which files it on the quote and alerts the team.
+const crypto = require("crypto");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const mail = require("./mail");
+
+const DOMAIN = "reply.{{brand.domain}}";
+const FN_URL = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/quoteInbound";
+const MX = ["inbound1.sendinblue.com", "inbound2.sendinblue.com"];
+const secret = () => crypto.createHmac("sha256", process.env.BREVO_API_KEY || "none").update("quote-inbound").digest("hex").slice(0, 32);
+const settings = () => getFirestore().collection("settings").doc("quoteReplies");
+
+// The reply address for a quote, only once replies are switched on (otherwise replies would bounce).
+async function replyAddress(id, token) {
+  const s = await settings().get();
+  if (!s.exists || !s.data().on) return "";
+  return `q-${id}-${String(token).slice(0, 8)}@${DOMAIN}`;
+}
+
+async function status() {
+  const s = await settings().get();
+  return { on: !!(s.exists && s.data().on), domain: DOMAIN, mx: MX, checkedAt: (s.exists && s.data().checkedAt) || 0, error: (s.exists && s.data().error) || "" };
+}
+
+// Owner taps "Check & turn on": confirm the MX records are live, then register the Brevo inbound webhook.
+async function setup(who) {
+  const key = process.env.BREVO_API_KEY;
+  if (!key) throw new Error("Email isn't set up yet (BREVO_API_KEY missing).");
+  let found = [];
+  try { found = (await require("dns").promises.resolveMx(DOMAIN)).map((r) => r.exchange.toLowerCase().replace(/\.$/, "")); } catch (e) { found = []; }
+  if (!MX.some((m) => found.includes(m))) {
+    await settings().set({ on: false, checkedAt: Date.now(), error: "MX records not found yet" }, { merge: true });
+    return { on: false, found, message: found.length ? `The reply address points somewhere else (${found.join(", ")}). Check the two MX records.` : "The MX records aren't showing yet. DNS can take a few hours after you add them. Try again later." };
+  }
+  const h = { "api-key": key, accept: "application/json", "content-type": "application/json" };
+  const url = `${FN_URL}?k=${secret()}`;
+  const list = await fetch("https://api.brevo.com/v3/webhooks?type=inbound", { headers: h }).then((r) => r.json()).catch(() => ({}));
+  const have = (list.webhooks || []).find((w) => String(w.url || "").startsWith(FN_URL));
+  if (!have) {
+    const r = await fetch("https://api.brevo.com/v3/webhooks", { method: "POST", headers: h,
+      body: JSON.stringify({ type: "inbound", events: ["inboundEmailProcessed"], url, domain: DOMAIN, description: "Catering quote replies" }) });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      const msg = d.message || `Brevo said ${r.status}`;
+      await settings().set({ on: false, checkedAt: Date.now(), error: msg }, { merge: true });
+      return { on: false, message: `Brevo couldn't turn on replies: ${msg}. If it mentions the domain, add ${DOMAIN} under Senders, Domains & IPs → Domains in Brevo, then try again.` };
+    }
+  }
+  await settings().set({ on: true, checkedAt: Date.now(), error: "", by: (who && who.name) || "" }, { merge: true });
+  return { on: true, message: "Email replies are on. New quote emails will bring replies into the app." };
+}
+
+async function turnOff() { await settings().set({ on: false }, { merge: true }); return { on: false }; }
+
+const clip = (s, n) => String(s || "").replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+// Drop the quoted original ("On Tue, ... wrote:" and "> " lines) if Brevo didn't already.
+function replyOnly(t) {
+  const lines = String(t || "").split("\n"), out = [];
+  for (const l of lines) {
+    if (/^\s*On .+wrote:\s*$/i.test(l) || /^-{2,}\s*Original Message/i.test(l) || /^\s*From:\s.+/i.test(l) && out.length) break;
+    if (/^\s*>/.test(l)) continue;
+    out.push(l);
+  }
+  return out.join("\n").trim();
+}
+
+// Brevo → here. Returns 200 for anything we can't use so Brevo doesn't retry forever.
+async function inbound(req) {
+  if (String(req.query.k || "") !== secret()) return { status: 403 };
+  const items = Array.isArray(req.body && req.body.items) ? req.body.items.slice(0, 10) : [];
+  const db = getFirestore();
+  let filed = 0;
+  for (const it of items) {
+    const rcpts = [...(it.Recipients || []), ...((it.To || []).map((t) => t && t.Address))].filter(Boolean).map((x) => String(x).toLowerCase());
+    const m = rcpts.map((r) => r.match(/^q-([a-z0-9]{10,40})-([a-f0-9]{8})@/i)).find(Boolean);
+    const from = (it.From && it.From.Address) || "", name = (it.From && it.From.Name) || "";
+    const text = clip(replyOnly(it.ExtractedMarkdownMessage || it.RawTextBody || ""), 4000) || "(no text, maybe just an attachment)";
+    const files = (it.Attachments || []).map((a) => a.Name).filter(Boolean).slice(0, 10);
+    const spam = Number((it.Spam && it.Spam.Score) ?? it.SpamScore ?? 0);
+    let q = null, ref = null;
+    if (m) {
+      // Quote ids are case-sensitive; addresses get lower-cased by some mail apps, so match case-insensitively.
+      const id = m[1];
+      ref = db.collection("quotes").doc(id);
+      let s = await ref.get();
+      if (!s.exists) {
+        const all = await db.collection("quotes").where("atMs", ">", Date.now() - 400 * 864e5).get();
+        const hit = all.docs.find((d) => d.id.toLowerCase() === id.toLowerCase());
+        if (hit) { ref = hit.ref; s = hit; }
+      }
+      if (s.exists && String(s.data().token || "").slice(0, 8) === m[2].toLowerCase()) q = s.data();
+    }
+    const fwd = (why) => mail.send({ email: "{{brand.email}}" }, `${why}: ${clip(it.Subject, 120)}`,
+      mail.layout("customer email", `<p><b>From:</b> ${mail.esc(name)} &lt;${mail.esc(from)}&gt;</p><p style="white-space:pre-wrap">${mail.esc(text)}</p>${files.length ? `<p><b>Attachments:</b> ${files.map(mail.esc).join(", ")} (open the quote's reply in Brevo to download)</p>` : ""}`), "internal",
+      { replyTo: from ? { email: from, name } : undefined }).catch(() => {});
+    if (!q || spam >= 8) { await fwd(q ? "Possible spam reply to a quote" : "Reply to a catering email"); continue; }
+    await ref.update({ replies: FieldValue.arrayUnion({ at: Date.now(), from, name: clip(name, 80), subject: clip(it.Subject, 160), text, files }), replyAt: Date.now() });
+    filed++;
+    await require("./push").notify("catering", `✉️ ${q.name} replied`, clip(text.replace(/\s+/g, " "), 140), "/app.html?go=boquote").catch(() => {});
+    await fwd(`Reply from ${q.name} (saved to their quote)`);
+  }
+  return { status: 200, filed };
+}
+
+module.exports = { replyAddress, status, setup, turnOff, inbound, DOMAIN };
