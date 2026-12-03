@@ -129,20 +129,7 @@ export function showBO(){
     <div class="bo-kpi"><span class="mut small">Purchases ÷ sales</span><b id="k3">…</b></div>
     <div class="bo-kpi"><span class="mut small">Inventory on hand</span><b id="k4">…</b></div>
   </div>
-  <div class="grid" style="margin-top:14px">
-    <button class="tile" data-go="boinv">Invoices</button>
-    <button class="tile" data-go="boprod">Products & Prices</button>
-    <button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bosales">Other sales</button><button class="tile" data-go="bopay">Payroll</button><button class="tile" data-go="bodefs">How numbers work</button>
-    <button class="tile" data-go="bocount">Inventory Count</button>
-    <button class="tile" data-go="boorder">Order Guide</button>
-    <button class="tile" data-go="bocater">Catering Customers</button>
-    <button class="tile" data-go="boquote">Catering Quotes</button>
-    <button class="tile" data-go="bopop">Pop-up Profit</button>
-    <button class="tile" data-go="bofb">Customer Feedback</button>
-    <button class="tile" data-go="boforecast">Prep Forecast</button>
-    <button class="tile" data-go="labels">Prep & Labels</button>
-    <button class="tile wide" data-go="bopl">Food Cost & P&L</button>
-  </div>
+  <div style="margin-top:6px"><div class="sec">Buying</div><div class="grid"><button class="tile" data-go="boinv">Invoices</button><button class="tile" data-go="boprod">Products &amp; Prices</button><button class="tile" data-go="bocount">Inventory Count</button><button class="tile" data-go="boorder">Order Guide</button></div><div class="sec">Food cost</div><div class="grid"><button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bopop">Pop-up Profit</button></div><div class="sec">Money</div><div class="grid"><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bosales">Other sales</button><button class="tile" data-go="bopay">Payroll</button><button class="tile" data-go="bodefs">How numbers work</button></div><div class="sec">Catering</div><div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button></div></div>
   <div class="sec">Price alerts</div><div id="alerts"><p class="mut small">Loading…</p></div>
   ${S.role==='owner'?`<details class="add" id="rep"><summary>✉️ Owner emails (nightly + Monday)</summary><div>
     <p class="mut small"><b>Every night at 10 PM:</b> sales vs last week, labor, purchases, prime cost, top sellers, waste, what's 86'd, new Rewards members, and tomorrow's events.<br><b>Mondays at 8 AM:</b> last week's sales, labor, purchases, prime cost, top sellers, catering inquiries and what's coming up this week.</p>
