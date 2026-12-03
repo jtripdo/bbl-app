@@ -115,12 +115,22 @@ async function repliesCard(){
   if(st.on){el.innerHTML=`<p class="small mut" style="margin:8px 0 0">✉️ Email replies come into each quote. <button class="link small" id="rOff">Turn off</button></p>`;
     $('#rOff').onclick=async()=>{if(!confirm('Turn off email replies? New quote emails will reply to your normal inbox.'))return;await growthApi('quoteRepliesOff');repliesCard();};return;}
   el.innerHTML=`<div class="card" style="margin-top:10px"><b>Get customer email replies in each quote</b>
-    <p class="small" style="margin:6px 0">One-time setup in Squarespace (2 minutes). This adds a new address just for quote replies. Your info@ email isn't touched.</p>
-    <ol class="small" style="padding-left:18px;margin:6px 0"><li>Squarespace → Settings → Domains → <b>{{brand.domain}}</b> → DNS → <b>Add record</b> (under Custom records).</li>
-      <li>Type <b>MX</b>, Host <b>reply</b>, Priority <b>10</b>, Data <b>${esc(st.mx[0])}</b>. Save.</li>
-      <li>Add another: Type <b>MX</b>, Host <b>reply</b>, Priority <b>20</b>, Data <b>${esc(st.mx[1])}</b>. Save.</li>
-      <li>Wait about an hour, then tap the button below.</li></ol>
-    <p class="small mut" style="margin:4px 0">Don't change or delete any of the records that are already there.</p>
-    <button class="btn sm" id="rGo">Check &amp; turn on</button><p class="small" id="rMsg">${st.error?`<span class="mut">Last check: ${esc(st.error)}</span>`:''}</p></div>`;
+    <p class="small" style="margin:6px 0">Brevo is set up for you. You just copy a few records into Squarespace, then tap <b>Check &amp; turn on</b>.</p>
+    <button class="btn sm" id="rRec">Show my Squarespace records</button><div id="rList"></div>
+    <button class="btn sm" id="rGo" style="margin-top:10px">Check &amp; turn on</button><p class="small" id="rMsg">${st.error?`<span class="mut">Last check: ${esc(st.error)}</span>`:''}</p></div>`;
+  const copyBtn=(v)=>`<button class="btn ghost sm" data-cp="${esc(v)}">Copy</button>`;
+  $('#rRec').onclick=async()=>{$('#rRec').disabled=true;$('#rList').innerHTML='<p class="small mut">Setting it up in Brevo…</p>';
+    try{const r=await growthApi('quoteRepliesRecords');
+      const all=[...r.mx.map(x=>({...x,done:true})),...r.records];
+      $('#rList').innerHTML=`<p class="small" style="margin:8px 0 4px">In Squarespace → Domains → <b>{{brand.domain}}</b> → DNS → <b>Add record</b>. Make one record for each box below, then tap <b>Save</b>. ${r.authenticated?'<b class="good">Brevo says these are all in. ✓</b>':''}</p>`+
+        all.map((x,n)=>`<div class="card" style="margin:8px 0;padding:10px"><b>Record ${n+1}</b>${x.done?' <span class="small mut">(you already added this one)</span>':x.ok?' <span class="small good">✓ Brevo sees it</span>':''}
+          <div class="small" style="margin-top:6px">Type: <b>${esc(x.type)}</b></div>
+          <div class="small" style="display:flex;gap:8px;align-items:center;margin-top:4px">Name: <b style="word-break:break-all">${esc(x.name)}</b> ${copyBtn(x.name)}</div>
+          ${x.priority?`<div class="small" style="margin-top:4px">Priority: <b>${x.priority}</b></div>`:'<div class="small mut" style="margin-top:4px">Priority: leave empty</div>'}
+          <div class="small mut" style="margin-top:4px">TTL: leave as is</div>
+          <div class="small" style="display:flex;gap:8px;align-items:center;margin-top:4px">Data: <span style="word-break:break-all;font-family:monospace;font-size:12px">${esc(x.data.length>60?x.data.slice(0,60)+'…':x.data)}</span> ${copyBtn(x.data)}</div></div>`).join('')+
+        `<p class="small mut">Don't change or delete any records that are already in Squarespace. After adding them, wait about 30 minutes, then tap Check &amp; turn on.</p>`;}
+    catch(e){$('#rList').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;}$('#rRec').disabled=false;};
+  $('#rList').onclick=async e=>{const b=e.target.closest('[data-cp]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.cp);b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1500);}catch(x){prompt('Copy this:',b.dataset.cp);}};
   $('#rGo').onclick=async()=>{$('#rGo').disabled=true;$('#rMsg').textContent='Checking…';try{const r=await growthApi('quoteRepliesSetup');$('#rMsg').innerHTML=`<span class="${r.on?'good':'bad'}">${esc(r.message)}</span>`;if(r.on)setTimeout(repliesCard,2500);}catch(e){$('#rMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}$('#rGo').disabled=false;};
 }
