@@ -16,7 +16,9 @@ const t12 = (hm) => { const [h, m] = String(hm || "").split(":").map(Number); re
 async function getSettings() {
   const s = await db().collection("settings").doc("report").get();
   const v = s.exists ? s.data() : {};
-  return { emails: v.emails || ["{{brand.email}}"], enabled: v.enabled !== false && !!s.exists, ready: !!process.env.BREVO_API_KEY };
+  // The business address goes to the app's Inbox, so reports go to the owner's own mailbox instead.
+  const fix = (e) => (["{{brand.email}}", "info@{{brand.domain}}", "{{brand.emailSend}}"].includes(String(e).toLowerCase()) ? "{{brand.teamEmail}}" : e);
+  return { emails: [...new Set((v.emails || ["{{brand.teamEmail}}"]).map(fix))], enabled: v.enabled !== false && !!s.exists, ready: !!process.env.BREVO_API_KEY };
 }
 async function setSettings(emails, enabled, by) {
   const list = (Array.isArray(emails) ? emails : String(emails || "").split(/[,\s]+/)).map((e) => String(e).trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)).slice(0, 5);

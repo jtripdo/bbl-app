@@ -2,7 +2,7 @@
 
 Everything that makes the app *this* business's lives in **`brand.json`**: name, tagline, Instagram handle, website, email, phone, address, map link, time zone, brand colors, Firebase project and Square locations.
 
-`email` is the address shown everywhere and, once its domain is verified in Brevo (Website page → Email address), the address emails are sent from. `emailSend` is the already-verified address emails go out from until then.
+`email` is the address shown everywhere and, once its domain is verified in Brevo (Website page → Email address), the address emails are sent from. `emailSend` is the already-verified address emails go out from until then. `teamEmail` is an owner's own mailbox for internal emails (daily report, copies of vendor orders), since the business address feeds the app's Inbox.
 
 Pages and server files hold placeholders like `{{brand.name}}`. They're filled in when the site or functions are published:
 - **Website:** `.github/scripts/stamp.js`, run by the "Deploy website" workflow.
