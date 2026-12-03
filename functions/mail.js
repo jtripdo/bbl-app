@@ -1,5 +1,10 @@
 // Sends email through Brevo (free plan: 300 emails/day). Needs BREVO_API_KEY.
-const FROM = { name: "{{brand.name}}", email: process.env.MAIL_FROM || "{{brand.email}}" };
+// Sender: the old verified address (brand.emailSend) until Brevo verifies the new one; then settings/email.from
+// (set by senddomain.js) switches every email to brand.email.
+async function sender() {
+  const sw = await switches().catch(() => ({}));
+  return { name: "{{brand.name}}", email: process.env.MAIL_FROM || sw.from || "{{brand.emailSend}}" };
+}
 const ADDRESS = process.env.BUSINESS_ADDRESS || "{{brand.name}} · Tampa, FL";
 const SITE = "https://{{brand.site}}";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -58,7 +63,7 @@ async function send(to, subject, html, kind = "auto", opts = {}) {
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: FROM, to: list.map((t) => ({ email: t.email, ...(t.name ? { name: t.name } : {}) })), subject, htmlContent: html, ...(opts.replyTo && opts.replyTo.email ? { replyTo: opts.replyTo } : {}), ...(Array.isArray(opts.attachments) && opts.attachments.length ? { attachment: opts.attachments.map((x) => ({ name: x.name, content: x.content })) } : {}) }),
+    body: JSON.stringify({ sender: await sender(), to: list.map((t) => ({ email: t.email, ...(t.name ? { name: t.name } : {}) })), subject, htmlContent: html, ...(opts.replyTo && opts.replyTo.email ? { replyTo: opts.replyTo } : {}), ...(Array.isArray(opts.attachments) && opts.attachments.length ? { attachment: opts.attachments.map((x) => ({ name: x.name, content: x.content })) } : {}) }),
   });
   if (!r.ok) throw new Error(await brevoError(r));
   return { sent: list.length };
@@ -77,7 +82,7 @@ async function broadcast(people, subject, title, body) {
       method: "POST",
       headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
-        sender: FROM,
+        sender: await sender(),
         subject,
         htmlContent: layout(title, body, "{{params.unsub}}"),
         messageVersions: chunk.map((p) => ({ to: [{ email: p.email }], params: { unsub: p.unsub } })),

@@ -642,7 +642,7 @@ async function adminEmailGet() {
   return { codes: !!sw.codes, auto: !!sw.auto, ready: !!process.env.BREVO_API_KEY };
 }
 async function adminEmailSet(codes, auto, by) {
-  await db().collection("settings").doc("email").set({ codes: !!codes, auto: !!auto, by, at: FieldValue.serverTimestamp() });
+  await db().collection("settings").doc("email").set({ codes: !!codes, auto: !!auto, by, at: FieldValue.serverTimestamp() }, { merge: true });
   mail.resetSwitches();
   return adminEmailGet();
 }

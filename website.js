@@ -9,6 +9,7 @@ export async function showWebsite(){
   <div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b>Menu board</b><div class="mut small">Hero item, tags, upsell cards, morning and lunch menus, QR code.</div></div><button class="btn sm" data-go="boardset">Open</button></div>
   <div class="sec">Instagram</div><div class="card" id="igc"><p class="mut small">Checking…</p></div>
   <div class="sec">Google page</div><div class="card" id="gbp"><p class="mut small">Checking…</p></div>
+  ${S.role==='owner'?'<div class="sec">Email address</div><div class="card" id="mailc"><p class="mut small">Checking…</p></div>':''}
   <div class="sec">Weekly special</div>
   <div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><b id="stT">…</b><div class="mut small" id="stS"></div></div><button class="btn" id="tog">…</button></div>
   <div class="card">
@@ -26,7 +27,7 @@ export async function showWebsite(){
   <div class="card"><p class="mut small"><b>Only used if Instagram isn't connected</b>, since your latest posts now show automatically. Paste links to up to 6 Instagram posts or reels from @{{brand.instagram}} (Share → Copy link). They show as a row on the home page.</p>
     <textarea id="ig" rows="6" placeholder="https://www.instagram.com/p/…"></textarea>
     <button class="btn full" id="igs">Save posts</button><p id="igm" class="small"></p></div>`);
-  googleCard();instaCard();
+  googleCard();instaCard();emailCard();
   let img='';
   const [sp,ig]=await Promise.all([getDoc(doc(db,'site','special')),getDoc(doc(db,'site','instagram'))]);
   const s=sp.exists()?sp.data():{};
@@ -126,3 +127,28 @@ function instaCard(){
   }).catch(e=>{el.innerHTML=note+`<p class="mut small">${esc(e.message)}</p>`;});
 }
 // END
+
+// Owners: send the app's emails from {{brand.email}} (Brevo has to verify {{brand.site}} first).
+async function emailCard(){
+  const el=$('#mailc');if(!el)return;
+  let st;try{st=await growthApi('sendDomainStatus');}catch(e){el.innerHTML=`<p class="small bad">${esc(e.message)}</p>`;return;}
+  if(st.on){el.innerHTML=`<p class="small"><b class="good">✓ App emails come from ${esc(st.from)}</b></p><p class="small mut">Quotes, menus, receipts and rewards emails all use it.</p>`;return;}
+  el.innerHTML=`<b>Send emails from ${esc(st.from)}</b>
+    <p class="small" style="margin:6px 0">Right now the app's emails still come from {{brand.emailSend}}. To switch: copy a few records into Squarespace for <b>${esc(st.domain)}</b>. The app does the rest and switches on its own once Brevo checks them.</p>
+    <button class="btn sm" id="mRec">Show my Squarespace records</button><div id="mList"></div>
+    <button class="btn sm" id="mGo" style="margin-top:10px">Check now</button><p class="small" id="mMsg">${st.pending?'<span class="good">Waiting on Brevo. The app checks every 30 minutes and sends you a phone alert when it switches. Nothing else to do.</span>':''}</p>`;
+  const copyBtn=v=>`<button class="btn ghost sm" data-cp="${esc(v)}">Copy</button>`;
+  $('#mRec').onclick=async()=>{$('#mRec').disabled=true;$('#mList').innerHTML='<p class="small mut">Setting it up in Brevo…</p>';
+    try{const r=await growthApi('sendDomainRecords');
+      $('#mList').innerHTML=`<p class="small" style="margin:8px 0 4px">In Squarespace → Domains → <b>${esc(r.domain)}</b> → DNS → <b>Add record</b>. Make one record for each box below, then tap <b>Save</b>. ${r.authenticated?'<b class="good">Brevo says these are all in. ✓</b>':''}</p>`+
+        r.records.map((x,n)=>`<div class="card" style="margin:8px 0;padding:10px"><b>Record ${n+1}</b>${x.ok?' <span class="small good">✓ Brevo sees it</span>':''}
+          <div class="small" style="margin-top:6px">Type: <b>${esc(x.type)}</b></div>
+          <div class="small" style="display:flex;gap:8px;align-items:center;margin-top:4px">Name: <b style="word-break:break-all">${esc(x.name)}</b> ${copyBtn(x.name)}</div>
+          <div class="small mut" style="margin-top:4px">Priority and TTL: leave as is</div>
+          <div class="small" style="display:flex;gap:8px;align-items:center;margin-top:4px">Data: <span style="word-break:break-all;font-family:monospace;font-size:12px">${esc(x.data.length>60?x.data.slice(0,60)+'…':x.data)}</span> ${copyBtn(x.data)}</div></div>`).join('')+
+        `<p class="small mut">Only add these. Don't change or delete records that are already there (those run your email forwarding and website). The app now checks on its own every 30 minutes.</p>`;
+      $('#mMsg').innerHTML='<span class="good">Saved. The app checks every 30 minutes and sends you a phone alert when emails switch over.</span>';}
+    catch(e){$('#mList').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;}$('#mRec').disabled=false;};
+  $('#mList').onclick=async e=>{const b=e.target.closest('[data-cp]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.cp);b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1500);}catch(x){prompt('Copy this:',b.dataset.cp);}};
+  $('#mGo').onclick=async()=>{$('#mGo').disabled=true;$('#mMsg').textContent='Checking…';try{const r=await growthApi('sendDomainCheck');$('#mMsg').innerHTML=`<span class="${r.on?'good':'mut'}">${esc(r.message)}</span>`;if(r.on)setTimeout(emailCard,2500);}catch(e){$('#mMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}$('#mGo').disabled=false;};
+}
