@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1F1A14">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Your catering menu | {{brand.name}}</title>
+  <link rel="icon" type="image/png" href="/favicon.png?v=2">
+  <link rel="stylesheet" href="bbl-font.css">
+  <meta name="bbl-version" content="dev">
+  <style>
+    :root{--ink:{{brand.colors.ink}};--butter:{{brand.colors.butter}};--page:{{brand.colors.page}};--line:#d9cdb1;--mut:#6f6455}
+    *{box-sizing:border-box}html,body{margin:0;background:var(--page);color:var(--ink);-webkit-text-size-adjust:100%}
+    .wrap{max-width:640px;margin:0 auto;padding:0 0 40px}
+    .hero{background:var(--ink);color:var(--page);padding:26px 22px 24px;text-align:center;border-radius:0 0 26px 26px}
+    .hero img{height:64px}.hero .k{letter-spacing:3px;font-size:13px;opacity:.8;margin-top:14px;text-transform:uppercase}
+    .hero h1{color:#fff;font-size:38px;line-height:1;margin:6px 0 8px}.hero .w{color:var(--butter);font-size:19px}
+    .card{background:#fff;border-radius:20px;margin:16px;padding:18px;box-shadow:0 6px 20px #1f1a1414}
+    .intro{font-size:18px;line-height:1.4}
+    .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px}.meta div{background:var(--page);border-radius:14px;padding:10px 12px}.meta b{display:block;font-size:12px;letter-spacing:1px;color:var(--mut);text-transform:uppercase}
+    h2{font-size:26px;margin:0 0 6px}
+    .it{display:flex;gap:12px;padding:14px 0;border-top:1px dashed var(--line)}.it:first-of-type{border-top:0}
+    .it img{width:76px;height:76px;border-radius:14px;object-fit:cover;flex:none;background:var(--page)}
+    .it .n{font-size:20px;line-height:1.1}.it .q{background:var(--butter);border-radius:99px;padding:1px 9px;font-size:15px;margin-right:6px}
+    .it .d{color:var(--mut);font-size:15px;line-height:1.35;margin-top:4px}.it .p{margin-left:auto;font-size:18px;white-space:nowrap;padding-left:8px}
+    .tot{width:100%;border-collapse:collapse;font-size:17px;margin-top:8px}.tot td{padding:6px 0}.tot .r{text-align:right}
+    .tot .g td{border-top:3px solid var(--ink);font-size:26px;padding-top:10px}
+    .btn{display:block;width:100%;border:0;border-radius:999px;padding:16px;font-size:20px;background:var(--butter);color:var(--ink);cursor:pointer;margin-top:12px;text-align:center;text-decoration:none}
+    .btn.ghost{background:transparent;border:2px solid var(--ink)}.btn:disabled{opacity:.6}
+    textarea{width:100%;border:2px solid var(--line);border-radius:14px;padding:12px;font-size:17px;margin-top:8px;background:#fff;color:var(--ink)}
+    .msg{text-align:center;font-size:17px;margin:10px 0 0}.ok{color:#2f6b3a}.bad{color:#b5452c}
+    .stamp{display:inline-block;border:3px solid currentColor;border-radius:12px;padding:6px 14px;font-size:24px;transform:rotate(-4deg)}
+    .foot{text-align:center;color:var(--mut);font-size:15px;margin-top:22px}.foot .tag{font-size:24px;color:var(--ink)}
+    .note{font-size:14px;color:var(--mut);text-align:center;margin-top:8px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero"><img src="logo-dark.png" alt="{{brand.name}}"><div class="k">Catering menu</div><h1 id="who">Loading…</h1><div class="w" id="when"></div></div>
+  <div id="main"></div>
+  <div class="foot"><div class="tag">#{{brand.tagline}}</div>{{brand.name}} · {{brand.street}}, Tampa · <a href="tel:{{brand.phoneDigits}}" style="color:inherit">{{brand.phone}}</a></div>
+</div>
+<script type="module">
+import { functionsBase } from "./kiosk-config.js";
+const qs = new URLSearchParams(location.search), id = qs.get("q"), t = qs.get("t"), preview = qs.has("preview");
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = (c) => "$" + (Math.round(c) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+async function api(action, body = {}) {
+  const r = await fetch(`${functionsBase}/cateringOrder`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, id, t, ...body }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Something went wrong. Please call us.");
+  return d;
+}
+function draw(p) {
+  $("#who").textContent = p.company ? `${p.company}` : `For ${p.name.split(" ")[0]}`;
+  $("#when").textContent = p.when;
+  const sub = p.items.reduce((a, x) => a + (x.total || 0), 0);
+  const actions = p.status === "paid"
+    ? `<div class="card" style="text-align:center"><div class="stamp ok">PAID</div><p class="intro">You're all set. See you ${esc(p.when)}!</p></div>`
+    : p.status === "closed"
+    ? `<div class="card" style="text-align:center"><p class="intro">This menu was updated or closed. Check your email for the newest version, or call us.</p></div>`
+    : `<div class="card"><h2>${p.status === "approved" ? "Approved, thank you!" : "Look good?"}</h2>
+        <p style="margin:0;color:var(--mut)">${p.status === "approved" ? "Finish by paying below. Paying locks in your date." : "Approve the menu, then pay with Square's secure checkout to lock in your date."}</p>
+        <button class="btn" id="ap">${p.status === "approved" ? "Pay now" : "Approve &amp; pay"} · ${money(p.total)}</button>
+        <button class="btn ghost" id="ch">Request changes</button>
+        <div id="chBox" hidden><textarea id="chT" rows="4" maxlength="800" placeholder="e.g. Can we swap the sausage gravy for a second tray of biscuits? We now have 30 people."></textarea><button class="btn" id="chGo">Send to {{brand.name}}</button></div>
+        <p class="msg" id="msg"></p>${preview ? '<p class="note">Preview: you are viewing this as the team, so buttons are turned off.</p>' : ""}</div>`;
+  $("#main").innerHTML = `${p.intro ? `<div class="card intro">${esc(p.intro)}</div>` : ""}
+    <div class="card"><div class="meta"><div><b>When</b>${esc(p.when)}</div><div><b>Guests</b>${p.people || "—"}</div>
+      <div style="grid-column:1/-1"><b>${p.method === "delivery" ? "Delivered to" : "Pickup"}</b>${p.method === "delivery" ? esc(p.address) : "{{brand.street}}, Tampa"}</div></div></div>
+    <div class="card"><h2>The menu</h2>${p.items.map((x) => `<div class="it">${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy">` : ""}<div style="flex:1"><div class="n"><span class="q">${x.qty}×</span>${esc(x.name)}${x.size ? ` <span style="color:var(--mut);font-size:16px">${esc(x.size)}</span>` : ""}</div>${x.desc ? `<div class="d">${esc(x.desc)}</div>` : ""}</div>${x.total != null ? `<div class="p">${money(x.total)}</div>` : ""}</div>`).join("")}
+      <table class="tot">${sub ? `<tr><td>Food</td><td class="r">${money(sub)}</td></tr>` : ""}${p.deliveryFee ? `<tr><td>Delivery</td><td class="r">${money(p.deliveryFee)}</td></tr>` : ""}${p.discount ? `<tr><td>Discount</td><td class="r">−${money(p.discount)}</td></tr>` : ""}${p.tax ? `<tr><td>Tax</td><td class="r">${money(p.tax)}</td></tr>` : ""}<tr class="g"><td>Total</td><td class="r">${money(p.total)}</td></tr></table>
+      <p class="note">Tip is optional at checkout.</p></div>${actions}`;
+  const ap = $("#ap"), ch = $("#ch");
+  if (preview) { if (ap) ap.disabled = true; if (ch) ch.disabled = true; return; }
+  if (ap) ap.onclick = async () => { ap.disabled = true; $("#msg").textContent = "Opening secure checkout…"; try { const r = await api("proposalApprove"); if (r.paid) return location.reload(); location.href = r.url; } catch (e) { $("#msg").innerHTML = `<span class="bad">${esc(e.message)}</span>`; ap.disabled = false; } };
+  if (ch) ch.onclick = () => { $("#chBox").hidden = false; $("#chT").focus(); };
+  const go = $("#chGo");
+  if (go) go.onclick = async () => { const text = $("#chT").value.trim(); if (text.length < 3) return; go.disabled = true;
+    try { await api("proposalChanges", { text }); $("#chBox").hidden = true; $("#msg").innerHTML = `<span class="ok">Got it! We'll send an updated menu soon.</span>`; } catch (e) { $("#msg").innerHTML = `<span class="bad">${esc(e.message)}</span>`; go.disabled = false; } };
+}
+(async () => {
+  if (!id || !t) { $("#who").textContent = "Menu not found"; $("#main").innerHTML = `<div class="card intro">This link is missing part of its address. Please use the button in your email, or call {{brand.phone}}.</div>`; return; }
+  try { draw(await api("proposal", preview ? { preview: 1 } : {})); }
+  catch (e) { $("#who").textContent = "Menu not found"; $("#main").innerHTML = `<div class="card intro">${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>

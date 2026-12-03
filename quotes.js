@@ -1,4 +1,4 @@
-// Catering quotes: build a custom quote, send the customer a pay link (email + text).
+// Catering quotes: paste a customer's email → draft quote → manager approves → branded menu emailed → customer approves → pays.
 import {db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi} from './core.js';
 
 const money=c=>'$'+(Math.round(c)/100).toFixed(2);
@@ -7,30 +7,39 @@ const STYLE=`<style>
 .q-step{display:flex;align-items:center;gap:6px}.q-step button{width:36px;height:36px;border-radius:50%;border:0;background:var(--card2);color:var(--ink);font-size:20px;font-weight:700}
 .q-step b{min-width:28px;text-align:center}
 .q-tot{font-size:22px;font-weight:800;text-align:right;margin:8px 0}
-.q-st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--card2)}.q-st.paid{background:var(--ok);color:#111}
+.q-st{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--card2)}.q-st.paid{background:var(--ok);color:#111}.q-st.ok{background:#F4B931;color:#1F1A14}.q-st.chg{background:#b5452c;color:#fff}
+.q-ai{border:2px solid var(--acc)}.q-ai li{margin:3px 0}.q-hl{outline:2px solid #F4B931;border-radius:8px}
 </style>`;
 
 export function showQuotes(){
   setView(STYLE+topbar('Catering Quotes','bo')+`<p class="mut small">Build a custom quote and send the customer a link to pay. Once they pay, it lands on the Events calendar and the kitchen screen like any catering order. Deleted quotes keep the customer in <button class="link" data-go="bocater">Catering Customers</button>.</p>
-    <button class="btn full" id="qNew">+ New quote</button><div class="sec">Sent quotes</div><div id="qList"><p class="mut">Loading…</p></div>`);
-  $('#qNew').onclick=()=>newQuote();
+    <button class="btn full" id="qMail">✉️ Quote from a customer's email</button><button class="btn ghost full" id="qNew" style="margin-top:8px">+ New quote by hand</button><div class="sec">Sent quotes</div><div id="qList"><p class="mut">Loading…</p></div>`);
+  $('#qNew').onclick=()=>newQuote();$('#qMail').onclick=fromEmail;
+  let all=[];
   sub(onSnapshot(collection(db,'quotes'),s=>{
-    const list=s.docs.map(dd).filter(q=>!q.archived).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,50);
-    $('#qList').innerHTML=list.length?list.map(q=>`<div class="card"><div class="ih"><b>${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</b><span class="q-st ${q.status==='paid'?'paid':''}">${q.status==='paid'?'PAID':'Waiting'}</span></div>
+    all=s.docs.map(dd);const list=all.filter(q=>!q.archived).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,50);
+    const st=q=>q.status==='paid'?['paid','PAID']:(q.changes||[]).length&&(q.changeAt||0)>(q.approvedAt||0)?['chg','Changes asked']:q.approvedAt?['ok','Approved · not paid']:q.viewedAt?['','Viewed']:['','Sent'];
+    $('#qList').innerHTML=list.length?list.map(q=>`<div class="card"><div class="ih"><b>${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</b><span class="q-st ${st(q)[0]}">${st(q)[1]}</span></div>
       <div class="mut small">${esc(q.date)} ${esc(q.time)} · ${q.people} people · ${q.method==='delivery'?'Delivery':'Pickup'} · <b>${money(q.total)}</b></div>
       <div class="mut small">${(q.lines||[]).map(l=>`${l.qty}× ${esc(l.name)}`).join(', ')}</div>
-      ${q.status!=='paid'?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(`Hi ${q.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(q.total)}). Review & pay here: ${q.url}`)}">Text link</a>`:''}<button class="btn ghost sm" data-copy="${esc(q.url)}">Copy link</button></div>`:''}
+      ${(q.changes||[]).length?`<div class="card" style="margin:8px 0 0;padding:8px 10px">${q.changes.slice(-3).map(c=>`<div class="small"><b>They asked:</b> ${esc(c.text)} <span class="mut">${new Date(c.at).toLocaleDateString()}</span></div>`).join('')}</div>`:''}
+      ${q.status!=='paid'?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.view?`<a class="btn sm" href="${esc(q.view)}&preview=1" target="_blank" rel="noopener">View menu</a>`:''}<button class="btn ghost sm" data-edit="${q.id}">Edit &amp; resend</button>${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(`Hi ${q.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(q.total)}). Review & pay here: ${q.url}`)}">Text link</a>`:''}<button class="btn ghost sm" data-copy="${esc(q.url)}">Copy link</button></div>`:''}
       <p style="margin:8px 0 0"><button class="link" data-del="${q.id}" style="color:#ef8a6f">Delete quote</button></p>
       ${q.emailError?`<div class="small bad">Email didn't send: ${esc(q.emailError)}</div>`:''}</div>`).join(''):'<p class="mut small">No quotes yet.</p>';
   }));
   $('#qList').onclick=async e=>{
     const d=e.target.closest('[data-del]');
     if(d){if(!confirm('Delete this quote? Its pay link stops working. The customer stays in Catering Customers so you can still email or text them.'))return;d.disabled=true;try{await growthApi('quoteDelete',{id:d.dataset.del});}catch(x){alert(x.message);d.disabled=false;}return;}
+    const ed=e.target.closest('[data-edit]');if(ed){const q=all.find(x=>x.id===ed.dataset.edit);if(q)newQuote({...q,phone:String(q.phone||'').replace(/\D/g,'').slice(-10),custom:(q.items||[]).filter(l=>!l.variationId).map(l=>({name:l.name,qty:l.qty,price:l.price??(l.unit/100)})),lines:(q.items||[]).filter(l=>l.variationId).map(l=>({variationId:l.variationId,qty:l.qty})),deliveryFee:q.deliveryFee,discount:q.discount},ed.dataset.edit);return;}
     const c=e.target.closest('[data-copy]');if(!c)return;try{await navigator.clipboard.writeText(c.dataset.copy);c.textContent='Copied!';}catch(x){prompt('Copy this link:',c.dataset.copy);}};
 }
 
-async function newQuote(){
-  setView(STYLE+topbar('New Quote','boquote')+`<div class="card">
+async function newQuote(pre=null,replaces=''){
+  const P=pre||{};
+  setView(STYLE+topbar(replaces?'Edit & resend':'New Quote','boquote')+`${P.summary||(P.questions||[]).length?`<div class="card q-ai"><b>From the email</b><p class="small" style="margin:4px 0">${esc(P.summary||'')}</p>
+      ${(P.questions||[]).length?`<div class="small"><b>Check with the customer:</b><ul style="margin:4px 0;padding-left:18px">${P.questions.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+      <div class="small mut">Everything below is a draft. Fix anything that's off, then approve.</div></div>`:''}
+    ${replaces?'<p class="small mut">Sending this replaces the old quote: its menu and pay link stop working.</p>':''}<div class="card">
     <input id="qn" placeholder="Customer name" maxlength="60"><input id="qco" placeholder="Company (optional)" maxlength="60">
     <div class="two"><input id="qe" type="email" placeholder="Email" maxlength="80"><input id="qp" type="tel" placeholder="Phone (for texting)" maxlength="20"></div>
     <div class="two"><input id="qd" type="date"><input id="qt" type="time" value="11:00"></div>
@@ -41,8 +50,9 @@ async function newQuote(){
     <div class="sec">Custom items</div><div class="card"><div id="qCustom"></div><button class="btn ghost sm" id="qAdd">+ Add a custom item</button></div>
     <div class="card"><div class="two"><input id="qdisc" type="number" step="0.01" placeholder="Discount $ (optional)"><input id="qdn" placeholder="Discount name" maxlength="40"></div>
     <div class="q-tot" id="qTot">$0.00 <span class="mut small">+ tax</span></div>
-    <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="qmail" style="width:auto" checked> Email the quote to the customer</label>
-    <button class="btn full" id="qGo">Create quote & pay link</button><p id="qMsg" class="small"></p></div>`);
+    <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="qmail" style="width:auto" checked> Email the branded menu to the customer</label>
+    <label class="mut small" style="display:block;margin-top:10px">Note to the customer, shown at the top of their menu</label><textarea id="qintro" rows="3" maxlength="600" placeholder="Thanks for thinking of us for your team breakfast! Here's what we put together…"></textarea>
+    <button class="btn full" id="qGo">Approve &amp; send menu</button><p id="qMsg" class="small"></p></div>`);
   const qty={},custom=[];let menu={items:[],deliveryFee:2500};
   const total=()=>{let t=0;menu.items.forEach(i=>i.variations.forEach(v=>{t+=(qty[v.id]||0)*(v.price||0);}));custom.forEach(c=>{t+=Math.round((Number(c.price)||0)*100)*(Number(c.qty)||0);});
     if($('#qm').value==='delivery')t+=Math.round((Number($('#qf').value)||0)*100);t-=Math.round((Number($('#qdisc').value)||0)*100);$('#qTot').innerHTML=`${money(Math.max(0,t))} <span class="mut small">+ tax</span>`;};
@@ -55,14 +65,37 @@ async function newQuote(){
   $('#qm').onchange=()=>{$('#qdel').style.display=$('#qm').value==='delivery'?'':'none';total();};
   ['qf','qdisc'].forEach(id=>$('#'+id).oninput=total);
   try{menu=await growthApi('quoteMenu');$('#qf').value=(menu.deliveryFee/100).toFixed(2);}catch(e){$('#qItems').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;}
-  drawItems();
+  // Fill in a draft (from an email) or an earlier quote being edited.
+  if(pre){const v=(id,x)=>{if(x!==undefined&&x!==null&&x!=='')$('#'+id).value=x;};v('qn',P.name);v('qco',P.company);v('qe',P.email);v('qp',P.phone);v('qd',P.date);v('qt',P.time);v('qppl',P.people||'');v('qm',P.method);v('qa',P.address);v('qnotes',P.notes);v('qintro',P.intro);
+    if(P.deliveryFee!==undefined&&P.method==='delivery')v('qf',(P.deliveryFee/100).toFixed(2));if(P.discount)v('qdisc',(P.discount/100).toFixed(2));
+    (P.lines||[]).forEach(l=>{qty[l.variationId]=(qty[l.variationId]||0)+l.qty;});(P.custom||[]).forEach(c=>custom.push({name:c.name,qty:c.qty,price:c.price??''}));
+    $('#qdel').style.display=$('#qm').value==='delivery'?'':'none';drawCustom();
+    ['qn','qe','qd','qt','qppl'].forEach(id=>{if(!$('#'+id).value)$('#'+id).classList.add('q-hl');});
+    custom.forEach((c,i)=>{if(c.price===''){const el=document.querySelector(`[data-cp="${i}"]`);if(el)el.classList.add('q-hl');}});}
+  drawItems();total();
   $('#qGo').onclick=async()=>{
     const items=[...Object.entries(qty).filter(([,n])=>n>0).map(([variationId,n])=>({variationId,qty:n})),...custom.filter(c=>c.name.trim()).map(c=>({name:c.name,qty:c.qty,price:c.price}))];
-    const b={name:$('#qn').value,company:$('#qco').value,email:$('#qe').value,phone:$('#qp').value,date:$('#qd').value,time:$('#qt').value,people:$('#qppl').value,method:$('#qm').value,address:$('#qa').value,deliveryFee:$('#qf').value,notes:$('#qnotes').value,discount:$('#qdisc').value,discountName:$('#qdn').value,items,sendEmail:$('#qmail').checked};
+    const b={name:$('#qn').value,company:$('#qco').value,email:$('#qe').value,phone:$('#qp').value,date:$('#qd').value,time:$('#qt').value,people:$('#qppl').value,method:$('#qm').value,address:$('#qa').value,deliveryFee:$('#qf').value,notes:$('#qnotes').value,discount:$('#qdisc').value,discountName:$('#qdn').value,items,sendEmail:$('#qmail').checked,intro:$('#qintro').value,replaces};
     $('#qGo').disabled=true;$('#qMsg').textContent='Creating…';
     try{const r=await growthApi('quoteCreate',b);
-      $('#qMsg').innerHTML=`<span class="good">Quote created: ${money(r.total)} with tax.${r.emailed?' Emailed to the customer.':''}</span>${r.emailError?`<br><span class="bad">Email didn't send: ${esc(r.emailError)}</span>`:''}<br><a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Open pay link</a> ${b.phone?`<a class="btn ghost sm" href="sms:${esc(b.phone)}&body=${encodeURIComponent(`Hi ${b.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(r.total)}). Review & pay here: ${r.url}`)}">Text it</a>`:''} <button class="link" data-go="boquote">Back to quotes</button>`;}
+      $('#qMsg').innerHTML=`<span class="good">Quote created: ${money(r.total)} with tax.${r.emailed?' Branded menu emailed to the customer.':''}</span>${r.view?` <a class="btn sm" href="${esc(r.view)}&preview=1" target="_blank" rel="noopener">View their menu</a>`:''}${r.emailError?`<br><span class="bad">Email didn't send: ${esc(r.emailError)}</span>`:''}<br><a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Open pay link</a> ${b.phone?`<a class="btn ghost sm" href="sms:${esc(b.phone)}&body=${encodeURIComponent(`Hi ${b.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(r.total)}). See your menu and approve here: ${r.view||r.url}`)}">Text it</a>`:''} <button class="link" data-go="boquote">Back to quotes</button>`;}
     catch(e){$('#qMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;$('#qGo').disabled=false;}
   };
 }
-// END
+
+
+// ---------- Quote from a customer's email ----------
+function fileData(f){return new Promise((ok,bad)=>{
+  if(f.type==='application/pdf'){if(f.size>9e6)return bad(new Error('That PDF is over 9 MB.'));const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>bad(new Error("Couldn't open that PDF."));r.readAsDataURL(f);return;}
+  const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1800/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.85));};i.onerror=()=>bad(new Error("Couldn't open that picture."));i.src=u;});}
+function fromEmail(){
+  setView(STYLE+topbar('Quote from an email','boquote')+`<div class="card"><p class="small mut" style="margin-top:0">Copy the customer's email (from Gmail: open it, press and hold the text, Select All, Copy) and paste it here, or add screenshots. I'll fill in the event details and suggest an order from your catering menu. Nothing is sent until you approve it.</p>
+    <textarea id="em" rows="10" placeholder="Paste the customer's email here…" style="width:100%"></textarea>
+    <label class="btn ghost sm" style="display:inline-block;margin-top:6px">📎 Add screenshots or PDF<input type="file" id="ef" accept="image/*,application/pdf" multiple hidden></label> <span id="efn" class="small mut"></span>
+    <button class="btn full" id="eGo" style="margin-top:10px">Build the quote</button><p id="eMsg" class="small"></p></div>`);
+  let files=[];
+  $('#ef').onchange=async e=>{files=[];for(const f of [...e.target.files].slice(0,4)){try{files.push({data:await fileData(f)});}catch(x){alert(x.message);}}$('#efn').textContent=files.length?`${files.length} file${files.length>1?'s':''} added`:'';};
+  $('#eGo').onclick=async()=>{const text=$('#em').value.trim();if(text.length<15&&!files.length){$('#eMsg').innerHTML='<span class="bad">Paste the email or add a screenshot first.</span>';return;}
+    $('#eGo').disabled=true;$('#eMsg').textContent='Reading the email and building the quote… (about 10–20 seconds)';
+    try{const d=await growthApi('quoteDraft',{text,files});newQuote(d);}catch(e){$('#eMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;$('#eGo').disabled=false;}};
+}
