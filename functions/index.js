@@ -365,6 +365,7 @@ exports.loyaltyAdmin = onRequest({ cors: true }, async (req, res) => {
 // 14) New pop-ups: the team app flags them (needsAnnounce); this emails the alerts list.
 // (A scheduled check instead of a database trigger, so no extra Google permissions are needed.)
 exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSeconds: 120 }, async () => {
+  await require("./quotereplies").retry().catch((e) => logger.warn("quote replies retry", { err: e.message }));
   const snap = await db.collection("events").where("needsAnnounce", "==", true).get();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "{{brand.timezone}}" });
   for (const d of snap.docs) {

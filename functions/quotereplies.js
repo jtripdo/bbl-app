@@ -20,7 +20,7 @@ async function replyAddress(id, token) {
 
 async function status() {
   const s = await settings().get();
-  return { on: !!(s.exists && s.data().on), domain: DOMAIN, mx: MX, checkedAt: (s.exists && s.data().checkedAt) || 0, error: (s.exists && s.data().error) || "" };
+  return { on: !!(s.exists && s.data().on), pending: !!(s.exists && s.data().pending), domain: DOMAIN, mx: MX, checkedAt: (s.exists && s.data().checkedAt) || 0, error: (s.exists && s.data().error) || "" };
 }
 
 // Owner taps "Check & turn on": confirm the MX records are live, then register the Brevo inbound webhook.
@@ -30,7 +30,7 @@ async function setup(who) {
   let found = [];
   try { found = (await require("dns").promises.resolveMx(DOMAIN)).map((r) => r.exchange.toLowerCase().replace(/\.$/, "")); } catch (e) { found = []; }
   if (!MX.some((m) => found.includes(m))) {
-    await settings().set({ on: false, checkedAt: Date.now(), error: "MX records not found yet" }, { merge: true });
+    await settings().set({ on: false, pending: true, checkedAt: Date.now(), error: "MX records not found yet" }, { merge: true });
     return { on: false, found, message: found.length ? `The reply address points somewhere else (${found.join(", ")}). Check the two MX records.` : "The MX records aren't showing yet. DNS can take a few hours after you add them. Try again later." };
   }
   await brevoAuthenticate().catch(() => {});
@@ -44,11 +44,11 @@ async function setup(who) {
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       const msg = d.message || `Brevo said ${r.status}`;
-      await settings().set({ on: false, checkedAt: Date.now(), error: msg }, { merge: true });
-      return { on: false, message: `Brevo couldn't turn on replies: ${msg}. If it mentions the domain, add ${DOMAIN} under Senders, Domains & IPs → Domains in Brevo, then try again.` };
+      await settings().set({ on: false, pending: true, checkedAt: Date.now(), error: msg }, { merge: true });
+      return { on: false, pending: true, message: "Your records are in. Brevo just hasn't verified them yet (this can take a few hours). The app will keep trying on its own and send you a phone alert when replies are on. Nothing else to do." };
     }
   }
-  await settings().set({ on: true, checkedAt: Date.now(), error: "", by: (who && who.name) || "" }, { merge: true });
+  await settings().set({ on: true, pending: false, checkedAt: Date.now(), error: "", by: (who && who.name) || "" }, { merge: true });
   return { on: true, message: "Email replies are on. New quote emails will bring replies into the app." };
 }
 
@@ -91,7 +91,20 @@ async function brevoAuthenticate() {
   return { ok: r.ok, message: d.message || "" };
 }
 
-async function turnOff() { await settings().set({ on: false }, { merge: true }); return { on: false }; }
+async function turnOff() { await settings().set({ on: false, pending: false }, { merge: true }); return { on: false }; }
+
+// Runs on a timer: while setup is waiting on Brevo, try again every 30 minutes (for up to 3 days) and alert the owner when it works.
+async function retry() {
+  const s = await settings().get();
+  const v = s.exists ? s.data() : {};
+  const waiting = v.pending || (v.error && !/^Stopped/.test(v.error)); // earlier failed tries count too
+  if (v.on || !waiting) return;
+  if (Date.now() - (v.checkedAt || 0) < 29 * 60e3) return;
+  if (!v.pendingSince) await settings().set({ pendingSince: Date.now() }, { merge: true });
+  if (Date.now() - (v.pendingSince || Date.now()) > 3 * 864e5) { await settings().set({ pending: false, error: "Stopped retrying after 3 days" }, { merge: true }); return; }
+  const r = await setup({ name: "auto" }).catch(() => ({ on: false }));
+  if (r.on) await require("./push").notify("catering", "✉️ Quote email replies are on", "Customer replies to quote emails now show up inside each quote.", "/app.html?go=boquote").catch(() => {});
+}
 
 const clip = (s, n) => String(s || "").replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
 // Drop the quoted original ("On Tue, ... wrote:" and "> " lines) if Brevo didn't already.
@@ -143,4 +156,4 @@ async function inbound(req) {
   return { status: 200, filed };
 }
 
-module.exports = { replyAddress, status, setup, turnOff, inbound, brevoRecords, brevoAuthenticate, DOMAIN };
+module.exports = { replyAddress, status, setup, turnOff, retry, inbound, brevoRecords, brevoAuthenticate, DOMAIN };
