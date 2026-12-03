@@ -583,7 +583,9 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof clock.ClockError || err instanceof payroll.PayrollError || err instanceof docreader.ReadError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff) return res.status(400).json({ error: err.message });
+    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof clock.ClockError || err instanceof payroll.PayrollError || err instanceof docreader.ReadError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff || err instanceof require("./senddomain").DomainError) return res.status(400).json({ error: err.message });
+    // Owner setup screens: show the real reason so it can be fixed.
+    if (/^(sendDomain|quoteReplies|inbox)/.test(String(b.action || ""))) { logger.error("Setup action failed", { action: b.action, err: err.message }); return res.status(400).json({ error: `Couldn't finish: ${String(err.message || err).slice(0, 200)}` }); }
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }
