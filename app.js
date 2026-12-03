@@ -51,7 +51,7 @@ const HUBS={
 const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[0]]=h;}));
 const SECTIONS=[
   ['Every shift',[['clock','clock','Time Clock'],['checklists','check','Checklists'],['prephub','chef','Prep'],['par','box','Par Sheets'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
-  ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Training']]],
+  ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Recipes/Training']]],
   ['Business',[['marketing','megaphone','Marketing'],['backoffice','chart','Back Office'],['loyalty','star','Rewards'],['gifts','gift','Gift Cards'],['appspecials','phone','App Specials'],['website','globe','Website'],['people','users','Team']]],
   ['Setup',[['alerts','bell','Phone Alerts'],['mode','tablet','Device Mode']]]
 ];
