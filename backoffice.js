@@ -561,7 +561,7 @@ export function showRecipeForm(id){
   $('#addi').onclick=()=>$('#ings').insertAdjacentHTML('beforeend',ingHtml());
   if(id)$('#rdel').onclick=async()=>{
     if(recs.some(r=>(r.ingredients||[]).some(i=>i.recipeId===id))&&!confirm('Other recipes use this batch. Remove it anyway? They will show it as missing.'))return;
-    if(confirm('Remove this recipe?')){await updateDoc(doc(db,'boRecipes',id),{active:false});document.querySelector('[data-go=borec]').click();}};
+    if(confirm('Remove this recipe?')){await updateDoc(doc(db,'boRecipes',id),{active:false});growthApi('syncRecipeCards').catch(()=>{});document.querySelector('[data-go=borec]').click();}};
   $('#rsave').onclick=async()=>{
     const name=$('#rn').value.trim();if(!name){alert('Please enter a name.');return;}
     if(batch&&!(num($('#ryq').value)>0)){alert('How much does one batch make? (e.g. 100 biscuits)');return;}
@@ -579,6 +579,7 @@ export function showRecipeForm(id){
       :{type:'menu',waste,name,squareName:$('#rsq').value,price:num($('#rp').value),portions:Math.max(0.01,num($('#rpo').value)||1),ingredients:ings,steps:$('#rsteps').value.trim()};
     if(id)await updateDoc(doc(db,'boRecipes',id),{...d,editedBy:S.me,editedAt:serverTimestamp()});
     else await addDoc(collection(db,'boRecipes'),{...d,by:S.me,at:serverTimestamp(),active:true});
+    growthApi('syncRecipeCards').catch(()=>{});
     document.querySelector('[data-go=borec]').click();
   };
 }

@@ -44,7 +44,7 @@ export function showTraining(){
     ${isMgr()?`<button class="btn full" id="new">+ New card</button><div class="sec">Who's trained</div><div id="who"><p class="mut small">Loading…</p></div>`:''}`);
   let tab='recipe',cards=[],done=[];
   // Bring in any batch recipes from Recipes & Costing that don't have a card yet (managers, once per visit).
-  if(isMgr()&&!window.__rcSynced){window.__rcSynced=1;growthApi('syncRecipeCards').catch(()=>{});}
+  if(isMgr())growthApi('syncRecipeCards').catch(()=>{});
   const mine=id=>done.some(d=>d.cardId===id&&d.uid===S.uid);
   const draw=()=>{
     if(!$('#q')||!$('#list'))return;
