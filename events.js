@@ -2,6 +2,7 @@ import {db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc,addDoc,
 import {icon} from './icons.js';
 import {growthApi} from './core.js';
 import {showPostMaker,autoSchedule} from './igpost.js';
+import {watchCal,conflictsFor,conflictLine,conflictChips} from './ownercal.js';
 
 // Same rule as the server (functions/online.js kitchenFor): pop-ups at Pasta Packs are Pasta Packs orders
 // (Pasta Packs menu, sales and kitchen screen).
@@ -17,13 +18,18 @@ export function showEvents(){
   <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="epre" style="width:auto" checked> Customers can pre-order online</label>
   <div class="two"><span class="mut small" style="align-self:center">Repeat</span><select id="erep" style="margin:0"><option value="">Doesn't repeat</option><option value="w1">Every week</option><option value="w2">Every 2 weeks</option><option value="mw">Every month (same weekday)</option><option value="md">Every month (same date)</option></select></div>
   <div class="two" id="erepEnd" hidden><span class="mut small" style="align-self:center">Repeat until</span><input id="eunt" type="date" aria-label="Repeat until"></div>
-  <p class="mut small" id="erepMsg" style="margin:4px 0"></p>
-  <button class="btn" id="ea">Add event</button></div></details>${S.role==='owner'||S.role==='manager'?`<details class="add" id="pmBox"><summary>Pop-up special items</summary><div><p class="mut small">Items you check here only show at pop-ups where you turn them on (on each pop-up below). Everything else is on every pop-up's menu. Items must be available at the Pop Ups location in Square to show up here.</p><div id="pmList"><p class="mut small">Loading the pop-up menu…</p></div><button class="btn" id="pmSave">Save</button><p class="small" id="pmMsg"></p></div></details>`:''}<div id="ev"></div><details class="add" style="margin-top:14px"><summary>Past events (last 60 days)</summary><div id="past"></div></details>`);
+  <p class="mut small" id="erepMsg" style="margin:4px 0"></p><p class="small" id="eConf" style="margin:4px 0"></p>
+  <button class="btn" id="ea">Add event</button></div></details>${S.role==='owner'||S.role==='manager'?`<details class="add" id="pmBox"><summary>Pop-up special items</summary><div><p class="mut small">Items you check here only show at pop-ups where you turn them on (on each pop-up below). Everything else is on every pop-up's menu. Items must be available at the Pop Ups location in Square to show up here.</p><div id="pmList"><p class="mut small">Loading the pop-up menu…</p></div><button class="btn" id="pmSave">Save</button><p class="small" id="pmMsg"></p></div></details>`:''}<div id="evConf"></div><div id="ev"></div><details class="add" style="margin-top:14px"><summary>Past events (last 60 days)</summary><div id="past"></div></details>`);
   if($('#slotSave')){
     growthApi('slotsGet').then(r=>{$('#slotN').value=r.perSlot||0;$('#slotMsg').textContent=r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit right now.';}).catch(()=>{});
     $('#slotSave').onclick=async()=>{try{const r=await growthApi('slotsSet',{perSlot:$('#slotN').value});$('#slotMsg').innerHTML=`<span class="good">Saved. ${r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit.'}</span>`;}catch(e){$('#slotMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
   }
-  let evList=[],LIMITED=[],prefillExtras=[],prefillKds='',lastSnap=null;
+  let evList=[],LIMITED=[],prefillExtras=[],prefillKds='',lastSnap=null,CAL=[];
+  // Owners: check BBL events against the owners' personal calendars (Our Calendars).
+  const own=S.role==='owner';
+  if(own)watchCal(list=>{CAL=list;if(lastSnap)lastSnap();});
+  const confOf=e=>own?conflictsFor(e,CAL):[];
+  const confText=list=>list.map(c=>'• '+conflictLine(c)).join('\n');
   // Pop-up special items (managers): which items only show at pop-ups you pick.
   if($('#pmBox'))growthApi('popupMenuGet').then(r=>{
     const lim=new Set(r.limited||[]);LIMITED=(r.items||[]).filter(i=>lim.has(i.id));if(lastSnap)lastSnap();
@@ -38,9 +44,12 @@ export function showEvents(){
     evList=s.docs.map(dd);
     clearTimeout(window._bblAuto);window._bblAuto=setTimeout(()=>autoSchedule(evList).catch(()=>{}),2500); // Instagram auto-posts
     const rows=s.docs.map(dd).filter(e=>e.active!==false&&e.date&&e.date>=t).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+    const nConf=rows.filter(e=>confOf(e).length).length;
+    $('#evConf').innerHTML=nConf?`<button class="card" data-go="ownercal" style="display:block;width:100%;text-align:left;border:2px solid #e0604a;color:inherit;font:inherit;cursor:pointer;margin-bottom:10px"><b class="bad">⚠️ ${nConf} event${nConf>1?'s':''} conflict${nConf>1?'':'s'} with an owner's calendar</b><div class="small mut">Marked below. Tap to open Our Calendars ›</div></button>`:'';
     $('#ev').innerHTML=rows.length?rows.map(e=>`<button class="card ev-card" data-open="${e.id}" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">
     <div><span class="mut small">${dlabel(e.date)}${e.time?' · '+t12(e.time):''}${e.endTime?' – '+t12(e.endTime):''}</span> ${e.date===t?'<span class="tag today">TODAY</span>':''} ${e.seriesId?'<span class="tag">🔁</span>':''} ${e.popup&&atCounter(e)?'<span class="tag">🍳 PASTA PACKS</span>':''} ${e.popup?`<span class="tag">${e.preorder===false?'WEBSITE · WALK-UP':'WEBSITE · PRE-ORDER'}</span>`:''}</div>
     <h3 style="margin:4px 0">${esc(e.title)}</h3>
+    ${(c=>c.length?`<div class="small" style="margin:2px 0 4px">${conflictChips(c)}<div class="bad">${c.map(x=>esc(conflictLine(x))).join('<br>')}</div></div>`:'')(confOf(e))}
     ${e.location?`<div class="ib mut">${icon('pin',16)} ${esc(e.location)}</div>`:''}
     <div class="small" style="margin-top:6px;color:var(--acc,#E0A04A)">Tap to see and edit ›</div></button>`).join(''):'<p class="mut center">No upcoming events. Add one above.</p>';
     const cut=new Date(Date.now()-60*864e5).toLocaleDateString('en-CA');
@@ -59,6 +68,7 @@ export function showEvents(){
     w.innerHTML=`<div style="max-width:460px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Event</h2><button class="link" data-x>Close</button></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn sm" data-go="${ev.popup?'popload':'load'}" data-arg="${ev.id}" data-title="${esc(ev.title)}">Load Out Sheet</button>${!ev.catering?'<button class="btn ghost sm" data-igp>📸 Instagram post</button>':''}</div>
+      ${(c=>c.length?`<div class="card" style="border:2px solid #e0604a;padding:8px 10px;margin:8px 0"><b class="bad small">⚠️ Conflicts with an owner's calendar</b><div class="small">${c.map(x=>esc(conflictLine(x))).join('<br>')}</div></div>`:'')(confOf(ev))}
       <label class="small mut">Event name</label><input id="xt" maxlength="120" value="${esc(ev.title||'')}">
       <div class="two"><div><label class="small mut">Date</label><input id="xd" type="date" value="${esc(ev.date||'')}"></div><div><label class="small mut">Starts</label><input id="xtm" type="time" value="${esc(ev.time||'')}"></div></div>
       <div class="two"><div><label class="small mut">Ends</label><input id="xte" type="time" value="${esc(ev.endTime||'')}"></div><div></div></div>
@@ -95,6 +105,8 @@ export function showEvents(){
       if($w('#xk'))shared.kds=$w('#xk').value;
       if(LIMITED.length){const on=[...w.querySelectorAll('[data-xi]:checked')].map(c=>c.dataset.xi);shared.extraItems=[...new Set([...(ev.extraItems||[]).filter(id=>!LIMITED.some(l=>l.id===id)),...on])];}
       const wasOn=!!ev.popup;
+      const cNow=confOf({date,time:shared.time,endTime:shared.endTime}),cWas=confOf(ev);
+      if(cNow.length&&cNow.some(c=>!cWas.some(w=>w.id===c.id))&&!confirm(`Heads up, this conflicts with:\n${confText(cNow)}\n\nSave anyway?`))return;
       try{
         await updateDoc(doc(db,'events',ev.id),{...shared,date,...(popup&&!wasOn?{needsAnnounce:true}:{})});
         if($w('#xscope')&&$w('#xscope').value==='later')await Promise.all(series.map(y=>updateDoc(doc(db,'events',y.id),shared)));
@@ -107,6 +119,11 @@ export function showEvents(){
     const n=rule&&$('#ed').value?repeatDates($('#ed').value,rule,$('#eunt').value).length:0;
     $('#erepMsg').textContent=rule?(n>1?`Adds ${n} dates. Each one works like its own event (load out sheet, pre-orders, Instagram).`:'Pick a first date and a "repeat until" date.'):'';};
   ['#erep','#eunt','#ed'].forEach(id=>$(id).addEventListener('change',showRep));
+  const liveConf=()=>{if(!own||!$('#ed').value){$('#eConf').innerHTML='';return;}
+    const rule=$('#erep').value,dates=rule?repeatDates($('#ed').value,rule,$('#eunt').value):[$('#ed').value];
+    const hits=dates.map(d=>({d,c:confOf({date:d,time:$('#etm').value,endTime:$('#ete').value})})).filter(x=>x.c.length);
+    $('#eConf').innerHTML=hits.length?`<span class="bad">⚠️ Conflicts with an owner's calendar:<br>${hits.slice(0,6).map(x=>`${dlabel(x.d)}: ${x.c.map(c=>esc(conflictLine(c))).join('; ')}`).join('<br>')}</span>`:'';};
+  ['#ed','#etm','#ete','#erep','#eunt'].forEach(id=>$(id).addEventListener('change',liveConf));
   // Fill the form from an existing event so it can be repeated (starts the week after it).
   const repeatFrom=ev=>{
     const box=$('#et').closest('details');box.open=true;
@@ -121,12 +138,14 @@ export function showEvents(){
     if($('#epu').checked&&$('#epre').checked&&!$('#etm').value){alert('Add a start time so customers can pre-order pickup times for this pop-up.');return;}
     const rule=$('#erep').value,dates=rule?repeatDates(date,rule,$('#eunt').value):[date];
     if(rule&&dates.length<2){alert('Pick a "Repeat until" date after the first date.');return;}
+    if(own){const hits=dates.map(d=>({d,c:confOf({date:d,time:$('#etm').value,endTime:$('#ete').value})})).filter(x=>x.c.length);
+      if(hits.length&&!confirm(`Heads up, ${hits.length>1?hits.length+' of these dates conflict':'this conflicts'} with an owner's calendar:\n${hits.slice(0,6).map(x=>dlabel(x.d)+':\n'+confText(x.c)).join('\n')}${hits.length>6?'\n…':''}\n\nAdd anyway?`))return;}
     if(rule&&!confirm(`Add ${dates.length} dates, ${dlabel(dates[0])} through ${dlabel(dates[dates.length-1])}?`))return;
     const seriesId=rule?Date.now().toString(36)+Math.random().toString(36).slice(2,6):null;
     const base={...(prefillKds?{kds:prefillKds}:{}),extraItems:prefillExtras,title,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,preorder:$('#epre').checked,by:S.me,active:true};
     // Only the first date of a series sends the "new pop-up" email, so customers don't get one per date.
     dates.forEach((d,i)=>addDoc(collection(db,'events'),{...base,date:d,needsAnnounce:base.popup&&i===0,...(seriesId?{seriesId,repeat:rule}:{}),at:serverTimestamp()}));
-    prefillExtras=[];prefillKds='';['et','ed','etm','ete','el','en','eunt'].forEach(i=>$('#'+i).value='');$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';
+    prefillExtras=[];prefillKds='';['et','ed','etm','ete','el','en','eunt'].forEach(i=>$('#'+i).value='');$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';$('#eConf').innerHTML='';
     $('#et').closest('details').open=false;
   };
 }
