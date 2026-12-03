@@ -82,7 +82,7 @@ export function showEvents(){
       ${LIMITED.length?`<div class="small" style="margin-top:8px">Special items here: ${LIMITED.map(it=>`<label class="ib" style="gap:6px;margin:4px 8px 4px 0;display:inline-flex"><input type="checkbox" data-xi="${esc(it.id)}" style="width:auto;margin:0" ${(ev.extraItems||[]).includes(it.id)?'checked':''}> ${esc(it.name)}</label>`).join('')}</div>`:''}
       ${series.length?`<label class="small mut" style="display:block;margin-top:10px">This repeats. Save changes to:</label><select id="xscope"><option value="one">Just this date</option><option value="later">This date and the ${series.length} later date${series.length>1?'s':''}</option></select>`:''}
       <button class="btn" id="xsave" style="width:100%;margin-top:12px">Save changes</button><p class="small" id="xmsg"></p>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px"><button class="link" data-rpt>Repeat…</button><button class="link" data-rme style="color:#e07a6a">Remove</button></div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px"><button class="link" data-rpt>Repeat…</button>${mgr&&ev.popup?'<button class="link" data-near>🧪 Test pop-up alerts</button>':''}<button class="link" data-rme style="color:#e07a6a">Remove</button></div>
     </div>`;
     document.body.appendChild(w);
     addressAuto(w.querySelector('#xl'));
@@ -92,6 +92,15 @@ export function showEvents(){
       if(x.target.closest('[data-go]'))return close(); // the app's router opens the Load Out Sheet
       if(x.target.closest('[data-igp]')){close();showPostMaker(ev);return;}
       if(x.target.closest('[data-rpt]')){close();repeatFrom(ev);return;}
+      if(x.target.closest('[data-near]')){
+        let saved={};try{saved=JSON.parse(localStorage.getItem('bbl-neartest')||'{}');}catch(_){}
+        const zip=prompt('Test as a customer with this ZIP:',saved.zip||'33611');if(!zip)return;
+        const miles=prompt('Their distance choice: 5, 10, 20 (or 0 for all pop-ups):',saved.miles||'10');if(miles===null)return;
+        const phone=prompt('Optional: your phone number, to get a test phone alert in the customer app (leave empty to skip):',saved.phone||'');
+        try{localStorage.setItem('bbl-neartest',JSON.stringify({zip,miles,phone:phone||''}));}catch(_){}
+        growthApi('nearTest',{id:ev.id,zip,miles,phone:phone||''}).then(r=>alert(r.message)).catch(err=>alert(err.message));
+        return;
+      }
       if(x.target.closest('[data-rme]')){
         if(!confirm('Remove this date?'))return;
         updateDoc(doc(db,'events',ev.id),{active:false});

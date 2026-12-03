@@ -570,6 +570,11 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "quoteFollowSend") return res.json(await require("./quotefollow").send(b, who));
     if (b.action === "quoteFollowSkip") return res.json(await require("./quotefollow").skip(b));
     if (b.action === "quoteFollowAuto") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn on automatic follow-ups." }); return res.json(await require("./quotefollow").setAuto(b)); }
+    if (b.action === "nearTest") {
+      const ev = await db.collection("events").doc(String(b.id || "").slice(0, 60)).get();
+      if (!ev.exists) return res.status(404).json({ error: "That event is gone." });
+      try { return res.json(await loyalty.testNear(ev.data(), b.zip, b.miles, b.phone)); } catch (e) { return res.status(400).json({ error: e.message }); }
+    }
     if (b.action === "inboxStatus") return res.json(await require("./inbox").status());
     if (b.action === "inboxReply") return res.json(await require("./inbox").reply(b, who));
     if (b.action === "inboxSet") return res.json(await require("./inbox").setStatus(b, who));
