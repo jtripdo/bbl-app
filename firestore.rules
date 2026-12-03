@@ -101,6 +101,18 @@ service cloud.firestore {
     match /frStandards/{id} { allow read, write: if isOwner(); }
     match /frVisits/{id} { allow read, write: if isOwner(); }
     match /frLeads/{id} { allow read, write: if isOwner(); }
+
+    // Our Calendars: owners' personal dates. Every owner reads every owner's; each owner changes only their own.
+    match /ownerCal/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && request.resource.data.uid == request.auth.uid;
+      allow update: if isOwner() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
+      allow delete: if isOwner() && resource.data.uid == request.auth.uid;
+    }
+    match /ownerCalPeople/{uid} {
+      allow read: if isOwner();
+      allow write: if isOwner() && uid == request.auth.uid;
+    }
     match /boOrders/{id}   { allow read: if canBackOffice(); }
     match /inquiries/{id}  { allow read: if canBackOffice(); allow update: if canBackOffice() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']); }
 
