@@ -209,7 +209,7 @@ async function vendorOrder(b, who) {
     <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:15px">${lines.map((l) => `<tr><td style="padding:7px 0;border-top:1px solid #E4DCCB">${mail.esc(l.name)}</td><td style="padding:7px 0;border-top:1px solid #E4DCCB;text-align:right;font-weight:700">${l.qty} ${mail.esc(l.unit)}</td></tr>`).join("")}</table>
     ${note ? `<p style="margin-top:14px"><b>Note:</b> ${mail.esc(note)}</p>` : ""}
     <p style="margin-top:14px">Please reply to confirm and let us know the delivery day. Thank you!<br>${mail.esc(who.name || "Joe")}, {{brand.name}} · {{brand.phone}}</p>`);
-  await mail.send([{ email: to, name: vendor }, { email: "{{brand.email}}", name: "BBL (copy)" }], `Order from {{brand.name}} · ${new Date().toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric" })}`, html, "internal");
+  await mail.send([{ email: to, name: vendor }, { email: "{{brand.teamEmail}}", name: "BBL (copy)" }], `Order from {{brand.name}} · ${new Date().toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric" })}`, html, "internal");
   await db().collection("boOrders").add({ vendor, email: to, lines, note, by: who.name || "", atMs: Date.now(), at: FieldValue.serverTimestamp() });
   return { sent: true };
 }

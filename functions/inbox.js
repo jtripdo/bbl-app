@@ -7,8 +7,10 @@ const mail = require("./mail");
 const ADDR = "inbox@reply.{{brand.domain}}";
 const col = () => getFirestore().collection("inbox");
 const clip = (s, n) => String(s || "").replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
-const OWN_DOMAINS = ["{{brand.site}}", "{{brand.domain}}"];
-const OWN = { test: (a) => OWN_DOMAINS.some((d) => a.endsWith("@" + d) || a.endsWith("." + d)) };
+// Our own business addresses (mail from these looping back is ignored). Team mailboxes like joe@ are NOT
+// in this list, so a team member can forward a customer's email to the business address and it lands here.
+const LOOP = ["{{brand.email}}", "{{brand.emailSend}}", "info@{{brand.domain}}", "info@{{brand.site}}"].map((x) => x.toLowerCase());
+const OWN = { test: (a) => LOOP.includes(a) || a.endsWith("@reply.{{brand.domain}}") };
 const addrOf = (s) => { const m = String(s || "").match(/[^\s<>"]+@[^\s<>"]+/); return m ? m[0].toLowerCase() : ""; };
 
 // Who really sent it. Google Groups rewrites "From" to the group for senders with strict email policies
