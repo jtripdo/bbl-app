@@ -373,6 +373,7 @@ exports.loyaltyAdmin = onRequest({ cors: true }, async (req, res) => {
 exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSeconds: 120 }, async () => {
   await require("./quotereplies").retry().catch((e) => logger.warn("quote replies retry", { err: e.message }));
   await require("./senddomain").retry().catch((e) => logger.warn("send domain retry", { err: e.message }));
+  await require("./quotefollow").run().catch((e) => logger.warn("quote follow-ups", { err: e.message }));
   const snap = await db.collection("events").where("needsAnnounce", "==", true).get();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "{{brand.timezone}}" });
   for (const d of snap.docs) {
@@ -558,6 +559,15 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "sendDomainStatus") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." }); return res.json(await require("./senddomain").status()); }
     if (b.action === "sendDomainRecords") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." }); return res.json(await require("./senddomain").records()); }
     if (b.action === "sendDomainCheck") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." }); return res.json(await require("./senddomain").check()); }
+    if (b.action === "quoteFollowInfo") {
+      const qs = await db.collection("quotes").doc(String(b.id || "").slice(0, 40)).get();
+      if (!qs.exists) return res.status(404).json({ error: "That quote is gone." });
+      const F = require("./quotefollow"), d = F.due(qs.data());
+      return res.json({ due: d, draft: d && !d.waiting ? F.draft(qs.data(), d.key) : "", auto: !!qs.data().fuAuto });
+    }
+    if (b.action === "quoteFollowSend") return res.json(await require("./quotefollow").send(b, who));
+    if (b.action === "quoteFollowSkip") return res.json(await require("./quotefollow").skip(b));
+    if (b.action === "quoteFollowAuto") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn on automatic follow-ups." }); return res.json(await require("./quotefollow").setAuto(b)); }
     if (b.action === "inboxStatus") return res.json(await require("./inbox").status());
     if (b.action === "inboxReply") return res.json(await require("./inbox").reply(b, who));
     if (b.action === "inboxSet") return res.json(await require("./inbox").setStatus(b, who));
@@ -585,7 +595,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
   } catch (err) {
     if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof clock.ClockError || err instanceof payroll.PayrollError || err instanceof docreader.ReadError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff || err instanceof require("./senddomain").DomainError) return res.status(400).json({ error: err.message });
     // Owner setup screens: show the real reason so it can be fixed.
-    if (/^(sendDomain|quoteReplies|inbox)/.test(String(b.action || ""))) { logger.error("Setup action failed", { action: b.action, err: err.message }); return res.status(400).json({ error: `Couldn't finish: ${String(err.message || err).slice(0, 200)}` }); }
+    if (/^(sendDomain|quoteReplies|inbox|quoteFollow)/.test(String(b.action || ""))) { logger.error("Setup action failed", { action: b.action, err: err.message }); return res.status(400).json({ error: `Couldn't finish: ${String(err.message || err).slice(0, 200)}` }); }
     logger.error("Growth action failed", { action: b.action, err: err.message });
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   }

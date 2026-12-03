@@ -19,15 +19,17 @@ export function showQuotes(){
   sub(onSnapshot(collection(db,'quotes'),s=>{
     all=s.docs.map(dd);const list=all.filter(q=>!q.archived).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,50);
     const st=q=>q.status==='paid'?['paid','PAID']:(q.replyAt||0)>Math.max(q.approvedAt||0,q.changeAt||0)?['chg','Replied']:(q.changes||[]).length&&(q.changeAt||0)>(q.approvedAt||0)?['chg','Changes asked']:q.approvedAt?['ok','Approved · not paid']:q.viewedAt?['','Viewed']:['','Sent'];
-    $('#qList').innerHTML=list.length?list.map(q=>`<div class="card"><div class="ih"><b>${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</b><span class="q-st ${st(q)[0]}">${st(q)[1]}</span></div>
+    $('#qList').innerHTML=list.length?list.map(q=>`<div class="card">${q.fuDue&&q.status!=='paid'?`<button class="btn sm" data-open="${q.id}" style="width:100%;margin-bottom:8px;background:${q.fuDue.waiting?'#ef8a6f':'var(--acc,#F4B931)'}">${q.fuDue.waiting?'✉️ They wrote back. Answer them ›':'⏰ Follow-up due. Tap to send ›'}</button>`:''}<div class="ih" data-open="${q.id}" style="cursor:pointer"><b>${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</b><span class="q-st ${st(q)[0]}">${st(q)[1]}</span></div>
       <div class="mut small">${esc(q.date)} ${esc(q.time)} · ${q.people} people · ${q.method==='delivery'?'Delivery':'Pickup'} · <b>${money(q.total)}</b></div>
       <div class="mut small">${(q.lines||[]).map(l=>`${l.qty}× ${esc(l.name)}`).join(', ')}</div>
       ${convo(q)}
+      <button class="btn ghost sm" data-open="${q.id}" style="margin-top:8px">Open: history, follow-ups &amp; message ›</button>
       ${q.status!=='paid'?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.view?`<a class="btn sm" href="${esc(q.view)}&preview=1" target="_blank" rel="noopener">View menu</a>`:''}<button class="btn ghost sm" data-edit="${q.id}">Edit &amp; resend</button>${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(`Hi ${q.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(q.total)}). Review & pay here: ${q.url}`)}">Text link</a>`:''}<button class="btn ghost sm" data-copy="${esc(q.url)}">Copy link</button></div>`:''}
       <p style="margin:8px 0 0"><button class="link" data-del="${q.id}" style="color:#ef8a6f">Delete quote</button></p>
       ${q.emailError?`<div class="small bad">Email didn't send: ${esc(q.emailError)}</div>`:''}</div>`).join(''):'<p class="mut small">No quotes yet.</p>';
   }));
   $('#qList').onclick=async e=>{
+    const o=e.target.closest('[data-open]');if(o){const q=all.find(x=>x.id===o.dataset.open);if(q)openQuote(q,()=>all.find(x=>x.id===q.id));return;}
     const d=e.target.closest('[data-del]');
     if(d){if(!confirm('Delete this quote? Its pay link stops working. The customer stays in Catering Customers so you can still email or text them.'))return;d.disabled=true;try{await growthApi('quoteDelete',{id:d.dataset.del});}catch(x){alert(x.message);d.disabled=false;}return;}
     const ed=e.target.closest('[data-edit]');if(ed){const q=all.find(x=>x.id===ed.dataset.edit);if(q)newQuote({...q,phone:String(q.phone||'').replace(/\D/g,'').slice(-10),custom:(q.items||[]).filter(l=>!l.variationId).map(l=>({name:l.name,qty:l.qty,price:l.price??(l.unit/100)})),lines:(q.items||[]).filter(l=>l.variationId).map(l=>({variationId:l.variationId,qty:l.qty})),deliveryFee:q.deliveryFee,discount:q.discount},ed.dataset.edit);return;}
@@ -134,4 +136,57 @@ async function repliesCard(){
     catch(e){$('#rList').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;}$('#rRec').disabled=false;};
   $('#rList').onclick=async e=>{const b=e.target.closest('[data-cp]');if(!b)return;try{await navigator.clipboard.writeText(b.dataset.cp);b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1500);}catch(x){prompt('Copy this:',b.dataset.cp);}};
   $('#rGo').onclick=async()=>{$('#rGo').disabled=true;$('#rMsg').textContent='Checking…';try{const r=await growthApi('quoteRepliesSetup');$('#rMsg').innerHTML=`<span class="${r.on?'good':'bad'}">${esc(r.message)}</span>`;if(r.on)setTimeout(repliesCard,2500);}catch(e){$('#rMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}$('#rGo').disabled=false;};
+}
+
+// ---------- One quote: what happened, follow-ups, message the customer ----------
+const when=t=>new Date(t).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function openQuote(q0,latest){
+  const w=document.createElement('div');
+  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:16px';
+  document.body.appendChild(w);
+  const close=()=>{clearInterval(tick);w.remove();};
+  let info=null;
+  const draw=()=>{
+    const q=latest()||q0;
+    const ev=[{at:q.atMs,t:`📤 Menu sent${q.by?` by ${esc(q.by)}`:''}${q.emailed===false?' (not emailed)':q.email?` to ${esc(q.email)}`:''}`}];
+    if(q.viewedAt)ev.push({at:q.viewedAt,t:'👀 Customer opened the menu'});
+    if(q.approvedAt)ev.push({at:q.approvedAt,t:'✅ Customer approved the menu'});
+    (q.changes||[]).forEach(c=>ev.push({at:c.at,t:'✏️ Asked for changes',body:c.text,cust:1}));
+    (q.replies||[]).forEach(r=>ev.push({at:r.at,t:'✉️ Customer emailed',body:r.text,cust:1}));
+    (q.followups||[]).forEach(f=>ev.push({at:f.at,t:`${f.auto?'🤖 Auto follow-up sent':`📨 ${esc(f.by||'We')} sent a ${f.key==='msg'?'message':'follow-up'}`}`,body:f.text}));
+    if(q.paidAt||q.status==='paid')ev.push({at:q.paidAt||Date.now(),t:'💰 PAID'});
+    ev.sort((a,b)=>a.at-b.at);
+    const d=info&&info.due,paid=q.status==='paid';
+    const fu=paid?'<p class="small good">Paid. No follow-ups needed.</p>'
+      :!q.email?'<p class="small mut">No email on this quote, so follow-ups can\'t be emailed. Text them instead.</p>'
+      :!info?'<p class="small mut">Checking…</p>'
+      :d&&d.waiting?'<p class="small"><b class="bad">The customer wrote last.</b> Answer them below. Follow-ups pause until you do.</p>'
+      :d&&!d.later?`<p class="small" style="margin:0 0 6px"><b>⏰ Follow-up due now.</b> Here's a draft. Edit it if you like:</p>`
+      :d&&d.later?`<p class="small mut">Next follow-up reminder: <b>${when(d.at)}</b>. You'll get a phone alert with a drafted message.</p>`
+      :'<p class="small mut">No more follow-ups planned for this quote (3 max, or the event date has passed).</p>';
+    w.innerHTML=`<div style="max-width:560px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b class="small mut">Catering quote</b><button class="link" data-x>Close</button></div>
+      <h2 style="margin:6px 0 2px">${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</h2>
+      <div class="mut small">${esc(q.date||'')} ${esc(q.time||'')} · ${q.people||'?'} people · ${q.method==='delivery'?'Delivery':'Pickup'} · <b>${money(q.total||0)}</b></div>
+      <div class="sec">What happened</div>
+      <div class="card" style="padding:6px 12px">${ev.map(e=>`<div style="border-top:1px solid var(--line);padding:8px 0"><div class="small"><b>${e.t}</b> <span class="mut">· ${when(e.at)}</span></div>${e.body?`<div class="small" style="white-space:pre-wrap;margin-top:4px;${e.cust?'':'color:var(--mut,#a99f90)'}">${esc(e.body)}</div>`:''}</div>`).join('')}</div>
+      ${paid?'':`<div class="sec">Follow-ups</div><div class="card">${fu}
+        ${q.email&&!paid?`<textarea id="fuT" rows="5" maxlength="4000" placeholder="Write a message to ${esc(q.name.split(' ')[0])}…">${esc(d&&!d.later&&!d.waiting?info.draft:'')}</textarea>
+        <p class="small mut" style="margin:4px 0">It's emailed from {{brand.email}} with a button to their menu. Their reply comes back into this quote.</p>
+        <button class="btn full" id="fuSend">${d&&!d.later&&!d.waiting?'Send follow-up':'Send message'}</button>${d&&!d.later&&!d.waiting?'<p class="center" style="margin:6px 0 0"><button class="link" id="fuSkip">Skip this follow-up</button></p>':''}
+        <p class="small" id="fuMsg"></p>
+        ${S.role==='owner'?`<label class="ib small" style="gap:8px;margin-top:8px"><input type="checkbox" id="fuAuto" style="width:auto" ${info&&info.auto?'checked':''}> Send follow-ups for this quote automatically (no tap needed)</label>`:''}`:''}</div>`}
+    </div>`;
+    const $w=x=>w.querySelector(x),msg=h=>{const m=$w('#fuMsg');if(m)m.innerHTML=h;};
+    if($w('#fuSend'))$w('#fuSend').onclick=async()=>{const text=$w('#fuT').value.trim();if(!text){msg('<span class="bad">Write a message first.</span>');return;}
+      if(!confirm(`Email this to ${q.email}?`))return;$w('#fuSend').disabled=true;msg('Sending…');
+      try{await growthApi('quoteFollowSend',{id:q.id,text});msg('<span class="good">Sent ✓</span>');await load();}catch(e){msg(`<span class="bad">${esc(e.message)}</span>`);$w('#fuSend').disabled=false;}};
+    if($w('#fuSkip'))$w('#fuSkip').onclick=async()=>{try{await growthApi('quoteFollowSkip',{id:q.id});await load();}catch(e){msg(`<span class="bad">${esc(e.message)}</span>`);}};
+    if($w('#fuAuto'))$w('#fuAuto').onchange=async e=>{const on=e.target.checked;if(on&&!confirm('Send this quote\'s follow-ups to the customer automatically, without asking you first?')){e.target.checked=false;return;}
+      try{await growthApi('quoteFollowAuto',{id:q.id,on});info.auto=on;}catch(x){alert(x.message);e.target.checked=!on;}};
+  };
+  const load=async()=>{try{info=await growthApi('quoteFollowInfo',{id:q0.id});}catch(e){info={due:null,draft:''};}draw();};
+  w.addEventListener('click',x=>{if(x.target===w||x.target.closest('[data-x]'))close();});
+  const tick=setInterval(()=>{if(!document.body.contains(w))clearInterval(tick);},5000);
+  draw();load();
 }
