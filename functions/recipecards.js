@@ -1,6 +1,6 @@
 // Batch recipes from Back Office → branded recipe cards in Recipes/Training, kept in step automatically.
 // Cards hold no prices (the whole team can read them). Ingredients and method come from the recipe;
-// photos, video, notes and category are edited on the card and are never overwritten.
+// photos, video, notes and category come from the recipe's card section in Recipes & Costing.
 const { getFirestore } = require("firebase-admin/firestore");
 const db = () => getFirestore();
 const LABEL = { floz: "fl oz", l: "L", ml: "mL" };
@@ -30,8 +30,10 @@ async function syncOne(id, r, prods, recs) {
     yield: `${amt(Number(r.portions) || 1)} ${r.yieldUnit || "units"}${waste ? ` (plan on about ${waste}% waste)` : ""}`,
     ingredients: lines(r, prods, recs), steps: r.steps || "", active: true, syncedAt: now,
   };
-  if (s.exists) await ref.update(auto);
-  else await ref.set({ ...auto, category: "Batch recipes", notes: "", video: "", photoCount: 0, by: "Recipes & Costing", at: now });
+  // Card extras now live on the recipe (Recipes & Costing). Older recipes without them keep whatever the card has.
+  const extras = r.card ? { category: String(r.card.category || "Batch recipes").slice(0, 30), notes: String(r.card.notes || "").slice(0, 1500), video: String(r.card.video || "").slice(0, 300), photoCount: Math.max(0, Math.min(4, Number(r.card.photoCount) || 0)) } : null;
+  if (s.exists) await ref.update(extras ? { ...auto, ...extras } : auto);
+  else await ref.set({ ...auto, category: "Batch recipes", notes: "", video: "", photoCount: 0, ...(extras || {}), by: "Recipes & Costing", at: now });
 }
 
 async function maps() {
