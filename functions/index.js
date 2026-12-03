@@ -3,6 +3,8 @@ const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const logger = require("firebase-functions/logger");
+const rl = require("./ratelimit");
+const tooMany = (res) => res.status(429).json({ error: rl.TOO_MANY });
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
@@ -92,6 +94,7 @@ exports.quoteInbound = onRequest(async (req, res) => {
 
 exports.kdsAction = onRequest({ cors: true }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+  if (!(await rl.allow(req, "kds.action"))) return tooMany(res);
   const { orderId, action } = req.body || {};
   if (typeof orderId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) {
     return res.status(400).json({ error: "bad orderId" });
@@ -233,6 +236,7 @@ exports.onlineCheckout = onRequest({ cors: true }, async (req, res) => {
   try {
     if (b.action === "status") return res.json(await online.status(b.orderId));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+    if (!(await rl.allow(req, "online.checkout"))) return tooMany(res);
     return res.json(await online.checkout(b));
   } catch (err) {
     if ((err instanceof kiosk.UserError || err instanceof loyalty.RewardsError || err instanceof giftcards.GiftError)) return res.status(400).json({ error: err.message });
@@ -274,6 +278,7 @@ exports.cateringOrder = onRequest({ cors: true }, async (req, res) => {
     if (b.action === "slots") return res.json({ slots: catering.slotsFor(String(b.date || "")) });
     if (b.action === "status") return res.json(await catering.status(b.orderId));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+    if (!(await rl.allow(req, "catering." + String(b.action || "")))) return tooMany(res);
     if (b.action === "quote") return res.json(await catering.quote(b));
     if (b.action === "checkout") return res.json(await catering.checkout(b));
     if (b.action === "proposal") return res.json(await catering.proposal(b));
@@ -297,6 +302,7 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
       return res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Helvetica,Arial;padding:40px;text-align:center;background:#FBF8F2;color:#1F1A14"><h2>${ok ? "You're unsubscribed." : "That link didn't work."}</h2><p>${ok ? "You won't get pop-up emails from us anymore." : "Email {{brand.email}} and we'll take you off the list."}</p><p><a href="https://{{brand.site}}">{{brand.site}}</a></p></body>`);
     }
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+    if (!(await rl.allow(req, "rewards." + String(b.action || "")))) return tooMany(res);
     switch (b.action) {
       case "peek": return res.json(await loyalty.peek(b.phone));
       case "join": return res.json(await loyalty.join({ ...b, source: "website" }));
@@ -397,6 +403,7 @@ exports.popupDayOf = onSchedule({ schedule: "0 7 * * *", timeZone: "{{brand.time
 
 // 15b) Every morning at 9: birthday points, catering credits, thank-yous, quote follow-ups.
 exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "{{brand.timezone}}", timeoutSeconds: 300 }, async () => {
+  await rl.cleanup().catch((e) => logger.warn("rate limit cleanup", { err: e.message }));
   await loyalty.birthdays().catch((e) => logger.error("Birthday points failed", { err: e.message }));
   await loyalty.releaseCredits().catch((e) => logger.error("Catering credit release failed", { err: e.message }));
   await insta.refresh().catch(() => {});
@@ -427,9 +434,13 @@ exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "{{brand.ti
 });
 
 // 18) Growth: catering inquiries (public), team phone alerts, Google Business Profile connect.
+const PUBLIC_GROWTH = new Set(["rate", "voucherInfo", "giftBalance", "giftStatus", "giftPromo", "groupView", "groupPaid", "voucherRedeem", "giftBuy", "groupCreate", "groupAdd", "groupRemove", "groupCheckout", "inquiry", "feedback"]);
 exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }, async (req, res) => {
   const b = req.method === "GET" ? req.query : (req.body || {});
   try {
+    if (PUBLIC_GROWTH.has(b.action) && !(await rl.allow(req, "growth." + b.action))) return tooMany(res);
+    // Spam trap: the inquiry and feedback forms have a hidden "website" box people never see; bots fill it in.
+    if ((b.action === "inquiry" || b.action === "feedback") && String(b.website || "").trim()) return res.json({ ok: true });
     if (b.action === "gbpCallback") {
       try { await gbp.callback(req.query); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=connected"); }
       catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
