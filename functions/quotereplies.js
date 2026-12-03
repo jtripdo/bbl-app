@@ -33,6 +33,7 @@ async function setup(who) {
     await settings().set({ on: false, checkedAt: Date.now(), error: "MX records not found yet" }, { merge: true });
     return { on: false, found, message: found.length ? `The reply address points somewhere else (${found.join(", ")}). Check the two MX records.` : "The MX records aren't showing yet. DNS can take a few hours after you add them. Try again later." };
   }
+  await brevoAuthenticate().catch(() => {});
   const h = { "api-key": key, accept: "application/json", "content-type": "application/json" };
   const url = `${FN_URL}?k=${secret()}`;
   const list = await fetch("https://api.brevo.com/v3/webhooks?type=inbound", { headers: h }).then((r) => r.json()).catch(() => ({}));
@@ -49,6 +50,45 @@ async function setup(who) {
   }
   await settings().set({ on: true, checkedAt: Date.now(), error: "", by: (who && who.name) || "" }, { merge: true });
   return { on: true, message: "Email replies are on. New quote emails will bring replies into the app." };
+}
+
+// Add the reply address in Brevo (if it isn't there yet) and return its records, ready to copy into Squarespace.
+const ROOT = "{{brand.domain}}";
+function squareName(host) {
+  let h = String(host || "").trim().replace(/\.$/, "").toLowerCase();
+  if (!h || h === "@") return "reply";
+  if (h === ROOT) return "@";
+  if (h.endsWith("." + ROOT)) return h.slice(0, -(ROOT.length + 1));
+  if (h === "reply" || h.endsWith(".reply")) return h;
+  return h + ".reply"; // Brevo gives names relative to reply.<domain>
+}
+async function brevoRecords() {
+  const key = process.env.BREVO_API_KEY;
+  if (!key) throw new Error("Email isn't set up yet (BREVO_API_KEY missing).");
+  const h = { "api-key": key, accept: "application/json", "content-type": "application/json" };
+  const get = () => fetch(`https://api.brevo.com/v3/senders/domains/${DOMAIN}`, { headers: h });
+  let r = await get();
+  if (r.status === 404 || r.status === 400) {
+    const c = await fetch("https://api.brevo.com/v3/senders/domains", { method: "POST", headers: h, body: JSON.stringify({ name: DOMAIN }) });
+    if (!c.ok && c.status !== 400) { const d = await c.json().catch(() => ({})); throw new Error(`Brevo: ${d.message || c.status}`); }
+    r = await get();
+  }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`Brevo: ${d.message || r.status}`);
+  const recs = [];
+  const walk = (o) => { for (const v of Object.values(o || {})) { if (v && typeof v === "object" && (v.value || v.host_name)) recs.push(v); else if (v && typeof v === "object") walk(v); } };
+  walk(d.dns_records || d.dnsRecords || {});
+  return {
+    domain: DOMAIN, authenticated: !!(d.authenticated || d.verified),
+    records: recs.map((x) => ({ type: String(x.type || "TXT").toUpperCase(), name: squareName(x.host_name || x.hostName), data: String(x.value || ""), ok: !!x.status })),
+    mx: MX.map((m, i) => ({ type: "MX", name: "reply", priority: (i + 1) * 10, data: m })),
+  };
+}
+async function brevoAuthenticate() {
+  const key = process.env.BREVO_API_KEY;
+  const r = await fetch(`https://api.brevo.com/v3/senders/domains/${DOMAIN}/authenticate`, { method: "PUT", headers: { "api-key": key, accept: "application/json" } });
+  const d = await r.json().catch(() => ({}));
+  return { ok: r.ok, message: d.message || "" };
 }
 
 async function turnOff() { await settings().set({ on: false }, { merge: true }); return { on: false }; }
@@ -103,4 +143,4 @@ async function inbound(req) {
   return { status: 200, filed };
 }
 
-module.exports = { replyAddress, status, setup, turnOff, inbound, DOMAIN };
+module.exports = { replyAddress, status, setup, turnOff, inbound, brevoRecords, brevoAuthenticate, DOMAIN };

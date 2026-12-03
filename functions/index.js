@@ -541,6 +541,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "quoteDraft") return res.json(await catering.draftFromEmail(b));
     if (b.action === "quoteRepliesStatus") return res.json(await require("./quotereplies").status());
     if (b.action === "quoteRepliesSetup") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn this on." }); return res.json(await require("./quotereplies").setup(who)); }
+    if (b.action === "quoteRepliesRecords") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." }); return res.json(await require("./quotereplies").brevoRecords()); }
     if (b.action === "quoteRepliesOff") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn this off." }); return res.json(await require("./quotereplies").turnOff()); }
     if (b.action === "quoteCreate") {
       // Managers see the real reason (e.g. Square's message) so it can be fixed.
