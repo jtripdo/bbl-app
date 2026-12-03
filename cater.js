@@ -1,6 +1,7 @@
 // Catering ordering (ezCater-style): plan → menu → cart → details → Square checkout.
 import { functionsBase } from "./kiosk-config.js";
 import * as ui from "./kiosk-ui.js";
+import { addressAuto } from "./addr.js";
 import { mountRewards } from "./rewards-ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -270,3 +271,6 @@ if (plan) {
 }
 if (new URLSearchParams(location.search).get("paid")) showPaid();
 else { show("plan"); loadMenu(); }
+
+// Suggest real addresses as people type the delivery address.
+addressAuto(document.getElementById("addr"));

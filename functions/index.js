@@ -436,13 +436,14 @@ exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "{{brand.ti
 });
 
 // 18) Growth: catering inquiries (public), team phone alerts, Google Business Profile connect.
-const PUBLIC_GROWTH = new Set(["rate", "voucherInfo", "giftBalance", "giftStatus", "giftPromo", "groupView", "groupPaid", "voucherRedeem", "giftBuy", "groupCreate", "groupAdd", "groupRemove", "groupCheckout", "inquiry", "feedback"]);
+const PUBLIC_GROWTH = new Set(["addr", "rate", "voucherInfo", "giftBalance", "giftStatus", "giftPromo", "groupView", "groupPaid", "voucherRedeem", "giftBuy", "groupCreate", "groupAdd", "groupRemove", "groupCheckout", "inquiry", "feedback"]);
 exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }, async (req, res) => {
   const b = req.method === "GET" ? req.query : (req.body || {});
   try {
     if (PUBLIC_GROWTH.has(b.action) && !(await rl.allow(req, "growth." + b.action))) return tooMany(res);
     // Spam trap: the inquiry and feedback forms have a hidden "website" box people never see; bots fill it in.
     if ((b.action === "inquiry" || b.action === "feedback") && String(b.website || "").trim()) return res.json({ ok: true });
+    if (b.action === "addr") return res.json(await require("./places").autocomplete(b).catch(() => ({ items: [] })));
     if (b.action === "gbpCallback") {
       try { await gbp.callback(req.query); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=connected"); }
       catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
