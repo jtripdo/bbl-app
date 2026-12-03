@@ -13,16 +13,16 @@ const STYLE=`<style>
 
 export function showQuotes(){
   setView(STYLE+topbar('Catering Quotes','bo')+`<p class="mut small">Build a custom quote and send the customer a link to pay. Once they pay, it lands on the Events calendar and the kitchen screen like any catering order. Deleted quotes keep the customer in <button class="link" data-go="bocater">Catering Customers</button>.</p>
-    <button class="btn full" id="qMail">✉️ Quote from a customer's email</button><button class="btn ghost full" id="qNew" style="margin-top:8px">+ New quote by hand</button><div class="sec">Sent quotes</div><div id="qList"><p class="mut">Loading…</p></div>`);
-  $('#qNew').onclick=()=>newQuote();$('#qMail').onclick=fromEmail;
+    <button class="btn full" id="qMail">✉️ Quote from a customer's email</button><button class="btn ghost full" id="qNew" style="margin-top:8px">+ New quote by hand</button><div id="qRep"></div><div class="sec">Sent quotes</div><div id="qList"><p class="mut">Loading…</p></div>`);
+  $('#qNew').onclick=()=>newQuote();$('#qMail').onclick=fromEmail;repliesCard();
   let all=[];
   sub(onSnapshot(collection(db,'quotes'),s=>{
     all=s.docs.map(dd);const list=all.filter(q=>!q.archived).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,50);
-    const st=q=>q.status==='paid'?['paid','PAID']:(q.changes||[]).length&&(q.changeAt||0)>(q.approvedAt||0)?['chg','Changes asked']:q.approvedAt?['ok','Approved · not paid']:q.viewedAt?['','Viewed']:['','Sent'];
+    const st=q=>q.status==='paid'?['paid','PAID']:(q.replyAt||0)>Math.max(q.approvedAt||0,q.changeAt||0)?['chg','Replied']:(q.changes||[]).length&&(q.changeAt||0)>(q.approvedAt||0)?['chg','Changes asked']:q.approvedAt?['ok','Approved · not paid']:q.viewedAt?['','Viewed']:['','Sent'];
     $('#qList').innerHTML=list.length?list.map(q=>`<div class="card"><div class="ih"><b>${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</b><span class="q-st ${st(q)[0]}">${st(q)[1]}</span></div>
       <div class="mut small">${esc(q.date)} ${esc(q.time)} · ${q.people} people · ${q.method==='delivery'?'Delivery':'Pickup'} · <b>${money(q.total)}</b></div>
       <div class="mut small">${(q.lines||[]).map(l=>`${l.qty}× ${esc(l.name)}`).join(', ')}</div>
-      ${(q.changes||[]).length?`<div class="card" style="margin:8px 0 0;padding:8px 10px">${q.changes.slice(-3).map(c=>`<div class="small"><b>They asked:</b> ${esc(c.text)} <span class="mut">${new Date(c.at).toLocaleDateString()}</span></div>`).join('')}</div>`:''}
+      ${convo(q)}
       ${q.status!=='paid'?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.view?`<a class="btn sm" href="${esc(q.view)}&preview=1" target="_blank" rel="noopener">View menu</a>`:''}<button class="btn ghost sm" data-edit="${q.id}">Edit &amp; resend</button>${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(`Hi ${q.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(q.total)}). Review & pay here: ${q.url}`)}">Text link</a>`:''}<button class="btn ghost sm" data-copy="${esc(q.url)}">Copy link</button></div>`:''}
       <p style="margin:8px 0 0"><button class="link" data-del="${q.id}" style="color:#ef8a6f">Delete quote</button></p>
       ${q.emailError?`<div class="small bad">Email didn't send: ${esc(q.emailError)}</div>`:''}</div>`).join(''):'<p class="mut small">No quotes yet.</p>';
@@ -98,4 +98,29 @@ function fromEmail(){
   $('#eGo').onclick=async()=>{const text=$('#em').value.trim();if(text.length<15&&!files.length){$('#eMsg').innerHTML='<span class="bad">Paste the email or add a screenshot first.</span>';return;}
     $('#eGo').disabled=true;$('#eMsg').textContent='Reading the email and building the quote… (about 10–20 seconds)';
     try{const d=await growthApi('quoteDraft',{text,files});newQuote(d);}catch(e){$('#eMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;$('#eGo').disabled=false;}};
+}
+
+// Everything the customer sent back: email replies and "Request changes" notes, newest last.
+function convo(q){
+  const all=[...(q.replies||[]).map(r=>({...r,kind:'email'})),...(q.changes||[]).map(c=>({...c,kind:'menu'}))].sort((a,b)=>a.at-b.at);
+  if(!all.length)return '';
+  const one=r=>`<div style="border-top:1px solid var(--line);padding:6px 0"><div class="small mut">${r.kind==='email'?'✉️ Email reply':'✏️ Change request on the menu'} · ${new Date(r.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div><div class="small" style="white-space:pre-wrap">${esc(r.text)}</div>${(r.files||[]).length?`<div class="small mut">📎 ${r.files.map(esc).join(', ')} (in your Gmail)</div>`:''}</div>`;
+  const last=all.slice(-2),older=all.slice(0,-2);
+  return `<div class="card" style="margin:8px 0 0;padding:6px 10px"><b class="small">From the customer (${all.length})</b>${older.length?`<details><summary class="small link">Show ${older.length} earlier</summary>${older.map(one).join('')}</details>`:''}${last.map(one).join('')}</div>`;
+}
+async function repliesCard(){
+  if(S.role!=='owner')return;
+  let st;try{st=await growthApi('quoteRepliesStatus');}catch(e){return;}
+  const el=$('#qRep');if(!el)return;
+  if(st.on){el.innerHTML=`<p class="small mut" style="margin:8px 0 0">✉️ Email replies come into each quote. <button class="link small" id="rOff">Turn off</button></p>`;
+    $('#rOff').onclick=async()=>{if(!confirm('Turn off email replies? New quote emails will reply to your normal inbox.'))return;await growthApi('quoteRepliesOff');repliesCard();};return;}
+  el.innerHTML=`<div class="card" style="margin-top:10px"><b>Get customer email replies in each quote</b>
+    <p class="small" style="margin:6px 0">One-time setup in Squarespace (2 minutes). This adds a new address just for quote replies. Your info@ email isn't touched.</p>
+    <ol class="small" style="padding-left:18px;margin:6px 0"><li>Squarespace → Settings → Domains → <b>{{brand.domain}}</b> → DNS → <b>Add record</b> (under Custom records).</li>
+      <li>Type <b>MX</b>, Host <b>reply</b>, Priority <b>10</b>, Data <b>${esc(st.mx[0])}</b>. Save.</li>
+      <li>Add another: Type <b>MX</b>, Host <b>reply</b>, Priority <b>20</b>, Data <b>${esc(st.mx[1])}</b>. Save.</li>
+      <li>Wait about an hour, then tap the button below.</li></ol>
+    <p class="small mut" style="margin:4px 0">Don't change or delete any of the records that are already there.</p>
+    <button class="btn sm" id="rGo">Check &amp; turn on</button><p class="small" id="rMsg">${st.error?`<span class="mut">Last check: ${esc(st.error)}</span>`:''}</p></div>`;
+  $('#rGo').onclick=async()=>{$('#rGo').disabled=true;$('#rMsg').textContent='Checking…';try{const r=await growthApi('quoteRepliesSetup');$('#rMsg').innerHTML=`<span class="${r.on?'good':'bad'}">${esc(r.message)}</span>`;if(r.on)setTimeout(repliesCard,2500);}catch(e){$('#rMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}$('#rGo').disabled=false;};
 }

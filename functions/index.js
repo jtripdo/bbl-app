@@ -83,6 +83,13 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
 });
 
 // 2) Kitchen screen buttons: bump and recall.
+// Customer replies to catering quote emails (Brevo inbound parsing posts here).
+exports.quoteInbound = onRequest(async (req, res) => {
+  if (req.method !== "POST") return res.status(405).send("POST only");
+  try { const r = await require("./quotereplies").inbound(req); res.status(r.status).json({ ok: r.status === 200 }); }
+  catch (e) { console.error("quoteInbound", e); res.status(200).json({ ok: false }); }
+});
+
 exports.kdsAction = onRequest({ cors: true }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const { orderId, action } = req.body || {};
@@ -532,6 +539,9 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "quoteDelete") return res.json(await catering.deleteQuote(b.id, who));
     if (b.action === "quoteMenu") return res.json(await catering.teamMenu());
     if (b.action === "quoteDraft") return res.json(await catering.draftFromEmail(b));
+    if (b.action === "quoteRepliesStatus") return res.json(await require("./quotereplies").status());
+    if (b.action === "quoteRepliesSetup") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn this on." }); return res.json(await require("./quotereplies").setup(who)); }
+    if (b.action === "quoteRepliesOff") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn this off." }); return res.json(await require("./quotereplies").turnOff()); }
     if (b.action === "quoteCreate") {
       // Managers see the real reason (e.g. Square's message) so it can be fixed.
       try { return res.json(await catering.teamQuote(b, who)); }

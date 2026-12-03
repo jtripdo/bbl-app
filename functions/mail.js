@@ -58,7 +58,7 @@ async function send(to, subject, html, kind = "auto", opts = {}) {
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ sender: FROM, to: list.map((t) => ({ email: t.email, ...(t.name ? { name: t.name } : {}) })), subject, htmlContent: html, ...(Array.isArray(opts.attachments) && opts.attachments.length ? { attachment: opts.attachments.map((x) => ({ name: x.name, content: x.content })) } : {}) }),
+    body: JSON.stringify({ sender: FROM, to: list.map((t) => ({ email: t.email, ...(t.name ? { name: t.name } : {}) })), subject, htmlContent: html, ...(opts.replyTo && opts.replyTo.email ? { replyTo: opts.replyTo } : {}), ...(Array.isArray(opts.attachments) && opts.attachments.length ? { attachment: opts.attachments.map((x) => ({ name: x.name, content: x.content })) } : {}) }),
   });
   if (!r.ok) throw new Error(await brevoError(r));
   return { sent: list.length };

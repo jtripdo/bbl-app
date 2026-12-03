@@ -290,6 +290,7 @@ async function teamQuote(b, who) {
     const view = `https://{{brand.domain}}/menu-proposal.html?q=${qref.id}&t=${token}`;
     q.view = view;
     const row = (l) => `<tr><td style="padding:8px 0;border-top:1px solid #E4DCCB"><b>${l.qty}× ${mail.esc(l.name)}</b>${l.size ? ` <span style="color:#7A7064">(${mail.esc(l.size)})</span>` : ""}${l.desc ? `<br><span style="font-size:13px;color:#7A7064">${mail.esc(l.desc)}</span>` : ""}</td><td align="right" style="padding:8px 0;border-top:1px solid #E4DCCB;white-space:nowrap">$${(l.total / 100).toFixed(2)}</td></tr>`;
+    const replyAddr = await require("./quotereplies").replyAddress(qref.id, token).catch(() => "");
     await mail.send({ email, name }, `Your {{brand.name}} catering menu · ${online.dayLabel(ts, TZ)}`,
       mail.layout("your catering menu", `<p>Hi ${mail.esc(name.split(" ")[0])},</p>${q.intro ? `<p>${mail.esc(q.intro)}</p>` : ""}
       <p style="margin:0 0 4px"><b>${mail.esc(when)}</b>${people ? ` · ${people} people` : ""}<br>${delivery ? "Delivered to " + mail.esc(address) : "Pickup at {{brand.street}}"}</p>
@@ -299,7 +300,7 @@ async function teamQuote(b, who) {
       <tr><td style="padding:6px 0">Tax</td><td align="right">$${(q.tax / 100).toFixed(2)}</td></tr>
       <tr><td style="padding:10px 0 0;font-size:20px;border-top:2px solid #1F1A14"><b>Total</b></td><td align="right" style="padding:10px 0 0;font-size:20px;border-top:2px solid #1F1A14"><b>$${(total / 100).toFixed(2)}</b></td></tr></table>
       ${mail.button(view, "View menu & approve")}
-      <p style="font-size:13px;color:#7A7064">Approve the menu, then pay with the secure link to lock in your date. Want changes? Use "Request changes" on the menu or reply to this email. Questions? Call {{brand.phone}}.</p>`), "internal").then(() => { emailed = true; }).catch((e) => { q.emailError = e.message; });
+      <p style="font-size:13px;color:#7A7064">Approve the menu, then pay with the secure link to lock in your date. Want changes? Use "Request changes" on the menu or reply to this email. Questions? Call {{brand.phone}}.</p>`), "internal", replyAddr ? { replyTo: { email: replyAddr, name: "{{brand.name}}" } } : {}).then(() => { emailed = true; }).catch((e) => { q.emailError = e.message; });
     await qref.update({ emailed, view: q.view || "", ...(q.emailError ? { emailError: q.emailError } : {}) });
   }
   if (q.replaces) await deleteQuote(q.replaces, who).catch(() => {});
