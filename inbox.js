@@ -1,6 +1,6 @@
 // Inbox: emails to {{brand.email}} land here (not in anyone's personal mailbox).
 // Read them, reply from the business address, turn a catering inquiry into a quote, mark done.
-import {db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi} from './core.js';
+import {overlay,db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi} from './core.js';
 
 const when=t=>{const d=new Date(t),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([], {month:'short',day:'numeric'});};
 const CATER=/cater|event|party|wedding|shower|office|lunch|breakfast|brunch|guests|people|headcount|quote|order for/i;
@@ -54,7 +54,7 @@ function openMail(e,list){
       <button class="link" data-del style="color:#e07a6a">Delete</button></div>
     ${earlier.length?`<h3 style="margin-top:16px">Earlier from ${esc(e.name||e.from)}</h3>${earlier.map(z=>`<div class="card small"><b>${esc(z.subject)}</b> <span class="mut">${when(z.at)}</span><div class="mut" style="white-space:pre-wrap;max-height:90px;overflow:hidden">${esc(z.text)}</div></div>`).join('')}`:''}
   </div>`;
-  document.body.appendChild(w);
+  document.body.appendChild(w);overlay(w);
   const close=()=>w.remove(),msg=h=>{w.querySelector('#ibMsg').innerHTML=h;};
   w.addEventListener('click',async x=>{
     if(x.target===w||x.target.closest('[data-x]'))return close();
