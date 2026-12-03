@@ -8,7 +8,7 @@ const logger = require("firebase-functions/logger");
 const TZ = "{{brand.timezone}}";
 const FN = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth";
 const REDIRECT = `${FN}?action=gbpCallback`;
-const SITE = "https://{{brand.domain}}";
+const SITE = "https://{{brand.site}}";
 const SCOPE = "https://www.googleapis.com/auth/business.manage";
 const db = () => getFirestore();
 const cfg = () => db().collection("private").doc("google");

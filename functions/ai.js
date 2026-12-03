@@ -44,7 +44,7 @@ async function caption(b) {
     e.name && `Event: ${clean(e.name, 120)}`,
     e.day && `When: ${clean(e.day, 80)}${e.time ? ", " + clean(e.time, 60) : ""}`,
     e.location && `Where: ${clean(e.location, 160)}`,
-    e.preorder !== false && "Pre-ordering is open at the link in our bio ({{brand.domain}})",
+    e.preorder !== false && "Pre-ordering is open at the link in our bio ({{brand.site}})",
     "BBL Rewards members earn double points at pop-ups",
     b.note && `Owner's note to work in: ${clean(b.note, 300)}`,
   ].filter(Boolean).join("\n");

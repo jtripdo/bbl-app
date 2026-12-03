@@ -294,7 +294,7 @@ exports.rewards = onRequest({ cors: true }, async (req, res) => {
     if (b.action === "unsub") {
       const ok = await loyalty.unsubscribe(b.id, b.t);
       res.set("Content-Type", "text/html");
-      return res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Helvetica,Arial;padding:40px;text-align:center;background:#FBF8F2;color:#1F1A14"><h2>${ok ? "You're unsubscribed." : "That link didn't work."}</h2><p>${ok ? "You won't get pop-up emails from us anymore." : "Email {{brand.email}} and we'll take you off the list."}</p><p><a href="https://{{brand.domain}}">{{brand.domain}}</a></p></body>`);
+      return res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Helvetica,Arial;padding:40px;text-align:center;background:#FBF8F2;color:#1F1A14"><h2>${ok ? "You're unsubscribed." : "That link didn't work."}</h2><p>${ok ? "You won't get pop-up emails from us anymore." : "Email {{brand.email}} and we'll take you off the list."}</p><p><a href="https://{{brand.site}}">{{brand.site}}</a></p></body>`);
     }
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     switch (b.action) {
@@ -430,10 +430,10 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
   const b = req.method === "GET" ? req.query : (req.body || {});
   try {
     if (b.action === "gbpCallback") {
-      try { await gbp.callback(req.query); return res.redirect(302, "https://{{brand.domain}}/app.html?gbp=connected"); }
-      catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.domain}}/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
+      try { await gbp.callback(req.query); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=connected"); }
+      catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
     }
-    if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://{{brand.domain}}" })); return res.redirect(302, r.redirect); }
+    if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://{{brand.site}}" })); return res.redirect(302, r.redirect); }
     if (b.action === "reviewGo") return res.redirect(302, await marketing.reviewGo(b.from));
     if (b.action === "voucherInfo") return res.json(await vouchers.info(b));
     if (b.action === "giftBalance") return res.json(await giftcards.balance(b.code));
@@ -569,8 +569,8 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
 
 // 19) Instagram: sign-in return page, and the post images Instagram downloads.
 exports.igAuth = onRequest(async (req, res) => {
-  try { await insta.callback(req.query); await insta.feed(true).catch(() => {}); return res.redirect(302, "https://{{brand.domain}}/app.html?ig=connected"); }
-  catch (e) { logger.warn("Instagram connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.domain}}/app.html?ig=" + encodeURIComponent(String(e.message).slice(0, 160))); }
+  try { await insta.callback(req.query); await insta.feed(true).catch(() => {}); return res.redirect(302, "https://{{brand.site}}/app.html?ig=connected"); }
+  catch (e) { logger.warn("Instagram connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.site}}/app.html?ig=" + encodeURIComponent(String(e.message).slice(0, 160))); }
 });
 exports.igVideo = onRequest({ memory: "1GiB", timeoutSeconds: 120 }, async (req, res) => {
   try { if (!(await insta.sendVideo(req.query.id, res))) res.status(404).send("not found"); }

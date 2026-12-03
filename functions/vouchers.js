@@ -10,7 +10,7 @@ const online = require("./online");
 const mail = require("./mail");
 
 const db = () => getFirestore();
-const SITE = "https://{{brand.domain}}";
+const SITE = "https://{{brand.site}}";
 const DAYS = 90;
 const MATCH = new RegExp(process.env.REWARD_MATCH || "sandwich", "i");
 class VoucherError extends Error {}

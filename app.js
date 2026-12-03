@@ -49,7 +49,7 @@ export const canSee=p=>S.role==='owner'||!OWNER_ONLY.includes(p)&&((S.access&&S.
 const HUBS={
   checklists:{title:'Checklists',pages:[['opening','sun','Opening','Resets every day'],['closing','moon','Closing','Resets every day'],['cleaning','sparkles','Cleaning','Resets every day']]},
   prephub:{title:'Prep',pages:[['prep','chef','Prep Sheet',"Today's prep tasks"],['par','box','Par Sheets','Counts and what to make'],['labels','tag','Labels','Print prep labels'],['mealprep','utensils','Meal Prep','Our meal prep client: menu, recipes and par']]},
-  mkthub:{title:'Marketing',pages:[['marketing','megaphone','Marketing','Posts, approvals, reviews and reports'],['loyalty','star','Rewards','Points and members'],['gifts','gift','Gift Cards','Sell and look up gift cards'],['appspecials','phone','App Specials','Deals shown in the ordering app'],['website','globe','Website','buttermilkbiscuitlab.com and the menu board']]}
+  mkthub:{title:'Marketing',pages:[['marketing','megaphone','Marketing','Posts, approvals, reviews and reports'],['loyalty','star','Rewards','Points and members'],['gifts','gift','Gift Cards','Sell and look up gift cards'],['appspecials','phone','App Specials','Deals shown in the ordering app'],['website','globe','Website','{{brand.site}} and the menu board']]}
 };
 const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[0]]=h;}));
 const SECTIONS=[

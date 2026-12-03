@@ -14,7 +14,7 @@ const FIRST_SLOT = 7 * 60;   // 7:00 AM
 const LAST_SLOT = 20 * 60;   // 8:00 PM
 const SLOT_MIN = 30;
 const MAX_QTY = 500;
-const SITE = "https://{{brand.domain}}/cater.html";
+const SITE = "https://{{brand.site}}/cater.html";
 const SOURCE = "BBL Catering";
 const catMatch = (n) => /cater/i.test(n || "");
 
@@ -287,7 +287,7 @@ async function teamQuote(b, who) {
   if (b.sendEmail !== false) {
     const mail = require("./mail");
     const when = `${online.dayLabel(ts, TZ)} at ${online.label(ts, TZ)}`;
-    const view = `https://{{brand.domain}}/menu-proposal.html?q=${qref.id}&t=${token}`;
+    const view = `https://{{brand.site}}/menu-proposal.html?q=${qref.id}&t=${token}`;
     q.view = view;
     const row = (l) => `<tr><td style="padding:8px 0;border-top:1px solid #E4DCCB"><b>${l.qty}× ${mail.esc(l.name)}</b>${l.size ? ` <span style="color:#7A7064">(${mail.esc(l.size)})</span>` : ""}${l.desc ? `<br><span style="font-size:13px;color:#7A7064">${mail.esc(l.desc)}</span>` : ""}</td><td align="right" style="padding:8px 0;border-top:1px solid #E4DCCB;white-space:nowrap">$${(l.total / 100).toFixed(2)}</td></tr>`;
     const replyAddr = await require("./quotereplies").replyAddress(qref.id, token).catch(() => "");
@@ -304,7 +304,7 @@ async function teamQuote(b, who) {
     await qref.update({ emailed, view: q.view || "", ...(q.emailError ? { emailError: q.emailError } : {}) });
   }
   if (q.replaces) await deleteQuote(q.replaces, who).catch(() => {});
-  return { id: qref.id, url: q.url, view: q.view || `https://{{brand.domain}}/menu-proposal.html?q=${qref.id}&t=${token}`, total, emailed, emailError: q.emailError || "" };
+  return { id: qref.id, url: q.url, view: q.view || `https://{{brand.site}}/menu-proposal.html?q=${qref.id}&t=${token}`, total, emailed, emailError: q.emailError || "" };
 }
 
 // Delete (archive) a quote: turns off its Square pay link if unpaid; the record stays so the

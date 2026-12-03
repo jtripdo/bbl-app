@@ -61,7 +61,7 @@ function showInstall() {
   $("heaven").onclick = async () => {
     const b = $("heaven");
     if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => ({})); installEvt = null; if (r && r.outcome === "accepted") b.textContent = "Installed! Open BBL from your home screen 🧈"; return; }
-    if (ios && iosOther) { try { await navigator.clipboard.writeText("https://{{brand.domain}}/bbl"); b.textContent = "Link copied! Paste it in Safari"; } catch (e) { b.textContent = "Open {{brand.domain}}/bbl in Safari"; } return; }
+    if (ios && iosOther) { try { await navigator.clipboard.writeText("https://{{brand.site}}/bbl"); b.textContent = "Link copied! Paste it in Safari"; } catch (e) { b.textContent = "Open {{brand.site}}/bbl in Safari"; } return; }
     if (ios) { $("shareHint").classList.remove("hide"); return; }
     $("steps").scrollIntoView({ behavior: "smooth", block: "center" }); $("steps").classList.add("flash"); setTimeout(() => $("steps").classList.remove("flash"), 1600);
   };
@@ -365,7 +365,7 @@ async function drawRewards(msg) {
       catch (e) { $("gErr").textContent = e.message; }
     };
     $("rShare").onclick = async () => {
-      const text = `Join BBL Rewards with my code ${m.refCode} and we both get 50 points! Get the BBL app (${OFFER.headline}): https://{{brand.domain}}/bbl.html`;
+      const text = `Join BBL Rewards with my code ${m.refCode} and we both get 50 points! Get the BBL app (${OFFER.headline}): https://{{brand.site}}/bbl.html`;
       try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $("rShare").textContent = "Copied!"; } } catch (e) {}
     };
   } catch (e) { $("rBody").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
