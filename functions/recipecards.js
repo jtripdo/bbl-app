@@ -10,7 +10,7 @@ const unitOf = (u) => { const x = String(u || "").trim().toLowerCase(); return L
 function lines(r, prods, recs) {
   return (r.ingredients || []).map((i) => {
     const q = Number(i.qty) || 0;
-    if (i.recipeId) { const b = recs[i.recipeId]; return b ? `${amt(q)} ${b.yieldUnit || "units"} ${b.name} (batch recipe)` : null; }
+    if (i.recipeId) { const b = recs[i.recipeId]; return b ? `${amt(q)} ${i.unit || b.yieldUnit || "units"} ${b.name} (batch recipe)` : null; }
     const p = prods[i.productId]; if (!p) return null;
     const u = unitOf(i.unit || p.unit);
     return `${amt(q)}${u ? " " + u : ""} ${p.name}`;
