@@ -16,17 +16,21 @@ function squareName(host) {
   return h;
 }
 
+class DomainError extends Error {}
 async function getDomain(create) {
-  if (!process.env.BREVO_API_KEY) throw new Error("Email isn't set up yet (BREVO_API_KEY missing).");
+  if (!process.env.BREVO_API_KEY) throw new DomainError("Email isn't set up yet (BREVO_API_KEY missing).");
   const get = () => fetch(`https://api.brevo.com/v3/senders/domains/${DOMAIN}`, { headers: hdr() });
   let r = await get();
-  if ((r.status === 404 || r.status === 400) && create) {
+  if (!r.ok && create) {
+    // Not in Brevo yet: add it. Brevo's answer already lists the records, so use that if the lookup isn't ready.
     const c = await fetch("https://api.brevo.com/v3/senders/domains", { method: "POST", headers: hdr(), body: JSON.stringify({ name: DOMAIN }) });
-    if (!c.ok && c.status !== 400) { const d = await c.json().catch(() => ({})); throw new Error(`Brevo: ${d.message || c.status}`); }
+    const cd = await c.json().catch(() => ({}));
+    if (c.ok && (cd.dns_records || cd.dnsRecords)) return cd;
     r = await get();
+    if (!r.ok && !c.ok) throw new DomainError(`Brevo said: ${cd.message || cd.code || c.status}`);
   }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(`Brevo: ${d.message || r.status}`);
+  if (!r.ok) throw new DomainError(`Brevo said: ${d.message || d.code || r.status}`);
   return d;
 }
 
@@ -78,4 +82,4 @@ async function retry() {
   if (r.on) await require("./push").notify("catering", `✉️ Emails now come from ${FROM}`, "Brevo verified the new address. Customer emails from the app use it from now on.", "/app.html?go=website").catch(() => {});
 }
 
-module.exports = { records, status, check, retry, DOMAIN, FROM };
+module.exports = { records, status, check, retry, DOMAIN, FROM, DomainError };
