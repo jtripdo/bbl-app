@@ -56,5 +56,20 @@ export const dd=d=>({id:d.id,...d.data({serverTimestamps:'estimate'})});
 export const dlabel=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});};
 export const t12=t=>{if(!t)return '';const [h,m]=t.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h>=12?'PM':'AM');};
 export const setView=h=>{$('#view').innerHTML=h;window.scrollTo(0,0);};
+// Full-screen pop-up window (event details, quotes, emails…): stays below the phone's top bar, the page behind
+// doesn't scroll, and a big ✕ is always on screen.
+let ovlStyled=false;
+export function overlay(w){
+  if(!ovlStyled){ovlStyled=true;const s=document.createElement('style');s.textContent=`.ovl{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:60;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 64px) 12px calc(env(safe-area-inset-bottom,0px) + 28px)}
+.ovl-x{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:14px;z-index:62;width:46px;height:46px;border-radius:50%;border:0;background:#F4B931;color:#1F1A14;font-size:22px;font-weight:800;line-height:46px;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer}
+body.ovl-open{overflow:hidden}`;document.head.appendChild(s);}
+  w.removeAttribute('style');w.className='ovl';
+  const x=document.createElement('button');x.type='button';x.className='ovl-x';x.setAttribute('aria-label','Close');x.textContent='✕';x.onclick=()=>w.remove();
+  w.appendChild(x);
+  document.body.classList.add('ovl-open');
+  const mo=new MutationObserver(()=>{if(!document.body.contains(w)){if(!document.querySelector('.ovl'))document.body.classList.remove('ovl-open');mo.disconnect();}});
+  mo.observe(document.body,{childList:true});
+  return w;
+}
 export const topbar=(t,back)=>`<div class="top"><button class="back" data-go="${back||S.home||'dash'}">← Back</button><h2>${esc(t)}</h2></div>`;
 // END

@@ -1,4 +1,4 @@
-import {db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc,addDoc,updateDoc,onSnapshot,serverTimestamp} from './core.js';
+import {overlay,db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc,addDoc,updateDoc,onSnapshot,serverTimestamp} from './core.js';
 import {icon} from './icons.js';
 import {addressAuto} from './addr.js';
 import {growthApi} from './core.js';
@@ -82,9 +82,9 @@ export function showEvents(){
       ${LIMITED.length?`<div class="small" style="margin-top:8px">Special items here: ${LIMITED.map(it=>`<label class="ib" style="gap:6px;margin:4px 8px 4px 0;display:inline-flex"><input type="checkbox" data-xi="${esc(it.id)}" style="width:auto;margin:0" ${(ev.extraItems||[]).includes(it.id)?'checked':''}> ${esc(it.name)}</label>`).join('')}</div>`:''}
       ${series.length?`<label class="small mut" style="display:block;margin-top:10px">This repeats. Save changes to:</label><select id="xscope"><option value="one">Just this date</option><option value="later">This date and the ${series.length} later date${series.length>1?'s':''}</option></select>`:''}
       <button class="btn" id="xsave" style="width:100%;margin-top:12px">Save changes</button><p class="small" id="xmsg"></p>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px"><button class="link" data-rpt>Repeat…</button>${mgr&&ev.popup?'<button class="link" data-near>🧪 Test pop-up alerts</button>':''}<button class="link" data-rme style="color:#e07a6a">Remove</button></div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px"><button class="btn ghost" data-rpt style="width:100%">🔁 Repeat this event…</button>${mgr&&ev.popup?'<button class="btn ghost" data-near style="width:100%">🧪 Test pop-up alerts</button>':''}<button class="btn ghost" data-rme style="width:100%;color:#e07a6a;border-color:#e07a6a">Remove this event</button></div>
     </div>`;
-    document.body.appendChild(w);
+    document.body.appendChild(w);overlay(w);
     addressAuto(w.querySelector('#xl'));
     const $w=q=>w.querySelector(q),close=()=>w.remove();
     w.addEventListener('click',x=>{

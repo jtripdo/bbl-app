@@ -1,6 +1,6 @@
 // Instagram posts for pop-ups: a ready-made 1080×1350 image (BBL card, your photo with the
 // details, or just your photo) + caption. Post now, schedule it, or share it by hand.
-import {db,S,esc,collection,query,where,getDocs,growthApi} from './core.js';
+import {overlay,db,S,esc,collection,query,where,getDocs,growthApi} from './core.js';
 
 const dayLong=k=>new Date(k+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
 const t12=hm=>{const [h,m]=String(hm||'').split(':').map(Number);return isNaN(h)?'':`${((h+11)%12)+1}${m?':'+String(m).padStart(2,'0'):''}${h<12?'am':'pm'}`;};
@@ -94,7 +94,7 @@ export async function showPostMaker(e){
     <div id="igPost"></div>
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost sm" id="igShare" style="flex:1">Share manually…</button><a class="btn ghost sm" id="igSave" style="flex:1;text-align:center" download="bbl-popup.jpg">Save image</a></div>
     <button class="link full" id="igX">Close</button></div>`;
-  document.body.appendChild(w);
+  document.body.appendChild(w);overlay(w);
   const $w=s=>w.querySelector(s);
   $w('#igX').onclick=()=>w.remove();
   let style='card',photo=null,canvas=null,existing=null,video=null,videoUrl='',videoId='';
