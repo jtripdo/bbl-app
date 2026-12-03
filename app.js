@@ -28,6 +28,7 @@ import {showTimeClock,showStation} from './timeclock.js?v=20261202d';
 import {showPayroll} from './payroll.js?v=20261202a';
 import {showBills,showStatement,showOtherSales} from './books.js?v=20261202c';
 import {showMarketing} from './marketing.js?v=20261202a';
+import {showFranchise,showRoadmap,showStores,showStore,showRoyalties,showStandards,showVisit,showOpening,showLeads,showLead,showManual,showCompliance} from './franchise.js';
 import {mountOrderSwitch} from './orderswitch.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL,showNumbersHelp} from './backoffice.js';
@@ -39,9 +40,10 @@ function renderBar(){
 }
 
 // Page access by role (set by owners on the Team screen). Owners see everything.
-const PAGE_OF={station:'clock',parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealprep',mpparhist:'mealprep',load:'events',popload:'events',poptemplate:'events',bo:'backoffice',boinv:'backoffice',boinvnew:'backoffice',boprod:'backoffice',bodefs:'backoffice',bopay:'backoffice',bobills:'backoffice',bosales:'backoffice',bostmt:'backoffice',borec:'backoffice',borecedit:'backoffice',bocount:'backoffice',bopl:'backoffice',boforecast:'backoffice',boorder:'backoffice',bocater:'backoffice',boquote:'backoffice',bopop:'backoffice',bofb:'backoffice',boardset:'website',prepitems:'labels'};
+const PAGE_OF={frroad:'franchise',frstores:'franchise',frstore:'franchise',frroy:'franchise',frstd:'franchise',frvisit:'franchise',fropen:'franchise',frleads:'franchise',frlead:'franchise',frman:'franchise',frcal:'franchise',station:'clock',parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealprep',mpparhist:'mealprep',load:'events',popload:'events',poptemplate:'events',bo:'backoffice',boinv:'backoffice',boinvnew:'backoffice',boprod:'backoffice',bodefs:'backoffice',bopay:'backoffice',bobills:'backoffice',bosales:'backoffice',bostmt:'backoffice',borec:'backoffice',borecedit:'backoffice',bocount:'backoffice',bopl:'backoffice',boforecast:'backoffice',boorder:'backoffice',bocater:'backoffice',boquote:'backoffice',bopop:'backoffice',bofb:'backoffice',boardset:'website',prepitems:'labels'};
 const MANAGER_ONLY=['people','backoffice','website','appspecials','marketing'];
-export const canSee=p=>S.role==='owner'||((S.access&&S.access[p])||(MANAGER_ONLY.includes(p)?['manager']:['manager','staff'])).includes(S.role);
+const OWNER_ONLY=['franchise'];
+export const canSee=p=>S.role==='owner'||!OWNER_ONLY.includes(p)&&((S.access&&S.access[p])||(MANAGER_ONLY.includes(p)?['manager']:['manager','staff'])).includes(S.role);
 
 // Home screen: grouped into Every shift / Team / Manager. Hubs group pages that belong together.
 const HUBS={
@@ -53,7 +55,7 @@ const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[
 const SECTIONS=[
   ['Every shift',[['clock','clock','Time Clock'],['checklists','check','Checklists'],['prephub','chef','Prep'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
   ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['training','book','Recipes/Training']]],
-  ['Business',[['mkthub','megaphone','Marketing'],['backoffice','chart','Back Office'],['people','users','Team']]],
+  ['Business',[['mkthub','megaphone','Marketing'],['backoffice','chart','Back Office'],['people','users','Team'],['franchise','store','Franchise']]],
   ['Setup',[['alerts','bell','Phone Alerts'],['mode','tablet','Device Mode']]]
 ];
 const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);
@@ -91,7 +93,7 @@ function go(v,arg,title){
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
     popload:()=>showPopLoad(arg,title),
     poptemplate:()=>showList(TEMPLATE,'Pop-up Load Out Template',{key:'template',back:'events',ph:'Add an item every pop-up needs',note:'Every pop-up gets these items on its Load Out Sheet. Mark items "Not needed" on a single pop-up instead of removing them here.'})
-  ,appspecials:showAppSpecials,marketing:showMarketing,clock:showTimeClock,station:showStation};
+  ,franchise:showFranchise,frroad:showRoadmap,frstores:showStores,frstore:()=>showStore(arg),frroy:showRoyalties,frstd:showStandards,frvisit:()=>showVisit(arg),fropen:showOpening,frleads:showLeads,frlead:()=>showLead(arg),frman:showManual,frcal:showCompliance,appspecials:showAppSpecials,marketing:showMarketing,clock:showTimeClock,station:showStation};
   (views[v]||showDash)();
 }
 
