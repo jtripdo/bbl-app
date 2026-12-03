@@ -72,7 +72,7 @@ export function showTraining(){
 export function recipeCardHtml(c,photos=[],k=1){
   const vid=c.video?`<a class="btn ghost full" href="${esc(c.video)}" target="_blank" rel="noopener">▶ Watch the video</a>`:'';
   const fmtIng=x=>{const m=scaleLine(x,k).match(/^\s*([\d.\/ ]+\s*(?:[a-zA-Z]+(?:\s?oz)?)?)\s+(.*)$/);return m?`<b>${esc(m[1].trim())}</b><span>${esc(m[2])}</span>`:`<span>${esc(scaleLine(x,k))}</span>`;};
-  return `<div class="rc"><div class="rc-top"><div class="rc-brand">buttermilk<br>biscuit lab</div><span class="rc-tag">RECIPE</span><h2>${esc(c.title)}</h2>${c.yield?`<div class="y">Makes ${esc(c.yield)}</div>`:''}<div class="small" style="opacity:.7;margin-top:2px">${esc(c.category||'')}</div></div>
+  return `<div class="rc"><div class="rc-top"><div class="rc-brand">buttermilk<br>biscuit lab</div><span class="rc-tag">RECIPE</span><h2>${esc(c.title)}</h2>${c.yield?`<div class="y">Makes ${esc(scaleLine(c.yield,k))}${k!==1?` <span style="opacity:.8">(${k===0.5?'½':k}× batch)</span>`:''}</div>`:''}<div class="small" style="opacity:.7;margin-top:2px">${esc(c.category||'')}</div></div>
       <div class="rc-body">${photos.length?`<div class="tr-ph">${photos.map((p,i)=>`<img src="${p}" data-ph="${i}">`).join('')}</div>`:''}${vid}
       ${c.ingredients?`<div class="sec">Ingredients</div><div class="tr-x">${[0.5,1,2,3].map(x=>`<button data-k="${x}" class="${x===k?'on':''}">${x===0.5?'½':x}×</button>`).join('')}</div>
         <div class="tr-ing">${c.ingredients.split('\n').filter(x=>x.trim()).map(x=>`<div>${fmtIng(x)}</div>`).join('')}</div>`:''}
@@ -92,7 +92,7 @@ async function showCard(id){
     if(c.type==='recipe'){$('#card').innerHTML=branded()+`
       ${dn.exists()?`<p class="center tr-ok">✓ You signed off ${new Date(dn.data().at).toLocaleDateString()}</p>`:`<button class="btn full" id="got" style="margin-top:10px">I've got it ✓</button>`}
       ${isMgr()?`<p class="center">${c.auto?`<button class="link" data-go="borecedit" data-arg="${esc(c.recipeId)}">Edit in Recipes &amp; Costing</button>`:'<button class="link" id="ed">Edit</button> · <button class="link" id="rm">Remove</button>'}</p>`:''}`;return;}
-    $('#card').innerHTML=`<div class="card"><div class="mut small">${esc(c.category||'General')}${c.type==='recipe'&&c.yield?' · makes '+esc(c.yield):''}</div><h2 style="margin:4px 0 8px">${esc(c.title)}</h2>
+    $('#card').innerHTML=`<div class="card"><div class="mut small">${esc(c.category||'General')}${c.type==='recipe'&&c.yield?' · makes '+esc(scaleLine(c.yield,k)):''}</div><h2 style="margin:4px 0 8px">${esc(c.title)}</h2>
       ${photos.length?`<div class="tr-ph">${photos.map((p,i)=>`<img src="${p}" data-ph="${i}">`).join('')}</div>`:''}${vid}
       ${c.type==='recipe'&&c.ingredients?`<div class="sec">Ingredients</div><div class="tr-x">${[0.5,1,2,3].map(x=>`<button data-k="${x}" class="${x===k?'on':''}">${x===0.5?'½':x}×</button>`).join('')}</div>
         <div class="tr-ing">${c.ingredients.split('\n').filter(x=>x.trim()).map(x=>`<div>${esc(scaleLine(x,k))}</div>`).join('')}</div>`:''}
