@@ -1,5 +1,6 @@
 import {db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc,addDoc,updateDoc,onSnapshot,serverTimestamp} from './core.js';
 import {icon} from './icons.js';
+import {addressAuto} from './addr.js';
 import {growthApi} from './core.js';
 import {showPostMaker,autoSchedule} from './igpost.js';
 import {watchCal,conflictsFor,conflictLine,conflictChips} from './ownercal.js';
@@ -24,6 +25,7 @@ export function showEvents(){
     growthApi('slotsGet').then(r=>{$('#slotN').value=r.perSlot||0;$('#slotMsg').textContent=r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit right now.';}).catch(()=>{});
     $('#slotSave').onclick=async()=>{try{const r=await growthApi('slotsSet',{perSlot:$('#slotN').value});$('#slotMsg').innerHTML=`<span class="good">Saved. ${r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit.'}</span>`;}catch(e){$('#slotMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
   }
+  addressAuto($('#el'));
   let evList=[],LIMITED=[],prefillExtras=[],prefillKds='',lastSnap=null,CAL=[];
   // Owners: check BBL events against the owners' personal calendars (Our Calendars).
   const own=S.role==='owner';
@@ -83,6 +85,7 @@ export function showEvents(){
       <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px"><button class="link" data-rpt>Repeat…</button><button class="link" data-rme style="color:#e07a6a">Remove</button></div>
     </div>`;
     document.body.appendChild(w);
+    addressAuto(w.querySelector('#xl'));
     const $w=q=>w.querySelector(q),close=()=>w.remove();
     w.addEventListener('click',x=>{
       if(x.target===w||x.target.closest('[data-x]'))return close();

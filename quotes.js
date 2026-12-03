@@ -1,5 +1,6 @@
 // Catering quotes: paste a customer's email → draft quote → manager approves → branded menu emailed → customer approves → pays.
 import {db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi} from './core.js';
+import {addressAuto} from './addr.js';
 
 const money=c=>'$'+(Math.round(c)/100).toFixed(2);
 const STYLE=`<style>
@@ -55,6 +56,7 @@ async function newQuote(pre=null,replaces=''){
     <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="qmail" style="width:auto" checked> Email the branded menu to the customer</label>
     <label class="mut small" style="display:block;margin-top:10px">Note to the customer, shown at the top of their menu</label><textarea id="qintro" rows="3" maxlength="600" placeholder="Thanks for thinking of us for your team breakfast! Here's what we put together…"></textarea>
     <button class="btn full" id="qGo">Approve &amp; send menu</button><p id="qMsg" class="small"></p></div>`);
+  addressAuto($('#qa'));
   const qty={},custom=[];let menu={items:[],deliveryFee:2500};
   const total=()=>{let t=0;menu.items.forEach(i=>i.variations.forEach(v=>{t+=(qty[v.id]||0)*(v.price||0);}));custom.forEach(c=>{t+=Math.round((Number(c.price)||0)*100)*(Number(c.qty)||0);});
     if($('#qm').value==='delivery')t+=Math.round((Number($('#qf').value)||0)*100);t-=Math.round((Number($('#qdisc').value)||0)*100);$('#qTot').innerHTML=`${money(Math.max(0,t))} <span class="mut small">+ tax</span>`;};

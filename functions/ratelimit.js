@@ -21,7 +21,7 @@ const RULES = {
   "growth.giftBalance": [[15, 10 * MIN], [50, DAY]], "growth.giftBuy": [[10, HOUR]],
   "growth.voucherInfo": [[20, 10 * MIN]], "growth.voucherRedeem": [[10, 10 * MIN]],
   "growth.groupCreate": [[10, HOUR]], "growth.groupAdd": [[30, 10 * MIN]], "growth.groupCheckout": [[10, 10 * MIN]],
-  "growth.inquiry": [[5, HOUR], [20, DAY]], "growth.feedback": [[10, HOUR]], "growth.rate": [[30, HOUR]],
+  "growth.inquiry": [[5, HOUR], [20, DAY]], "growth.addr": [[150, 10 * MIN], [1500, DAY]], "growth.feedback": [[10, HOUR]], "growth.rate": [[30, HOUR]],
   // kitchen screen buttons (busy screens bump a lot, so this is generous)
   "kds.action": [[600, 10 * MIN]],
 };

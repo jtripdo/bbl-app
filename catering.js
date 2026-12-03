@@ -1,5 +1,6 @@
 import { EMAIL } from "./config.js";
 import { packages, addOns } from "./catering-config.js";
+import { addressAuto } from "./addr.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
@@ -122,3 +123,6 @@ $("again").addEventListener("click", () => {
   $("sent").classList.add("hide");
   form.classList.remove("hide");
 });
+
+// Suggest real places/addresses as people type the event location.
+addressAuto(document.querySelector('input[name="location"]'));
