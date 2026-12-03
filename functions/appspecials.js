@@ -181,10 +181,18 @@ async function sendOne(id) {
   await ref.update({ sent: n });
   return n;
 }
+// Same as notifyAll, but only to app members with these phone numbers.
+async function notifyPhones(phones, title, body, link) {
+  const want = new Set(phones);
+  const rows = (await db().collection("custPush").get()).docs.filter((d) => want.has(d.data().phone));
+  return sendTo(rows, title, body, link);
+}
 async function notifyAll(title, body, link) {
+  return sendTo((await db().collection("custPush").get()).docs, title, body, link);
+}
+async function sendTo(rows, title, body, link) {
   try {
     const { getMessaging } = require("firebase-admin/messaging");
-    const rows = (await db().collection("custPush").get()).docs;
     let sent = 0;
     for (let i = 0; i < rows.length; i += 500) {
       const chunk = rows.slice(i, i + 500);
@@ -209,4 +217,4 @@ async function sendDue() {
   for (const d of s.docs) { const x = d.data(); if (!x.sentAt && x.startMs <= now && (!x.endMs || x.endMs > now)) await sendOne(d.id).catch(() => {}); }
 }
 
-module.exports = { getLaunch, setLaunch, canUseApp, isLive, appDoubleNow, getOffer, setOffer, publicOffer, bestDeal, dealText, SpecialError, list, save, remove, endNow, live, pushOn, pushOff, sendDue };
+module.exports = { notifyPhones, getLaunch, setLaunch, canUseApp, isLive, appDoubleNow, getOffer, setOffer, publicOffer, bestDeal, dealText, SpecialError, list, save, remove, endNow, live, pushOn, pushOff, sendDue };

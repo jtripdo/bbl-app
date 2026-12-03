@@ -42,14 +42,41 @@ const pretty = (p) => `(${p.slice(0, 3)}) ${p.slice(3, 6)}-${p.slice(6)}`;
 const mask = (e) => String(e || "").replace(/^(.)[^@]*(@.*)$/, "$1•••$2");
 
 // ---------- subscribers (pop-up alerts) ----------
-async function subscribe(email, name, source) {
+// Optional "only pop-ups near me": a 5-digit ZIP and 5, 10 or 20 miles (0 = any distance).
+function nearPref(zip, miles) {
+  const z = String(zip || "").replace(/\D/g, "").slice(0, 5);
+  if (!z) return { zip: "", miles: 0 };
+  if (z.length !== 5) throw new RewardsError("Please enter a 5-digit ZIP code.");
+  const m = [5, 10, 20].includes(Number(miles)) ? Number(miles) : 0;
+  return { zip: z, miles: m };
+}
+async function subscribe(email, name, source, zip, miles) {
   if (!emailOk(email)) throw new RewardsError("Please enter a valid email.");
   const e = String(email).trim().toLowerCase();
+  const near = nearPref(zip, miles);
   const ref = db().collection("subscribers").doc(hash(e).slice(0, 32));
   const cur = await ref.get();
-  if (cur.exists) await ref.update({ active: true, email: e, ...(name ? { name: clean(name, 40) } : {}) });
-  else await ref.set({ email: e, name: clean(name, 40), source: source || "website", active: true, token: token(16), at: FieldValue.serverTimestamp() });
-  return { ok: true };
+  if (cur.exists) await ref.update({ active: true, email: e, ...(name ? { name: clean(name, 40) } : {}), ...(near.zip || zip === "" ? near : {}) });
+  else await ref.set({ email: e, name: clean(name, 40), source: source || "website", active: true, token: token(16), ...near, at: FieldValue.serverTimestamp() });
+  return { ok: true, ...near };
+}
+// App members: "tell me when a pop-up is near" phone alerts use their ZIP.
+async function setNear(phone, zip, miles) {
+  const near = nearPref(zip, miles);
+  await db().collection("loyalty").doc(phone).set({ near }, { merge: true });
+  return { ok: true, ...near };
+}
+// Phone alerts to app members who chose a ZIP and are within their distance of this pop-up.
+async function pushNear(e, title, body) {
+  const sw = await mail.switches().catch(() => ({ auto: false }));
+  if (!sw.auto) return 0; // automatic customer messages are off
+  const geo = require("./geo");
+  const ev = await geo.eventPoint(e).catch(() => null);
+  const s = await db().collection("loyalty").where("near.miles", ">", 0).get();
+  const phones = [];
+  for (const d of s.docs) if (ev && await geo.near(d.data().near, ev).catch(() => false)) phones.push(d.id);
+  if (!phones.length) return 0;
+  return require("./appspecials").notifyPhones(phones, title, body, `/bbl.html#popups`);
 }
 async function unsubscribe(id, t) {
   const ref = db().collection("subscribers").doc(String(id || "x").slice(0, 64));
@@ -60,7 +87,7 @@ async function unsubscribe(id, t) {
 }
 async function activeSubscribers() {
   const s = await db().collection("subscribers").where("active", "==", true).get();
-  return s.docs.map((d) => ({ email: d.data().email, unsub: `${FN}?action=unsub&id=${d.id}&t=${d.data().token}` }));
+  return s.docs.map((d) => ({ email: d.data().email, zip: d.data().zip || "", miles: d.data().miles || 0, unsub: `${FN}?action=unsub&id=${d.id}&t=${d.data().token}` }));
 }
 
 // ---------- members ----------
@@ -510,8 +537,17 @@ function popupBlock(e) {
   const when = `${dayLong(e.date)}${e.time ? ` · ${t12(e.time)}${e.endTime ? `–${t12(e.endTime)}` : ""}` : ""}`;
   return `<p style="font-size:18px;margin:0"><b>${mail.esc(e.title || "Pop-up")}</b></p><p style="margin:4px 0 0">${mail.esc(when)}</p>${e.location ? `<p style="margin:4px 0 0">📍 ${mail.esc(e.location)}</p>` : ""}`;
 }
+// Only people with no ZIP, "any distance", or within their chosen miles of this pop-up.
+async function nearOnly(people, e) {
+  const geo = require("./geo");
+  const ev = await geo.eventPoint(e).catch(() => null);
+  const out = [];
+  for (const p of people) if (await geo.near(p, ev).catch(() => true)) out.push(p);
+  return out;
+}
 async function announcePopup(id, e) {
-  const people = await activeSubscribers();
+  await pushNear(e, `📍 BBL pop-up near you`, `${e.location || e.title || "New pop-up"} · ${dayLong(e.date)}${e.time ? ", " + e.time : ""}. Tap to pre-order.`).catch(() => 0);
+  const people = await nearOnly(await activeSubscribers(), e);
   if (!people.length) return { sent: 0 };
   const pre = e.preorder !== false;
   const body = `<p>New pop-up on the calendar:</p>${popupBlock(e)}<p>Members earn <b>double points</b> at pop-ups.</p>
@@ -526,7 +562,9 @@ async function popupsToday() {
   const people = await activeSubscribers();
   for (const d of list) {
     const e = d.data();
-    await mail.broadcast(people, `Today: BBL at ${e.location || e.title || "our pop-up"}`, "we're out today",
+    await pushNear(e, `📍 We're near you today`, `BBL at ${e.location || e.title || "our pop-up"}${e.time ? " from " + e.time : ""}. Order ahead, skip the line.`).catch(() => 0);
+    const near = await nearOnly(people, e);
+    if (near.length) await mail.broadcast(near, `Today: BBL at ${e.location || e.title || "our pop-up"}`, "we're out today",
       `${popupBlock(e)}<p>Come hungry. Members earn double points today.</p>${e.preorder !== false ? mail.button(`${mail.SITE}/order.html?loc=popups&date=${e.date}`, "Order ahead, skip the line") : ""}`);
     await d.ref.update({ dayOfSent: true });
   }
@@ -661,7 +699,7 @@ async function adminBroadcast(subject, message) {
 // Birthday stored as MM-DD; keep a month field for the daily query.
 function withBirthMonth(data) { return data.birthday ? { ...data, birthMonth: data.birthday.slice(0, 2) } : data; }
 
-module.exports = {
+module.exports = { setNear,
   RewardsError, phone10, join, peek, sendCode, verifyCode, tokenPhone, tokenInfo, appPhone, signOutToken, account, subscribe, unsubscribe,
   orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
   adminSearch, adminMember, adminAdjust, adminSale, adminRedeem, adminStats, adminBroadcast, withBirthMonth,
