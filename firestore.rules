@@ -16,6 +16,7 @@ service cloud.firestore {
     }
     function role() { return get(staffPath()).data.get('role', 'staff'); }
     function isManager() { return isTeam() && role() in ['owner', 'manager']; }
+    function isOwner() { return isTeam() && role() == 'owner'; }
     function accessPath() { return /databases/$(database)/documents/settings/access; }
     function canBackOffice() {
       return isTeam() && (
@@ -91,6 +92,15 @@ service cloud.firestore {
     match /boOtherSales/{id} { allow read, write: if canBackOffice(); }
     match /boBillVendors/{id} { allow read, write: if canBackOffice(); }
     match /payrollRuns/{id} { allow read: if canBackOffice(); }
+    // Franchise (owners only)
+    match /frRoadmap/{id} { allow read, write: if isOwner(); }
+    match /frStores/{id} { allow read, write: if isOwner(); }
+    match /frSettings/{id} { allow read, write: if isOwner(); }
+    match /frSales/{id} { allow read, write: if isOwner(); }
+    match /frFund/{id} { allow read, write: if isOwner(); }
+    match /frStandards/{id} { allow read, write: if isOwner(); }
+    match /frVisits/{id} { allow read, write: if isOwner(); }
+    match /frLeads/{id} { allow read, write: if isOwner(); }
     match /boOrders/{id}   { allow read: if canBackOffice(); }
     match /inquiries/{id}  { allow read: if canBackOffice(); allow update: if canBackOffice() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']); }
 
