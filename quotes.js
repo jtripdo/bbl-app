@@ -88,11 +88,12 @@ async function newQuote(pre=null,replaces=''){
 function fileData(f){return new Promise((ok,bad)=>{
   if(f.type==='application/pdf'){if(f.size>9e6)return bad(new Error('That PDF is over 9 MB.'));const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>bad(new Error("Couldn't open that PDF."));r.readAsDataURL(f);return;}
   const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1800/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.85));};i.onerror=()=>bad(new Error("Couldn't open that picture."));i.src=u;});}
-function fromEmail(){
+export function fromEmail(pre){
   setView(STYLE+topbar('Quote from an email','boquote')+`<div class="card"><p class="small mut" style="margin-top:0">Copy the customer's email (from Gmail: open it, press and hold the text, Select All, Copy) and paste it here, or add screenshots. I'll fill in the event details and suggest an order from your catering menu. Nothing is sent until you approve it.</p>
     <textarea id="em" rows="10" placeholder="Paste the customer's email here…" style="width:100%"></textarea>
     <label class="btn ghost sm" style="display:inline-block;margin-top:6px">📎 Add screenshots or PDF<input type="file" id="ef" accept="image/*,application/pdf" multiple hidden></label> <span id="efn" class="small mut"></span>
     <button class="btn full" id="eGo" style="margin-top:10px">Build the quote</button><p id="eMsg" class="small"></p></div>`);
+  if(typeof pre==='string')$('#em').value=pre;
   let files=[];
   $('#ef').onchange=async e=>{files=[];for(const f of [...e.target.files].slice(0,4)){try{files.push({data:await fileData(f)});}catch(x){alert(x.message);}}$('#efn').textContent=files.length?`${files.length} file${files.length>1?'s':''} added`:'';};
   $('#eGo').onclick=async()=>{const text=$('#em').value.trim();if(text.length<15&&!files.length){$('#eMsg').innerHTML='<span class="bad">Paste the email or add a screenshot first.</span>';return;}
