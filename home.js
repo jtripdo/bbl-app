@@ -10,6 +10,17 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
 ));
 const PASTA_PACKS = "{{brand.square.counterLocation}}";
+// true until the event's end time today (end time, or 3 hours after start when none is set)
+const notOver = (e, today) => {
+  if ((e.date || "") !== today) return (e.date || "") > today;
+  const n = new Date(), now = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+  let end = e.endTime || "";
+  if (!end && e.time) { const [h, m] = e.time.split(":").map(Number); end = h + 3 >= 24 ? "23:59" : `${String(h + 3).padStart(2, "0")}:${String(m || 0).padStart(2, "0")}`; }
+  if (!end) return true;
+  if (e.time && end < e.time) return true;   // runs past midnight
+  return now < end;
+};
+
 
 async function nextPopup() {
   try {
@@ -18,7 +29,7 @@ async function nextPopup() {
     const n = new Date();
     const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
     const next = snap.docs.map((d) => d.data())
-      .filter((e) => e.active !== false && (e.date || "") >= today)
+      .filter((e) => e.active !== false && notOver(e, today))
       .sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0];
     if (!next) return;
     const [y, m, d] = next.date.split("-").map(Number);
