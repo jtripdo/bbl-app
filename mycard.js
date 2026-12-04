@@ -34,7 +34,7 @@ function draw(k){
       <div style="color:#D8C9A6;font-size:15px;margin-top:14px">Have them point their phone camera here</div>
     </div>
     <button class="btn" id="mcSend" style="width:100%;margin-top:14px;font-size:18px">Send my card</button>
-    <a class="btn ghost" href="${url(k)}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px">Open my card</a>
+    <a class="btn ghost" href="${url(k)}&from=app" style="display:block;text-align:center;margin-top:10px">Open my card</a>
     <p class="mut small" id="mcMsg" style="text-align:center;margin-top:10px">Send opens Messages, AirDrop or email with your contact card and link.</p>`);
   loadQr().then(()=>{const q=window.qrcode(0,'M');q.addData(url(k));q.make();document.getElementById('mcQr').innerHTML=q.createSvgTag({cellSize:6,margin:0,scalable:true});})
     .catch(()=>{document.getElementById('mcQr').innerHTML=`<a href="${url(k)}">${esc(url(k))}</a>`;});
