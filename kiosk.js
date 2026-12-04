@@ -395,12 +395,7 @@ function destroyCard() {
 
 $("payBtn").addEventListener("click", async () => {
   if (S.paying || !S.quote || (!S.card && !(gift && giftSplit().on && giftSplit().rest === 0))) return;
-  const name = $("custName").value.trim();
-  if (!name) {
-    $("payError").textContent = "Please enter your name for the order.";
-    $("custName").focus();
-    return;
-  }
+  const name = $("custName").value.trim() || "Guest"; // guest checkout: no info needed
   if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
   S.paying = true;
   setPayButton(false);
@@ -442,12 +437,7 @@ let qrDeadline = 0;
 
 $("phonePayBtn").addEventListener("click", async () => {
   if (S.paying || !S.quote) return;
-  const name = $("custName").value.trim();
-  if (!name) {
-    $("payError").textContent = "Please enter your name for the order.";
-    $("custName").focus();
-    return;
-  }
+  const name = $("custName").value.trim() || "Guest"; // guest checkout: no info needed
   if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
   S.paying = true;
   setPayButton(false);
@@ -521,8 +511,10 @@ $("qrCancel").addEventListener("click", async () => {
 let doneTimer;
 function showDone(r) {
   destroyCard();
-  $("doneTitle").textContent = `Thank you, ${r.name}!`;
+  const guest = !r.name || r.name === "Guest";
+  $("doneTitle").textContent = guest ? "Thank you!" : `Thank you, ${r.name}!`;
   $("doneOrder").textContent = `Order #${r.orderNumber}`;
+  $("doneSub").textContent = guest ? "We'll call your order number when it's ready." : "We'll call your name when it's ready.";
   show("done");
   clearTimeout(doneTimer);
   doneTimer = setTimeout(goAttract, 15000);
