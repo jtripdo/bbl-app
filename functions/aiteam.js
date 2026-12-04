@@ -55,7 +55,7 @@ async function digestData() {
     recipes: docs(recipes).filter((r) => r.active !== false).map((r) => ({ name: r.name, type: r.type, price: r.price || null, portions: r.portions, ingredients: (r.ingredients || []).length, waste: r.waste })),
     eighty6Now: docs(e86).filter((e) => !e.until || e.until > now).map((e) => clip(e.name || e.item || e.id, 50)),
     counts: { rewardsMembers: members && members.data ? members.data().count : null, giftCardsIssued: gifts && gifts.data ? gifts.data().count : null, inboxEmails30d: docs(inbox).length },
-    teamHistory: docs(cards).map((c) => ({ id: c.id, role: c.role, title: c.title, status: c.status, note: c.note || "", decidedBy: c.decidedBy || "", expected: c.expected || null, kind: c.kind })),
+    teamHistory: docs(cards).map((c) => ({ id: c.id, role: c.role, title: c.title, what: c.what, status: c.status, note: c.note || "", decidedBy: c.decidedBy || "", expected: c.expected || null, kind: c.kind, changes: c.changes || [], finalOk: !!c.finalOk, preview: c.preview || "", decidedAt: c.decidedAt ? day(c.decidedAt) : "", doneAt: c.doneAt || c.updatedAt ? day(c.doneAt || c.updatedAt) : "", result: c.result || null, prUrl: c.prUrl || "" })),
     questionsFromOwners: docs(asks).map((a) => ({ id: a.id, by: a.by, q: a.q, at: day(a.atMs) })),
   };
 }
