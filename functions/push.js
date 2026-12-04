@@ -11,8 +11,10 @@ const db = () => getFirestore();
 const KINDS = {
   temps: { label: "Temps out of range", managers: false },
   handoff: { label: "Shift handoff notes", managers: false },
-  catering: { label: "New catering orders and inquiries", managers: true },
-  inbox: { label: "New emails to {{brand.email}}", managers: true, ownerDefault: true },
+  // ownerAlways: things someone has to answer. Owners always get these on every phone with alerts on.
+  catering: { label: "Catering: orders, inquiries, quote replies, feedback", managers: true, ownerAlways: true },
+  inbox: { label: "New emails to {{brand.email}}", managers: true, ownerAlways: true },
+  team: { label: "AI Team cards to approve", managers: true, ownerAlways: true },
   marketing: { label: "Marketing approvals ready", managers: true, ownerDefault: true },
   prices: { label: "Invoice price changes", managers: true, ownerDefault: true },
 };
@@ -22,7 +24,7 @@ const idOf = (token) => crypto.createHash("sha256").update(token).digest("hex").
 async function register(who, token, kinds) {
   if (!token || typeof token !== "string" || token.length > 4096) throw new Error("Missing phone token.");
   const want = {};
-  for (const k of Object.keys(KINDS)) want[k] = !!(kinds && kinds[k]) && (!KINDS[k].managers || isMgr(who.role));
+  for (const k of Object.keys(KINDS)) want[k] = (!!(kinds && kinds[k]) || (KINDS[k].ownerAlways && who.role === "owner")) && (!KINDS[k].managers || isMgr(who.role));
   await db().collection("pushTokens").doc(idOf(token)).set({ token, uid: who.uid, name: who.name || "", role: who.role, kinds: want, at: FieldValue.serverTimestamp() });
   return { ok: true, kinds: want };
 }
@@ -33,8 +35,8 @@ async function unregister(who, token) {
 async function status(who, token) {
   const s = token ? await db().collection("pushTokens").doc(idOf(token)).get() : null;
   const kinds = s && s.exists ? { ...s.data().kinds } : null;
-  if (kinds && who.role === "owner") for (const [k, v] of Object.entries(KINDS)) if (v.ownerDefault && kinds[k] === undefined) kinds[k] = true;
-  return { on: !!(s && s.exists), kinds, options: Object.entries(KINDS).filter(([, v]) => !v.managers || isMgr(who.role)).map(([k, v]) => ({ kind: k, label: v.label })) };
+  if (kinds && who.role === "owner") for (const [k, v] of Object.entries(KINDS)) if (v.ownerAlways || (v.ownerDefault && kinds[k] === undefined)) kinds[k] = true;
+  return { on: !!(s && s.exists), kinds, options: Object.entries(KINDS).filter(([, v]) => !v.managers || isMgr(who.role)).map(([k, v]) => ({ kind: k, label: v.label, always: !!(v.ownerAlways && who.role === "owner") })) };
 }
 
 // Send to every phone that wants this kind. Never throws (alerts are a bonus, not critical).
@@ -44,7 +46,8 @@ async function notify(kind, title, body, link = "/app.html") {
     const rows = s.docs.filter((d) => {
       const x = d.data();
       // Owners get marketing approvals unless they turned that alert off.
-      const wants = x.kinds && (x.kinds[kind] || (KINDS[kind] && KINDS[kind].ownerDefault && x.role === "owner" && x.kinds[kind] === undefined));
+      const k = KINDS[kind] || {};
+      const wants = x.kinds && (x.kinds[kind] || (x.role === "owner" && (k.ownerAlways || (k.ownerDefault && x.kinds[kind] === undefined))));
       return wants && (!KINDS[kind] || !KINDS[kind].managers || isMgr(x.role));
     });
     if (!rows.length) return { sent: 0 };

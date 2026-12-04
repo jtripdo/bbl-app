@@ -53,7 +53,7 @@ export function showPhoneAlerts(){
     const draw=(s)=>{
       const k=s.kinds||{temps:true,handoff:true,catering:true};
       box.innerHTML=`<div class="card"><div class="ih"><b>Alerts on this phone</b><b class="${s.on?'good':'mut'}">${s.on?'ON':'OFF'}</b></div>
-        ${(s.options||[]).map(o=>`<label class="ib" style="gap:10px;margin:10px 0"><input type="checkbox" data-k="${o.kind}" style="width:auto" ${s.on?(k[o.kind]?'checked':''):'checked'}> ${esc(o.label)}</label>`).join('')}
+        ${(s.options||[]).map(o=>`<label class="ib" style="gap:10px;margin:10px 0"><input type="checkbox" data-k="${o.kind}" style="width:auto" ${o.always||(s.on?k[o.kind]:true)?'checked':''} ${o.always?'disabled':''}> ${esc(o.label)}${o.always?' <span class="mut small">(always on for owners)</span>':''}</label>`).join('')}
         <button class="btn full" id="paOn">${s.on?'Save':'Turn on alerts'}</button>
         ${s.on?'<p class="center"><button class="link" id="paTest">Send a test</button> · <button class="link" id="paOff">Turn off</button></p>':''}
         <p id="paMsg" class="small"></p></div>`;

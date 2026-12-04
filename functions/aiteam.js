@@ -129,7 +129,7 @@ async function inbound(it, text) {
     await ref.update({ status: st, techNote: clip(u.note, 800), ...(/^https:\/\/github\.com\//.test(u.prUrl || "") ? { prUrl: String(u.prUrl).slice(0, 200) } : {}), ...(u.preview ? { preview: clip(u.preview, 4000) } : {}), updatedAt: Date.now() });
   }
   if (data.summary) await db().collection("settings").doc("aiTeam").set({ lastRun: Date.now(), lastSummary: clip(data.summary, 3000) }, { merge: true });
-  if (n) await require("./push").notify("catering", `🤖 AI Team: ${n} new card${n > 1 ? "s" : ""}`, "Tap to review and approve.", "/app.html?go=aiteam").catch(() => {});
+  if (n) await require("./push").notify("team", `🤖 AI Team: ${n} new card${n > 1 ? "s" : ""}`, "Tap to review and approve.", "/app.html?go=aiteam").catch(() => {});
   return n;
 }
 
