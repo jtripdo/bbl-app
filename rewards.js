@@ -25,7 +25,7 @@ $("jBtn").addEventListener("click", async () => {
   const birthday = $("jMon").value && $("jDay").value ? `${$("jMon").value}-${$("jDay").value}` : "";
   busy(b, true, "Joining…");
   try {
-    const r = await api({ action: "join", name: $("jName").value.trim(), phone: $("jPhone").value, email: $("jEmail").value.trim(), birthday, ref: $("jRef").value.trim(), alerts: $("jAlerts").checked });
+    const r = await api({ action: "join", name: $("jName").value.trim(), phone: $("jPhone").value, email: $("jEmail").value.trim(), birthday, ref: $("jRef").value.trim() });
     $("joinCard").innerHTML = r.created
       ? `<h2>you're in!</h2><p class="rw-ok">We added 25 points. Check your email for your welcome note.</p><p class="muted">Use your phone number when you order to start earning.</p><a class="btn butter" href="order.html">Order now</a>`
       : `<h2>welcome back</h2><p>That phone number is already a member, so you're all set. You have <b>${r.points}</b> points.</p>`;

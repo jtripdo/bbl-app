@@ -168,9 +168,9 @@ async function drawPopups() {
     <h1 class="h h1">where's the <span class="hl">lab?</span></h1>
     <p class="mut" style="margin:6px 0 16px">Every upcoming pop-up. Pre-order in the app and skip the line.</p>
     <div id="pList"><p class="mut">Loading…</p></div>
-    <div class="card ink"><b style="color:var(--butter)">Never miss a pop-up</b><p class="small" style="margin:6px 0 10px">We'll let you know when we add a date. Add your ZIP to only hear about pop-ups near you, and get a phone alert when we're close by.</p>
+    <div class="card ink"><b style="color:var(--butter)">You're on pop-up alerts</b><p class="small" style="margin:6px 0 10px">We'll tell you when we add a date. Add your ZIP to only hear about pop-ups near you.</p>
       <div style="display:flex;gap:8px;margin-bottom:10px"><input id="pZip" inputmode="numeric" maxlength="5" placeholder="ZIP (optional)" style="flex:1;min-width:0;padding:10px;border-radius:12px;border:0;font:inherit"><select id="pMiles" style="flex:1;min-width:0;padding:10px;border-radius:12px;border:0;font:inherit"><option value="0">All pop-ups</option><option value="5">Within 5 mi</option><option value="10" selected>Within 10 mi</option><option value="20">Within 20 mi</option></select></div>
-      <button class="btn butter" id="pAlert">Turn on pop-up alerts</button><div id="pAlertMsg" class="small" style="margin-top:8px"></div></div>
+      <button class="btn butter" id="pAlert">Save</button><div id="pAlertMsg" class="small" style="margin-top:8px"></div><button id="pOff" style="background:none;border:0;color:inherit;opacity:.6;font:inherit;font-size:13px;text-decoration:underline;margin-top:6px;padding:0">Turn off pop-up alerts</button></div>
     <div class="card"><b>Want the lab at your spot?</b><p class="small mut" style="margin:6px 0 10px">Breweries, markets, offices and events.</p><a class="btn full" href="catering.html#inquire">Book a pop-up</a></div>`;
   const m = await import("./special.js");
   const list = await m.getPopups();
@@ -185,6 +185,15 @@ async function drawPopups() {
         <div class="ico-row" style="margin-top:10px">${e.preorder !== false ? `<a class="btn dark" href="order.html?app=1&loc=popups&date=${esc(e.date)}">Pre-order</a>` : ""}${e.location ? `<a class="btn" href="${mapLink(e.location)}" target="_blank" rel="noopener">Directions</a>` : ""}</div></div></div>`;
   }).join("") : `<div class="card"><b>No pop-ups on the calendar yet.</b><p class="small mut" style="margin:6px 0 0">Turn on alerts below and we'll tell you the moment we add one.</p></div>`;
 }
+app.addEventListener("click", async (e) => {
+  if (e.target.id !== "pOff") return;
+  e.target.disabled = true;
+  try {
+    await api({ action: "appNear", token: appAcct().token, off: true });
+    $("pAlertMsg").innerHTML = `<span style="color:var(--butter)">Pop-up alerts are off. Tap Save anytime to turn them back on.</span>`;
+  } catch { $("pAlertMsg").textContent = "That didn't work. Try again."; }
+  e.target.disabled = false;
+});
 app.addEventListener("click", async (e) => {
   if (e.target.id !== "pAlert") return;
   e.target.disabled = true;
