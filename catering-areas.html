@@ -108,10 +108,10 @@
   <footer class="site-foot">
     <div class="wrap foot-row">
       <div>
-        <img class="foot-logo" src="logo-dark.png" loading="lazy" decoding="async" alt="{brand.name}">
-        <a class="foot-tag" href="https://instagram.com/{brand.instagram}">#{brand.tagline}</a>
+        <img class="foot-logo" src="logo-dark.png" loading="lazy" decoding="async" alt="{{brand.name}}">
+        <a class="foot-tag" href="https://instagram.com/{{brand.instagram}}">#{{brand.tagline}}</a>
         <p class="foot-sub">Scratch-made biscuits. Tampa, FL.</p>
-        <p class="foot-sub">At Pasta Packs, {brand.street}, Tampa, FL {brand.zip} · <a href="tel:{brand.phoneDigits}">{brand.phone}</a></p>
+        <p class="foot-sub">At Pasta Packs, {{brand.street}}, Tampa, FL {{brand.zip}} · <a href="tel:{{brand.phoneDigits}}">{{brand.phone}}</a></p>
         <p class="foot-sub">Counter: Sat &amp; Sun 7–10:30 AM · Catering every day with 24 hours' notice</p>
       </div>
       <div class="foot-links">
@@ -128,13 +128,13 @@
       </div>
       <div class="foot-links">
         <div class="eyebrow">Contact</div>
-        <a href="mailto:{brand.email}">{brand.email}</a>
-        <a href="tel:{brand.phoneDigits}">{brand.phone}</a>
-        <span class="social foot"><a href="https://instagram.com/{brand.instagram}" target="_blank" rel="noopener" aria-label="{brand.name} on Instagram"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none"/></svg></a><a href="{brand.facebook}" target="_blank" rel="noopener" aria-label="{brand.name} on Facebook"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z"/></svg></a></span>
-        <a href="{brand.mapsUrl}">Find us on Google</a>
+        <a href="mailto:{{brand.email}}">{{brand.email}}</a>
+        <a href="tel:{{brand.phoneDigits}}">{{brand.phone}}</a>
+        <span class="social foot"><a href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Instagram"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none"/></svg></a><a href="{{brand.facebook}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Facebook"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z"/></svg></a></span>
+        <a href="{{brand.mapsUrl}}">Find us on Google</a>
       </div>
     </div>
-    <div class="wrap foot-copy">© 2026 {brand.name}</div>
+    <div class="wrap foot-copy">© 2026 {{brand.name}}</div>
   </footer>
 
   <script type="module" src="appbar.js"></script>
