@@ -339,14 +339,9 @@ function giftState(q) {
   return { on: !!bal, covers: bal >= q.total, bal, typed: !!typed };
 }
 // Gift card short? Pay the rest right here with a card (Square's card box), plus an optional tip.
-let card = null, cardFor = "", tipPct = 0;
-const tipCents = (q) => Math.round((q.subtotal - (q.discount || 0) - (q.appOff || 0)) * tipPct / 100);
-$("tipRow").addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  tipPct = Number(b.dataset.t);
-  $("tipRow").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
-  if (S.quote) drawTotals(S.quote);
-});
+// No tip on our own screens; tips happen only on Square's tap-to-pay checkout page (Apple Pay / Google Pay).
+let card = null, cardFor = "";
+const tipCents = () => 0;
 function loadSquareSdk() {
   if (window.Square) return Promise.resolve();
   return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = "https://web.squarecdn.com/v1/square.js"; s.onload = ok; s.onerror = () => bad(new Error("Card payments couldn't load. Check your connection.")); document.head.appendChild(s); });

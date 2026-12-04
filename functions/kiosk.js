@@ -345,7 +345,7 @@ async function paymentLink({ locationId, name, cart, key, rewards }) {
   const lineItems = buildLineItems(menu, cart);
   const who = cleanName(name);
   const options = {
-    allow_tipping: true,
+    allow_tipping: false, // no tips on kiosk orders
     accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true },
   };
   const body = (order, suffix) => ({
