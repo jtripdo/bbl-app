@@ -17,7 +17,7 @@ export const dozens = [
 
 // Add-ons shown under the dozens.
 export const addOns = [
-  { name: "french toast sticks tray · serves 10", price: "$42" },
+  { name: "french toast sticks tray · feeds 8–12", price: "$42" },
 ];
 
 // How much to order.

@@ -25,8 +25,8 @@ const ITEMS = [
     desc: "12 sweet garlic sausage, bacon, egg, cheese biscuits." },
   { key: "ec-dozen", name: "e.c. dozen", size: "Dozen", cents: 7200, img: "e.c.",
     desc: "12 egg and cheese biscuits." },
-  { key: "fts-tray", name: "french toast sticks tray", size: "Tray (serves 10)", cents: 4200, img: "french toast sticks",
-    desc: "Biscuit bread pudding french toast sticks with thyme maple syrup. Serves 10." },
+  { key: "fts-tray", name: "french toast sticks tray", size: "Tray (feeds 8–12)", cents: 4200, img: "french toast sticks",
+    desc: "Biscuit bread pudding french toast sticks with thyme maple syrup. One tray feeds 8–12." },
 ];
 
 const norm = (s) => String(s || "").trim().toLowerCase().replace(/\.+$/, "");
