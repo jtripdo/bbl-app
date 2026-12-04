@@ -8,7 +8,7 @@ fetch(`${cfg.functionsBase}/rewards`, { method: "POST", headers: { "Content-Type
   .then((r) => r.json()).then((o) => { const el = document.getElementById("appPromo"); if (el && o.live) el.hidden = false; }).catch(() => {});
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ["setup", "attract", "menu", "cart", "checkout", "qr", "done"];
+const SCREENS = ["setup", "attract", "menu", "checkout", "qr", "done"];
 
 const S = {
   location: read("kiosk-location", null),
@@ -18,6 +18,7 @@ const S = {
   sheet: null,      // { item, sel }
   quote: null,
   tipPct: 0,
+  cardMode: false,  // card form shown (Apple Pay / Google Pay on the phone is the main way to pay)
   card: null,
   payments: null,
   paying: false,
@@ -116,6 +117,7 @@ async function goAttract() {
   $("attractMsg").textContent = "";
   try {
     S.menu = await api(`kioskMenu?loc=${encodeURIComponent(S.location.id)}`);
+    if ((S.menu.popular || []).length) S.menu.categories = [{ id: POP, name: "Most popular" }, ...S.menu.categories.filter((c) => c.id !== POP)];
     S.cat = (S.menu.categories[0] || {}).id || null;
     $("startOrder").disabled = false;
   } catch (e) {
@@ -125,7 +127,11 @@ async function goAttract() {
   }
 }
 
-$("startOrder").addEventListener("click", () => { drawMenu(); show("menu"); });
+const POP = "__popular";
+function startOrder() { if (!S.menu || $("startOrder").disabled) return; S.cat = (S.menu.categories[0] || {}).id || null; drawMenu(); show("menu"); }
+$("startOrder").addEventListener("click", startOrder);
+// A tap anywhere on the start screen starts an order (the logo is the staff press-and-hold).
+$("attract").addEventListener("click", (e) => { if (e.target.closest("#attractLogo, .hold-ring, #kSpecial a, #startOrder")) return; startOrder(); });
 
 function resetOrder() {
   if (S.link) cancelQr();
@@ -135,6 +141,7 @@ function resetOrder() {
   S.quote = null;
   if (gift) gift.clear();
   S.tipPct = 0;
+  S.cardMode = false;
   S.paying = false;
   $("sheet").classList.add("hide");
   stopIdle();
@@ -144,16 +151,27 @@ function resetOrder() {
 }
 
 // ---------- menu ----------
+function menuItems() {
+  if (S.cat === POP) return (S.menu.popular || []).map((id) => S.menu.items.find((i) => i.id === id)).filter(Boolean);
+  return S.menu.items.filter((i) => !S.cat || i.categoryId === S.cat);
+}
+function counts() {
+  const byVar = {};
+  for (const i of S.menu.items) for (const v of i.variations) byVar[v.id] = i.id;
+  const c = {};
+  for (const l of S.cart) { const id = byVar[l.variationId]; if (id) c[id] = (c[id] || 0) + l.qty; }
+  return c;
+}
 function drawMenu() {
   ui.renderCats($("cats"), S.menu.categories, S.cat);
-  ui.renderItems($("items"), S.menu.items.filter((i) => !S.cat || i.categoryId === S.cat));
+  ui.renderItems($("items"), menuItems(), counts(), { quick: true });
   drawCartBar();
 }
 
 function drawCartBar() {
   const n = cartCount();
   $("cartBar").classList.toggle("hide", n === 0);
-  $("openCart").textContent = `View order (${n}) · ${ui.fmt(cartSubtotal())}`;
+  $("openCart").textContent = `Review & pay (${n}) · ${ui.fmt(cartSubtotal())}`;
 }
 
 $("cats").addEventListener("click", (e) => {
@@ -169,6 +187,14 @@ $("items").addEventListener("click", (e) => {
   const item = S.menu.items.find((i) => i.id === b.dataset.item);
   if (!item) return;
   const first = item.variations.find((v) => !v.soldOut) || item.variations[0];
+  // Nothing to choose: add it with one tap. "Customize" (or a required choice) opens the options.
+  if (ui.quickAdd(item) && !e.target.closest("[data-custom]")) {
+    addToCart(item, { variationId: first.id, mods: new Set(), qty: 1 });
+    drawMenu();
+    const card = $("items").querySelector(`[data-item="${CSS.escape(item.id)}"]`);
+    if (card) { card.classList.add("added"); setTimeout(() => card.classList.remove("added"), 500); }
+    return;
+  }
   S.sheet = { item, sel: { variationId: first.id, mods: new Set(), qty: 1 } };
   ui.renderSheet($("sheetBody"), item, S.sheet.sel);
   $("sheet").classList.remove("hide");
@@ -211,7 +237,7 @@ $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") close
 function closeSheet() {
   S.sheet = null;
   $("sheet").classList.add("hide");
-  drawCartBar();
+  if (S.screen === "menu") drawMenu(); else drawCartBar();
 }
 
 function addToCart(item, sel) {
@@ -239,16 +265,11 @@ function addToCart(item, sel) {
 
 $("cancelOrder").addEventListener("click", goAttract);
 
-// ---------- cart ----------
-$("openCart").addEventListener("click", () => { drawCart(); show("cart"); });
-$("backToMenu").addEventListener("click", () => { drawMenu(); show("menu"); });
+// ---------- review & pay (one screen) ----------
+$("openCart").addEventListener("click", goCheckout);
+$("backToCart").addEventListener("click", () => { destroyCard(); S.cardMode = false; drawMenu(); show("menu"); });
 
-function drawCart() {
-  ui.renderCart($("cartLines"), S.cart);
-  $("toCheckout").disabled = S.cart.length === 0;
-}
-
-$("cartLines").addEventListener("click", (e) => {
+$("reviewLines").addEventListener("click", (e) => {
   const b = e.target.closest("[data-line]");
   if (!b) return;
   const line = S.cart.find((l) => l.uid === b.dataset.line);
@@ -256,16 +277,15 @@ $("cartLines").addEventListener("click", (e) => {
   line.qty += Number(b.dataset.d);
   if (line.qty <= 0) S.cart = S.cart.filter((l) => l !== line);
   line.qty = Math.min(20, line.qty);
-  drawCart();
+  if (!S.cart.length) { destroyCard(); S.cardMode = false; drawMenu(); return show("menu"); }
+  ui.renderCart($("reviewLines"), S.cart);
+  requote();
 });
-
-// ---------- checkout ----------
-$("toCheckout").addEventListener("click", goCheckout);
-$("backToCart").addEventListener("click", () => { destroyCard(); drawCart(); show("cart"); });
 
 async function goCheckout() {
   if (!S.cart.length) return;
   show("checkout");
+  ui.renderCart($("reviewLines"), S.cart);
   $("payError").textContent = "";
   $("totals").innerHTML = `<div class="muted">Getting your total…</div>`;
   $("tips").innerHTML = "";
@@ -273,12 +293,26 @@ async function goCheckout() {
   try {
     S.quote = await api("kioskCheckout", { action: "quote", locationId: S.location.id, cart: cartPayload(), rewards: rewards.payload() });
     drawTotals();
-    await mountCard();
+    if (S.cardMode || needCardForGift()) await mountCard();
     setPayButton(true);
   } catch (e) {
     $("payError").textContent = e.message;
   }
 }
+async function requote() {
+  const my = ++requoteSeq;
+  try {
+    const q = await api("kioskCheckout", { action: "quote", locationId: S.location.id, cart: cartPayload(), rewards: rewards.payload() });
+    if (my === requoteSeq) { S.quote = q; drawTotals(); $("payError").textContent = ""; }
+  } catch (e) { if (my === requoteSeq) $("payError").textContent = e.message; }
+}
+const needCardForGift = () => { const g = giftSplit(); return g.on && g.rest > 0; };
+$("cardModeBtn").addEventListener("click", async () => {
+  S.cardMode = true;
+  drawTotals();
+  try { await mountCard(); setPayButton(true); $("cardBox").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  catch (e) { $("payError").textContent = e.message; }
+});
 
 // BBL Rewards: phone to earn, email code to redeem; re-price when it changes.
 let requoteSeq = 0;
@@ -286,18 +320,14 @@ const rewards = mountRewards($("rewardsBox"), {
   phoneInput: $("custPhone"), nameInput: $("custName"), allowRedeem: true,
   onChange: async () => {
     if (S.screen !== "checkout" || !S.cart.length) return;
-    const my = ++requoteSeq;
-    try {
-      const q = await api("kioskCheckout", { action: "quote", locationId: S.location.id, cart: cartPayload(), rewards: rewards.payload() });
-      if (my === requoteSeq) { S.quote = q; drawTotals(); $("payError").textContent = ""; }
-    } catch (e) { if (my === requoteSeq) $("payError").textContent = e.message; }
+    await requote();
   },
 });
 
 function tipCents() { return S.quote ? Math.round(S.quote.total * S.tipPct / 100) : 0; }
 
 // Gift cards: the gift card pays first, a card pays any rest.
-import("./giftbox.js").then((m) => { gift = m.mountGift($("giftBox"), { onChange: () => { if (S.quote) drawTotals(); } }); }).catch(() => {});
+import("./giftbox.js").then((m) => { gift = m.mountGift($("giftBox"), { onChange: async () => { if (!S.quote) return; drawTotals(); if (needCardForGift() && !S.card) { await mountCard().catch(() => {}); setPayButton(true); } } }); }).catch(() => {});
 function giftSplit() {
   const typed = gift ? gift.balance() : 0;
   const bal = typed || (rewards && rewards.giftUse ? rewards.giftUse() : 0), due = S.quote ? S.quote.total + tipCents() : 0;
@@ -314,8 +344,13 @@ function drawTotals() {
   ui.renderTips($("tips"), cfg.tipPercents, S.quote.total, S.tipPct);
   $("payBtn").textContent = payLabel();
   const g = giftSplit();
-  $("cardBox").style.display = g.on && g.rest === 0 ? "none" : "";
+  // Main button: Apple Pay / Google Pay on their phone. Card (or gift card) only when chosen.
+  const cardOn = S.cardMode || g.on;
+  $("cardBox").style.display = cardOn && !(g.on && g.rest === 0) ? "" : "none";
   $("phonePayBtn").style.display = g.on ? "none" : "";
+  $("payBtn").classList.toggle("hide", !cardOn);
+  $("payBtn").className = (g.on ? "primary big" : "phonepay big") + (cardOn ? "" : " hide");
+  $("cardModeBtn").style.display = cardOn ? "none" : "";
 }
 
 $("tips").addEventListener("click", (e) => {
@@ -503,7 +538,7 @@ let idleTimer = null;
 ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, true));
 
 setInterval(() => {
-  const active = ["menu", "cart", "checkout"].includes(S.screen);
+  const active = ["menu", "checkout"].includes(S.screen);
   if (!active || S.paying || idleTimer) return;
   if (Date.now() - lastTouch > cfg.idleSeconds * 1000) startIdleCountdown();
 }, 1000);

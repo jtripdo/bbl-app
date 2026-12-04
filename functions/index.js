@@ -161,7 +161,8 @@ exports.kioskMenu = onRequest({ cors: true }, async (req, res) => {
     if (!(await checkLocation(loc))) return res.status(400).json({ error: "Unknown location" });
     res.set("Cache-Control", "no-store");
     const menu = await kiosk.getMenu(loc);
-    res.json(loc === online.POP_UPS ? { ...menu, popupLimited: await online.popupLimited() } : menu);
+    const popular = await kiosk.popular(loc, menu).catch(() => []);
+    res.json(loc === online.POP_UPS ? { ...menu, popular, popupLimited: await online.popupLimited() } : { ...menu, popular });
   } catch (err) {
     logger.error("Kiosk menu failed", { err: err.message });
     res.status(500).json({ error: "Menu is unavailable right now." });

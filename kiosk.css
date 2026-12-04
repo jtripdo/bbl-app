@@ -161,3 +161,11 @@ body.on-attract::before { height: 100vh; opacity: .22; -webkit-mask-image: linea
 .noimg .soon-sub { font-size: 12px; letter-spacing: .04em; color: #5A5045; }
 .sheet .noimg.big { width: 100%; height: 200px; border-radius: 18px; border: 2px solid #1F1A14; margin-bottom: 12px; }
 .sheet .noimg.big .soon-line { font-size: 34px; }
+
+/* Simple flow: one-tap add, best sellers, review & pay */
+.item { position: relative; }
+.item .badge { position: absolute; top: 10px; right: 10px; min-width: 38px; height: 38px; padding: 0 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid var(--text); }
+.item .cust { display: inline-block; margin-top: 10px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; font-size: 16px; font-weight: 600; background: var(--bg); }
+.item.added { border-color: var(--text); box-shadow: 0 0 0 3px var(--accent); }
+.cardlink { display: block; width: 100%; text-align: center; font-size: 17px; text-decoration: underline; margin-top: 6px; }
+#reviewLines .totals { display: none; }

@@ -34,18 +34,26 @@ export function noPhoto(it, cls = "") {
 
 const photoOf = (it) => it.image || "";
 
-export function renderItems(el, items) {
+// One tap adds it when there's nothing to choose (one size, no required choices).
+export function quickAdd(item) {
+  return item.variations.filter((v) => !v.soldOut).length === 1 && !item.modifierLists.some((l) => l.min > 0);
+}
+export function renderItems(el, items, counts = {}, opts = {}) {
   el.innerHTML = items.map((it) => {
     const out = it.variations.every((v) => v.soldOut);
     const img = photoOf(it)
       ? `<img src="${esc(photoOf(it))}" alt="" loading="lazy">`
       : noPhoto(it);
+    const n = counts[it.id] || 0;
+    const custom = opts.quick && !out && quickAdd(it) && it.modifierLists.length;
     return `<button class="item${out ? " out" : ""}" data-item="${esc(it.id)}">
       ${img}
+      ${n ? `<span class="badge">${n}</span>` : ""}
       <div class="info">
         <div class="name">${esc(it.name)}</div>
         <div class="price">${out ? "" : fromPrice(it)}</div>
         ${out ? `<div class="tag">Sold out</div>` : ""}
+        ${custom ? `<span class="cust" data-custom="1">Customize</span>` : ""}
       </div>
     </button>`;
   }).join("") || `<p class="empty-cart">Nothing here right now.</p>`;
