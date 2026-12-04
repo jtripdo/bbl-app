@@ -117,7 +117,6 @@ async function goAttract() {
   $("attractMsg").textContent = "";
   try {
     S.menu = await api(`kioskMenu?loc=${encodeURIComponent(S.location.id)}`);
-    if ((S.menu.popular || []).length) S.menu.categories = [{ id: POP, name: "Most popular" }, ...S.menu.categories.filter((c) => c.id !== POP)];
     S.cat = (S.menu.categories[0] || {}).id || null;
     $("startOrder").disabled = false;
   } catch (e) {
@@ -341,7 +340,6 @@ function payLabel() {
 }
 function drawTotals() {
   ui.renderTotals($("totals"), S.quote, tipCents());
-  ui.renderTips($("tips"), cfg.tipPercents, S.quote.total, S.tipPct);
   $("payBtn").textContent = payLabel();
   const g = giftSplit();
   // Main button: Apple Pay / Google Pay on their phone. Card (or gift card) only when chosen.
@@ -461,7 +459,7 @@ $("phonePayBtn").addEventListener("click", async () => {
     S.link = { linkId: r.linkId, orderId: r.orderId, name: r.name };
     destroyCard();
     drawQr(r.url);
-    $("qrTotal").textContent = ui.fmt(S.quote.total) + " + tip if you'd like";
+    $("qrTotal").textContent = ui.fmt(S.quote.total);
     $("qrMsg").textContent = "Waiting for payment…";
     show("qr");
     qrDeadline = Date.now() + 5 * 60000;
