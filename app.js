@@ -32,6 +32,7 @@ import {showInbox} from './inbox.js';
 import {showAiTeam} from './aiteam.js';
 import {showOwnerCal} from './ownercal.js';
 import {showMyCard} from './mycard.js';
+import {mountBrief} from './brief.js';
 import {showFranchise,showRoadmap,showStores,showStore,showRoyalties,showStandards,showVisit,showOpening,showLeads,showLead,showManual,showCompliance} from './franchise.js';
 import {mountOrderSwitch} from './orderswitch.js';
 import {watchAlerts} from './alerts.js';
@@ -58,7 +59,7 @@ const HUBS={
 const HUB_OF={};Object.keys(HUBS).forEach(h=>HUBS[h].pages.forEach(p=>{HUB_OF[p[0]]=h;}));
 const SECTIONS=[
   ['Every shift',[['clock','clock','Time Clock'],['checklists','check','Checklists'],['prephub','chef','Prep'],['temps','thermo','Temp Log'],['eightysix','ban','86 Board'],['handoff','note','Shift Handoff']]],
-  ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['ownercal','calendar','Our Calendars'],['mycard','idcard','My Card'],['training','book','Recipes/Training']]],
+  ['Team',[['chat','chat','Team Chat'],['needs','cart','Needs & Wants'],['events','calendar','Events'],['ownercal','calendar','Our Calendars'],['training','book','Recipes/Training']]],
   ['Business',[['aiteam','users','AI Team'],['inbox','mail','Inbox'],['mkthub','megaphone','Marketing'],['backoffice','chart','Back Office'],['people','users','Team'],['franchise','store','Franchise']]],
   ['Setup',[['alerts','bell','Phone Alerts'],['mode','tablet','Device Mode']]]
 ];
@@ -66,7 +67,9 @@ const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);
 
 function showDash(){
   const secs=SECTIONS.map(([name,tiles])=>{const t=tiles.filter(x=>seeTile(x[0]));return t.length?`<div class="sec">${name.toUpperCase()}</div><div class="grid">${t.map(x=>`<button class="tile" data-go="${x[0]}"><span>${ic(x[1],26)}</span>${x[2]}</button>`).join('')}</div>`:'';}).join('');
-  setView(`<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div><div id="orderSwitch"></div>${canSee('today')?`<div class="grid"><button class="tile wide" data-go="today"><span>${ic('today',24)}</span>Today</button></div>`:''}${secs}`);
+  const card=canSee('mycard')?`<button class="tile wide" data-go="mycard" style="width:100%;min-height:64px;flex-direction:row;gap:12px;margin-bottom:12px"><span>${ic('idcard',24)}</span>My Card</button>`:'';
+  setView(`${card}<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div><div id="brief"></div><div id="orderSwitch"></div>${secs}`);
+  mountBrief(document.getElementById('brief'),canSee);
   if(S.role==='owner'||S.role==='manager')mountOrderSwitch(document.getElementById('orderSwitch'));
   if(canSee('today'))watchAlerts(list=>{const el=document.getElementById('dashAlert');if(!el)return;const bad=list.some(a=>a.level==='bad');
     el.innerHTML=list.length?`<button class="card" data-go="today" style="width:100%;text-align:left;border:0;color:inherit;box-shadow:inset 4px 0 0 ${bad?'#ef8a6f':'var(--acc)'},var(--shadow);margin-bottom:12px"><b>${bad?'⚠️':'👀'} ${list.length} thing${list.length>1?'s':''} need${list.length>1?'':'s'} attention</b><div class="mut small">${list.slice(0,2).map(a=>a.text).join(' · ')}</div></button>`:'';});
@@ -131,6 +134,6 @@ onAuthStateChanged(auth,async user=>{
   let mode='team';try{mode=localStorage.getItem('bblMode')||'team';}catch(e){}
   if(jump==='station'||mode==='clock'){try{localStorage.setItem('bblMode','clock');history.replaceState(null,'',location.pathname);}catch(e){}go('station');return;}
   if(jump==='marketing'&&canSee('marketing')){try{history.replaceState(null,'',location.pathname);}catch(e){}go('marketing');return;}
-  go((qs.get('gbp')||qs.get('ig'))?'website':canSee('today')?'today':'dash');
+  go((qs.get('gbp')||qs.get('ig'))?'website':'dash');
 });
 // END
