@@ -126,6 +126,8 @@ async function inbound(req) {
   let filed = 0;
   for (const it of items) {
     const rcpts = [...(it.Recipients || []), ...((it.To || []).map((t) => t && t.Address))].filter(Boolean).map((x) => String(x).toLowerCase());
+    // AI Team cards from the weekly run.
+    if (rcpts.includes(require("./aiteam").TEAM_ADDR)) { filed += await require("./aiteam").inbound(it, it.RawTextBody || "").catch(() => 0); continue; }
     const m = rcpts.map((r) => r.match(/^q-([a-z0-9]{10,40})-([a-f0-9]{8})@/i)).find(Boolean);
     const from = (it.From && it.From.Address) || "", name = (it.From && it.From.Name) || "";
     const text = clip(replyOnly(it.ExtractedMarkdownMessage || it.RawTextBody || ""), 4000) || "(no text, maybe just an attachment)";
