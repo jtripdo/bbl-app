@@ -562,6 +562,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "vendorOrder") return res.json(await growth.vendorOrder(b, who));
     if (b.action === "quoteDelete") return res.json(await catering.deleteQuote(b.id, who));
     if (b.action === "quoteMenu") return res.json(await catering.teamMenu());
+    if (b.action === "deliveryFee") return res.json(await catering.deliveryFor(b.address, Math.round(Number(b.subtotal) || 0)));
     if (b.action === "quoteDraft") return res.json(await catering.draftFromEmail(b));
     if (b.action === "quoteRepliesStatus") return res.json(await require("./quotereplies").status());
     if (b.action === "quoteRepliesSetup") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn this on." }); return res.json(await require("./quotereplies").setup(who)); }
