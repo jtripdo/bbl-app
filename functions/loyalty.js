@@ -60,10 +60,26 @@ async function subscribe(email, name, source, zip, miles) {
   else await ref.set({ email: e, name: clean(name, 40), source: source || "website", active: true, token: token(16), ...near, at: FieldValue.serverTimestamp() });
   return { ok: true, ...near };
 }
-// App members: "tell me when a pop-up is near" phone alerts use their ZIP.
-async function setNear(phone, zip, miles) {
+// Add a new Rewards member to pop-up alerts. Never re-adds someone who unsubscribed.
+async function optIn(email, name) {
+  if (!emailOk(email)) return;
+  const e = String(email).trim().toLowerCase();
+  const ref = db().collection("subscribers").doc(hash(e).slice(0, 32));
+  if ((await ref.get()).exists) return;
+  await ref.set({ email: e, name: clean(name, 40), source: "rewards", active: true, token: token(16), zip: "", miles: 0, at: FieldValue.serverTimestamp() });
+}
+// App members: pop-up phone alerts are on by default (all pop-ups); a ZIP narrows them; "off" stops them
+// along with the pop-up emails.
+async function setNear(phone, zip, miles, off) {
+  const ref = db().collection("loyalty").doc(phone);
+  if (off) {
+    await ref.set({ near: { off: true } }, { merge: true });
+    const m = (await ref.get()).data() || {};
+    if (emailOk(m.email)) await db().collection("subscribers").doc(hash(String(m.email).trim().toLowerCase()).slice(0, 32)).set({ active: false, unsubAt: FieldValue.serverTimestamp() }, { merge: true }).catch(() => {});
+    return { ok: true, off: true };
+  }
   const near = nearPref(zip, miles);
-  await db().collection("loyalty").doc(phone).set({ near }, { merge: true });
+  await ref.set({ near: { ...near, off: false } }, { merge: true });
   return { ok: true, ...near };
 }
 // Phone alerts to app members who chose a ZIP and are within their distance of this pop-up.
@@ -72,9 +88,13 @@ async function pushNear(e, title, body) {
   if (!sw.auto) return 0; // automatic customer messages are off
   const geo = require("./geo");
   const ev = await geo.eventPoint(e).catch(() => null);
-  const s = await db().collection("loyalty").where("near.miles", ">", 0).get();
+  const s = await db().collection("loyalty").get();
   const phones = [];
-  for (const d of s.docs) if (ev && await geo.near(d.data().near, ev).catch(() => false)) phones.push(d.id);
+  for (const d of s.docs) {
+    const near = d.data().near || {};
+    if (near.off) continue; // opted out
+    if (!(Number(near.miles) > 0) || (ev && await geo.near(near, ev).catch(() => false))) phones.push(d.id);
+  }
   if (!phones.length) return 0;
   return require("./appspecials").notifyPhones(phones, title, body, `/bbl.html#popups`);
 }
@@ -136,7 +156,8 @@ async function join({ phone, name, email, birthday, ref, alerts, source }) {
     ledger(t, p, JOIN_BONUS, "Welcome bonus");
     created = true;
   });
-  if (alerts !== false) await subscribe(email, name, "rewards").catch(() => {});
+  // New members get pop-up alerts automatically (opt-out: every email has an unsubscribe link).
+  if (created) await optIn(email, name).catch(() => {});
   const m = await getMember(p);
   if (created) {
     const appLive = await require("./appspecials").isLive().catch(() => false);
