@@ -102,6 +102,11 @@ service cloud.firestore {
     match /frVisits/{id} { allow read, write: if isOwner(); }
     match /frLeads/{id} { allow read, write: if isOwner(); }
 
+    // AI Team: owners read; only the server writes.
+    match /aiCards/{id} { allow read: if isOwner(); allow write: if false; }
+    match /aiAsks/{id} { allow read: if isOwner(); allow write: if false; }
+    match /settings/aiTeam { allow read: if isOwner(); allow write: if false; }
+
     // Our Calendars: owners' personal dates. Every owner reads every owner's; each owner changes only their own.
     match /ownerCal/{id} {
       allow read: if isOwner();

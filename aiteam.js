@@ -1,0 +1,73 @@
+// AI Team (owners only): cards from the weekly AI team run, approved one at a time.
+import {overlay,db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,doc,growthApi} from './core.js';
+
+const PLAN='https://claude.ai/artifact/LwnuQvv3ARVa5AmsYtZnaj';
+const TEAM=[
+ ['Agent Manager','Checks every proposal before you see it'],
+ ['General Manager','Operations, priorities, settling conflicts'],['Financial Director','Sales, food cost, labor, pricing, cash'],
+ ['Marketing Director','Campaigns, promos, rewards, SEO, local'],['Social Media Manager','Content calendar, post drafts, trends'],
+ ['Public Relations Agent','Local news, food writers, TV, awards'],['Catering Sales Manager','Leads, quotes, follow-ups, offices'],
+ ['Food & Beverage Director','Menu mix, new items, specials, suppliers'],['Executive Chef','Recipes, consistency, prep, food safety'],
+ ['Front of House Manager','Ordering flow, kiosk, reviews, service'],['Purchasing & Inventory','Vendor prices, pars, waste'],
+ ['People & Training','Schedules, overtime, training cards'],['Compliance & Risk','Permits, inspections, deadlines'],
+ ['Franchise Development','The franchise roadmap'],
+ ['Tech crew + QA','Carries out approved cards, checks results'],
+];
+const LABEL={waiting:'Waiting for you',changes:'Changes asked',approved:'Approved: in the work queue',final:'Final OK needed',live:'Ready to go live',done:'Done',rejected:'Rejected'};
+const KIND={app:'Change in the app',code:'New code',public:'Public (post, email, pitch)',info:'Info / advice'};
+const when=t=>t?new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}):'';
+
+export function showAiTeam(){
+  let tab='approve',cards=[],asks=[],st={};
+  setView(topbar('AI Team')+`<div id="aiPage"><p class="mut small">Your AI team studies BBL's numbers every week and sends ideas here. Nothing changes until you or Noel approve the card.</p>
+   <div id="aiStatus"></div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0" id="aiTabs"></div><div id="aiBody"></div></div>`);
+  const draw=()=>{
+    const n=s=>cards.filter(c=>s.includes(c.status)).length;
+    $('#aiStatus').innerHTML=`<div class="card small" style="padding:10px 12px">${st.lastRun?`Last team run: <b>${when(st.lastRun)}</b>`:'The first team run happens next Monday morning.'}${st.lastDigest?` · data sent ${when(st.lastDigest)}`:''}${st.lastSummary?`<div class="mut" style="margin-top:6px;white-space:pre-wrap">${esc(st.lastSummary)}</div>`:''}</div>`;
+    $('#aiTabs').innerHTML=[['approve',`To approve (${n(['waiting','final','live'])})`],['progress',`In progress (${n(['approved','changes'])})`],['done','Done & results'],['ask','Ask the team'],['team','The team']].map(([k,l])=>`<button class="btn sm ${tab===k?'':'ghost'}" data-tab="${k}">${l}</button>`).join('');
+    const pick=s=>cards.filter(c=>s.includes(c.status)).sort((a,b)=>(a.priority||3)-(b.priority||3)||(b.atMs||0)-(a.atMs||0));
+    if(tab==='approve'){const l=pick(['waiting','final','live']);$('#aiBody').innerHTML=l.length?l.map(card).join(''):'<p class="mut center">Nothing waiting. New cards arrive after each Monday run.</p>';}
+    else if(tab==='progress'){const l=pick(['approved','changes']);$('#aiBody').innerHTML=l.length?l.map(card).join(''):'<p class="mut center">Nothing in progress.</p>';}
+    else if(tab==='done'){const l=pick(['done','rejected']);$('#aiBody').innerHTML=l.length?l.map(card).join(''):'<p class="mut center">Nothing done yet.</p>';}
+    else if(tab==='ask'){$('#aiBody').innerHTML=`<div class="card"><b>Ask the team anything</b><p class="small mut" style="margin:4px 0 8px">Answered at the next team run (Mondays). For an instant answer, ask Claude in the Claude app.</p>
+      <textarea id="aiQ" rows="3" maxlength="1000" placeholder="e.g. Which catering package makes us the most money?"></textarea><button class="btn full" id="aiQgo">Send to the team</button><p class="small" id="aiQmsg"></p></div>
+      ${asks.sort((a,b)=>b.atMs-a.atMs).map(a=>`<div class="card"><div class="small mut">${esc(a.by||'')} · ${when(a.atMs)}</div><b style="display:block;margin:4px 0">${esc(a.q)}</b>${a.answered?`<div class="small" style="white-space:pre-wrap;margin-top:6px;box-shadow:inset 3px 0 0 var(--acc,#F4B931);padding-left:10px">${esc(a.answer)}<div class="mut" style="margin-top:4px">— ${esc(a.answeredBy||'Agent Manager')}</div></div>`:'<div class="small mut">Waiting for the next team run.</div>'}</div>`).join('')}`;}
+    else{$('#aiBody').innerHTML=`<div class="card">${TEAM.map(([r,d])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(r)}</b><div class="small mut">${esc(d)}</div></div>`).join('')}</div>
+      <a class="btn ghost full" href="${PLAN}" target="_blank" rel="noopener">Full job descriptions ›</a>
+      <button class="btn ghost full" id="aiDigest" style="margin-top:8px">Send this week's data now</button><p class="small" id="aiDmsg"></p>`;}
+  };
+  const card=c=>`<div class="card" style="${c.status==='waiting'||c.status==='final'||c.status==='live'?'box-shadow:inset 4px 0 0 var(--acc,#F4B931),var(--shadow)':''}">
+    <div class="small" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="tag">${esc(c.role||'Team')}</span><span class="mut">${esc(KIND[c.kind]||'')}</span><span class="mut">· ${esc(LABEL[c.status]||c.status)}</span></div>
+    <h3 style="margin:8px 0 4px">${esc(c.title)}</h3>
+    ${c.what?`<p style="margin:4px 0">${esc(c.what)}</p>`:''}
+    ${c.why?`<p class="small" style="margin:6px 0"><b>Why:</b> ${esc(c.why)}</p>`:''}
+    ${(c.evidence||[]).length?`<ul class="small" style="margin:4px 0 6px;padding-left:18px">${c.evidence.map(e=>`<li>${esc(e.text)}${e.link?` <a href="${esc(e.link)}" target="_blank" rel="noopener">source</a>`:''}</li>`).join('')}</ul>`:''}
+    ${c.expected&&c.expected.metric?`<p class="small" style="margin:4px 0"><b>Expected:</b> ${esc(c.expected.metric)} ${esc(c.expected.change)}${c.expected.by?` by ${esc(c.expected.by)}`:''}</p>`:''}
+    <p class="small mut" style="margin:4px 0">${c.cost?`Cost: ${esc(c.cost)} · `:''}${c.effort?`Effort: ${esc(c.effort)} · `:''}${c.risk?`Risk: ${esc(c.risk)}`:''}</p>
+    ${(c.changes||[]).length?`<div class="small" style="margin:6px 0"><b>What changes:</b>${c.changes.map(x=>`<div style="margin-top:4px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.05)">${esc(x.summary)}${x.before||x.after?`<div class="mut">${x.before?`Before: ${esc(x.before)}<br>`:''}${x.after?`After: ${esc(x.after)}`:''}</div>`:''}</div>`).join('')}</div>`:''}
+    ${c.managerNote?`<p class="small mut" style="margin:4px 0">Manager: ${esc(c.managerNote)}</p>`:''}
+    ${c.preview?`<div class="small" style="white-space:pre-wrap;margin:6px 0;padding:8px;border:1px dashed var(--line);border-radius:8px">${esc(c.preview)}</div>`:''}
+    ${c.techNote?`<p class="small" style="margin:4px 0">🛠 ${esc(c.techNote)}</p>`:''}
+    ${c.prUrl?`<p class="small"><a href="${esc(c.prUrl)}" target="_blank" rel="noopener">See the code change ›</a></p>`:''}
+    ${c.note?`<p class="small" style="margin:4px 0">Your note${c.decidedBy?` (${esc(c.decidedBy)})`:''}: ${esc(c.note)}</p>`:''}
+    ${c.result?`<p class="small" style="margin:4px 0"><b>${c.result.status==='worked'?'✅ Worked':c.result.status==='didnt'?'❌ Didn\'t work':'⏳ Too early to tell'}</b> ${esc(c.result.note)}</p>`:''}
+    ${c.status==='waiting'?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><button class="btn" data-d="approve" data-id="${c.id}">✓ Approve</button><button class="btn ghost" data-d="changes" data-id="${c.id}">Ask for changes</button><button class="btn ghost" data-d="reject" data-id="${c.id}" style="color:#e07a6a;border-color:#e07a6a">Reject</button></div>`:''}
+    ${c.status==='final'?`<button class="btn full" data-d="finalok" data-id="${c.id}" style="margin-top:10px">Final OK: send it</button>`:''}
+    ${c.status==='approved'&&c.kind==='app'?`<button class="btn ghost full" data-d="done" data-id="${c.id}" style="margin-top:10px">I did this myself, mark done</button>`:''}
+  </div>`;
+  $('#aiPage').addEventListener('click',async e=>{
+    const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;draw();return;}
+    const d=e.target.closest('[data-d]');
+    if(d){const decision=d.dataset.d;let note='';
+      if(decision==='changes'){note=prompt('What should the team change?');if(!note)return;}
+      if(decision==='reject'){note=prompt('Why not? (helps the team not suggest it again)','')??'';if(note===null)return;}
+      if(decision==='finalok'&&!confirm('Send / publish this now?'))return;
+      d.disabled=true;try{await growthApi('aiDecide',{id:d.dataset.id,decision,note});}catch(x){alert(x.message);d.disabled=false;}return;}
+    if(e.target.id==='aiQgo'){const q=$('#aiQ').value.trim();if(!q)return;try{await growthApi('aiAsk',{q});$('#aiQ').value='';$('#aiQmsg').innerHTML='<span class="good">Sent. Answered at the next team run.</span>';}catch(x){$('#aiQmsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}return;}
+    if(e.target.id==='aiDigest'){e.target.disabled=true;$('#aiDmsg').textContent='Sending…';try{await growthApi('aiDigestNow');$('#aiDmsg').innerHTML='<span class="good">Sent to you and Noel ✓</span>';}catch(x){$('#aiDmsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}e.target.disabled=false;}
+  });
+  sub(onSnapshot(collection(db,'aiCards'),s=>{cards=s.docs.map(dd);draw();},()=>{}));
+  sub(onSnapshot(collection(db,'aiAsks'),s=>{asks=s.docs.map(dd);draw();},()=>{}));
+  sub(onSnapshot(doc(db,'settings','aiTeam'),s=>{st=s.exists()?s.data():{};draw();},()=>{}));
+}

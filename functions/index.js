@@ -375,6 +375,14 @@ exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSecond
   await require("./quotereplies").retry().catch((e) => logger.warn("quote replies retry", { err: e.message }));
   await require("./senddomain").retry().catch((e) => logger.warn("send domain retry", { err: e.message }));
   await require("./quotefollow").run().catch((e) => logger.warn("quote follow-ups", { err: e.message }));
+  // AI Team: Monday 6 AM data summary for the weekly team run.
+  try {
+    const now = new Date(), local = new Date(now.toLocaleString("en-US", { timeZone: "{{brand.timezone}}" }));
+    if (local.getDay() === 1 && local.getHours() >= 6) {
+      const st = (await db.collection("settings").doc("aiTeam").get()).data() || {};
+      if (!st.paused && Date.now() - (st.lastDigest || 0) > 5 * 864e5) await require("./aiteam").sendDigest();
+    }
+  } catch (e) { logger.warn("ai team digest", { err: e.message }); }
   const snap = await db.collection("events").where("needsAnnounce", "==", true).get();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "{{brand.timezone}}" });
   for (const d of snap.docs) {
@@ -575,6 +583,10 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
       if (!ev.exists) return res.status(404).json({ error: "That event is gone." });
       try { return res.json(await loyalty.testNear(ev.data(), b.zip, b.miles, b.phone)); } catch (e) { return res.status(400).json({ error: e.message }); }
     }
+    if (/^ai[A-Z]/.test(String(b.action || "")) && who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." });
+    if (b.action === "aiDecide") { try { return res.json(await require("./aiteam").decide(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
+    if (b.action === "aiAsk") { try { return res.json(await require("./aiteam").ask(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
+    if (b.action === "aiDigestNow") return res.json(await require("./aiteam").sendDigest());
     if (b.action === "inboxStatus") return res.json(await require("./inbox").status());
     if (b.action === "inboxReply") return res.json(await require("./inbox").reply(b, who));
     if (b.action === "inboxSet") return res.json(await require("./inbox").setStatus(b, who));
