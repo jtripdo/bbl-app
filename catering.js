@@ -1,5 +1,5 @@
 import { EMAIL } from "./config.js";
-import { packages, addOns } from "./catering-config.js";
+import { dozens, addOns, feeds } from "./catering-config.js";
 import { addressAuto } from "./addr.js";
 
 const $ = (id) => document.getElementById(id);
@@ -8,33 +8,27 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
 ));
 const money = (n) => "$" + Number(n).toLocaleString("en-US");
 
-// ---------- packages ----------
+// ---------- by the dozen ----------
 
-$("packages").innerHTML = packages.map((p, i) => {
-  const tone = p.tone === "dark" ? " dark" : p.tone === "butter" ? " butter-card" : "";
-  const price = typeof p.price === "number"
-    ? `<b>${money(p.price)}</b><span>/ guest</span>`
-    : `<b class="quote">Custom quote</b>`;
-  return `<div class="pkg${tone}">
-    <div class="num">${String(i + 1).padStart(2, "0")}</div>
+$("packages").innerHTML = dozens.map((p) => {
+  const save = p.counter && p.counter > p.price ? `<span class="save">Save ${money(p.counter - p.price)}</span>` : "";
+  return `<div class="pkg${p.featured ? " featured butter-card" : " small"}">
+    ${p.featured ? `<div class="num">OUR PICK</div>` : ""}
     <div class="name">${esc(p.name)}</div>
     <p class="blurb">${esc(p.blurb)}</p>
-    <div class="price">${price}</div>
-    <ul>${p.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>
-    <a class="btn" href="#inquire" data-pkg="${esc(p.name)}">Quote this package</a>
+    <div class="price"><b>${money(p.price)}</b><span>/ ${esc(p.unit)}</span>${save}</div>
+    ${p.items ? `<ul>${p.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>` : ""}
+    <a class="btn" href="cater.html">Order${p.featured ? " the BBL Dozen" : ""}</a>
   </div>`;
 }).join("");
+$("feeds").textContent = feeds;
 
-for (const p of packages) {
+for (const p of dozens) {
   const o = document.createElement("option");
   o.textContent = p.name;
   $("pkgSelect").appendChild(o);
 }
-
-$("packages").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-pkg]");
-  if (b) $("pkgSelect").value = b.dataset.pkg;
-});
+{ const o = document.createElement("option"); o.textContent = "Bigger event / on-site cooking"; $("pkgSelect").appendChild(o); }
 
 if (addOns.length) {
   $("addOnsWrap").classList.remove("hide");

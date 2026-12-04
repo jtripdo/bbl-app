@@ -40,6 +40,17 @@
 .pkg li::before { content: "✓"; font-weight: 800; }
 .pkg .btn { width: 100%; background: var(--ink); color: var(--cream); }
 .pkg.dark .btn { background: var(--butter); color: var(--ink); border-color: var(--butter); }
+.pkg.featured { grid-column: 1 / -1; }
+.pkg.featured ul { flex-direction: row; flex-wrap: wrap; gap: 10px 26px; flex-grow: 0; }
+#packages { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.pkg.small { padding: 24px; gap: 12px; }
+.pkg.small .name { font-size: 28px; }
+.pkg.small .price b { font-size: 34px; }
+.pkg .save { margin-left: auto; background: var(--ink); color: var(--butter); font-weight: 700; font-size: 15px; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+.pkg.dark .save { background: var(--butter); color: var(--ink); }
+.feeds { margin: 8px 0 0; font-size: 18px; }
+.bigger { margin: 28px 0 0; font-size: 18px; }
+.bigger a { font-weight: 700; text-decoration: underline; }
 .addons-title { font-family: var(--display); font-weight: 800; font-size: 28px; margin: 44px 0 18px; }
 .addons { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .addon { border: 2px solid var(--ink); border-radius: 18px; padding: 18px 20px; background: var(--paper); display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }

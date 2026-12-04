@@ -57,6 +57,9 @@ async function cateringMenu() {
   const loc = await cateringLocation();
   const menu = await kiosk.getMenu(loc.id);
   const items = menu.items.filter((i) => (i.categoryNames || []).some(catMatch));
+  // The BBL Dozen first, then the other dozens, then add-ons.
+  const rank = (n) => (/bbl dozen/i.test(n) ? 0 : /dozen/i.test(n) ? 1 : 2);
+  items.sort((a, b) => rank(a.name) - rank(b.name));
   return { loc, menu: { categories: [{ id: "catering", name: "Catering" }], items: items.map((i) => ({ ...i, categoryId: "catering" })) } };
 }
 
@@ -386,7 +389,7 @@ async function draftFromEmail(b) {
     intro: S("A warm 1-2 sentence note to the customer for the top of their menu, in a friendly local-business voice, mentioning their event. No prices. Don't invent facts."),
   }, required: ["name", "method", "lines", "summary", "questions", "intro"] };
   const prompt = `You help {{brand.name}}, a biscuit restaurant in Tampa, turn a customer's catering request email into a draft quote. Today is ${today} (America/New_York).
-Use ONLY items from this catering menu, by variationId. Pick sizes and quantities that fit the headcount using the item names, sizes and descriptions (e.g. a tray that serves 10 for 10 people). If they asked for specific items, include those. If they asked for something not on the menu, put it in "custom" (no price) and add a question about it.
+Use ONLY items from this catering menu, by variationId. Pick sizes and quantities that fit the headcount using the item names, sizes and descriptions (e.g. a tray that serves 10 for 10 people). Catering is sold by the dozen: plan 1 dozen per 8–12 people, rounding up, and default to The BBL Dozen (the mixed dozen) unless they ask for specific biscuits. If they asked for specific items, include those. If they asked for something not on the menu, put it in "custom" (no price) and add a question about it.
 If the year is not given, use the next upcoming date. If a detail is missing, leave it empty and add a question. Delivery only if they ask for it or give an address.
 MENU (JSON): ${JSON.stringify(list)}
 ${text ? `CUSTOMER EMAIL:\n"""\n${text}\n"""` : "The customer's email is in the attached image(s)."}`;
