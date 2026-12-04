@@ -27,6 +27,13 @@ jobs:
           if [ -d .well-known ]; then cp -r .well-known _site/; fi
           # BBL Lab font files (bbl-font.css loads fonts/BBLLab-Regular.*)
           if [ -d fonts ]; then cp -r fonts _site/; fi
+      - name: Check every script for typos (stops a broken site from going live)
+        run: |
+          bad=0
+          for f in _site/*.js; do
+            node --experimental-default-type=module --check "$f" || { echo "::error file=$f::Syntax error"; bad=1; }
+          done
+          exit $bad
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
