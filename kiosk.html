@@ -10,7 +10,7 @@
   <title>Order | {{brand.name}}</title>
 <link rel="icon" type="image/png" href="/favicon.png?v=2">
 <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="kiosk.css?v=20261201k">
+  <link rel="stylesheet" href="kiosk.css?v=20261204a">
 <meta name="bbl-version" content="dev">
 <script src="update.js"></script>
   <link rel="preload" href="fonts/BBLLab-Regular.woff" as="font" type="font/woff" crossorigin>
@@ -57,27 +57,15 @@
     <div class="sheet" id="sheetBody"></div>
   </div>
 
-  <!-- Cart -->
-  <section id="cart" class="screen hide">
-    <header class="top">
-      <button id="backToMenu" class="ghost">‹ Add more</button>
-      <h2>Your order</h2>
-      <span></span>
-    </header>
-    <main id="cartLines" class="panel"></main>
-    <footer class="cartbar">
-      <button id="toCheckout" class="primary big">Checkout</button>
-    </footer>
-  </section>
-
   <!-- Checkout -->
   <section id="checkout" class="screen hide">
     <header class="top">
-      <button id="backToCart" class="ghost">‹ Back</button>
-      <h2>Checkout</h2>
+      <button id="backToCart" class="ghost">‹ Add more</button>
+      <h2>Review &amp; pay</h2>
       <span></span>
     </header>
     <main class="panel">
+      <div id="reviewLines"></div>
       <label for="custName">Name for your order</label>
       <input id="custName" maxlength="30" autocomplete="off" autocorrect="off" placeholder="Your first name">
       <label for="custPhone">Phone for BBL Rewards <span class="muted">(optional)</span></label>
@@ -91,8 +79,9 @@
       <p id="payError" class="error"></p>
     </main>
     <footer class="cartbar">
-      <button id="payBtn" class="primary big">Pay</button>
-      <button id="phonePayBtn" class="phonepay big">Apple Pay or Google Pay on your phone</button>
+      <button id="phonePayBtn" class="primary big">Pay on your phone · Apple Pay, Google Pay</button>
+      <button id="payBtn" class="phonepay big hide">Pay</button>
+      <button id="cardModeBtn" class="ghost cardlink">Pay with a card instead</button>
     </footer>
   </section>
 
@@ -126,6 +115,6 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-  <script type="module" src="kiosk.js?v=20261201k"></script>
+  <script type="module" src="kiosk.js?v=20261204a"></script>
 </body>
 </html>

@@ -143,6 +143,28 @@ async function getMenu(locationId) {
   return applyEightySix(menu, locationId, await eightySixList());
 }
 
+// Best sellers (last 28 days, all locations), shown first on the kiosk. Cached 6 hours.
+const popCache = new Map();
+async function popular(locationId, menu) {
+  const hit = popCache.get(locationId);
+  if (hit && Date.now() - hit.at < 6 * 3600000) return hit.ids;
+  const work = (async () => {
+    const day = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const s = await require("./backoffice").sales(day(Date.now() - 28 * 864e5), day(Date.now() - 864e5));
+    const byName = new Map(menu.items.map((i) => [i.name.trim().toLowerCase(), i.id]));
+    const ids = [];
+    for (const it of s.items || []) {
+      const id = byName.get(String(it.name || "").trim().toLowerCase());
+      if (id && !ids.includes(id)) ids.push(id);
+      if (ids.length >= 6) break;
+    }
+    popCache.set(locationId, { at: Date.now(), ids });
+    return ids;
+  })().catch(() => (hit ? hit.ids : []));
+  // Don't hold up the kiosk: if sales take too long, use the last list (or none) this time.
+  return Promise.race([work, new Promise((r) => setTimeout(() => r(hit ? hit.ids : []), 4000))]);
+}
+
 // 86 board (team app, Firestore "eighty6"): items marked out for today or until turned back on.
 // Applied on top of Square's own sold-out flags, at every location it was 86'd for.
 let e86Cache = { at: 0, list: [] };
@@ -366,6 +388,6 @@ async function cancelLink(linkId) {
 
 module.exports = {
   applyEightySix,
-  getMenu, quote, checkout, paymentLink, linkStatus, cancelLink, orderDraft, cleanName,
+  getMenu, popular, quote, checkout, paymentLink, linkStatus, cancelLink, orderDraft, cleanName,
   buildMenu, buildLineItems, UserError,
 };
