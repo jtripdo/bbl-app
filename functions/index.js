@@ -376,12 +376,12 @@ exports.popupAnnounce = onSchedule({ schedule: "every 10 minutes", timeoutSecond
   await require("./quotereplies").retry().catch((e) => logger.warn("quote replies retry", { err: e.message }));
   await require("./senddomain").retry().catch((e) => logger.warn("send domain retry", { err: e.message }));
   await require("./quotefollow").run().catch((e) => logger.warn("quote follow-ups", { err: e.message }));
-  // AI Team: Monday 6 AM data summary for the weekly team run.
+  // AI Team: 6 AM data summary every morning for the daily team run.
   try {
     const now = new Date(), local = new Date(now.toLocaleString("en-US", { timeZone: "{{brand.timezone}}" }));
-    if (local.getDay() === 1 && local.getHours() >= 6) {
+    if (local.getHours() >= 6) {
       const st = (await db.collection("settings").doc("aiTeam").get()).data() || {};
-      if (!st.paused && Date.now() - (st.lastDigest || 0) > 5 * 864e5) await require("./aiteam").sendDigest();
+      if (!st.paused && Date.now() - (st.lastDigest || 0) > 20 * 36e5) await require("./aiteam").sendDigest();
     }
   } catch (e) { logger.warn("ai team digest", { err: e.message }); }
   const snap = await db.collection("events").where("needsAnnounce", "==", true).get();

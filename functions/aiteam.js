@@ -1,5 +1,5 @@
-// AI Team (owner-only). The thinking is done by a weekly Claude run, not by paid AI here:
-//  1. Monday morning this file emails a data summary (numbers only, no customer contact details) to the owners.
+// AI Team (owner-only). The thinking is done by a daily Claude run, not by paid AI here:
+//  1. Every morning this file emails a data summary (numbers only, no customer contact details) to the owners.
 //  2. The Claude run reads it, does the team's work, and emails finished cards to TEAM_ADDR.
 //  3. Brevo hands that email to quoteInbound → inbound() below files the cards for approval.
 // Owners approve / reject / ask for changes on each card in the app.
@@ -8,7 +8,7 @@ const mail = require("./mail");
 
 const db = () => getFirestore();
 const TEAM_ADDR = "ai-team@reply.{{brand.domain}}";
-const SENDERS = ["{{brand.teamEmail}}"]; // the owners' Workspace mailbox the weekly run sends from
+const SENDERS = ["{{brand.teamEmail}}"]; // the owners' Workspace mailbox the daily run sends from
 const OWNERS_TO = [{ email: "{{brand.teamEmail}}" }, { email: "{{brand.teamEmail2}}" }].filter((x, i, a) => x.email && a.findIndex((y) => y.email === x.email) === i);
 const TZ = "{{brand.timezone}}";
 const day = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: TZ });
@@ -64,18 +64,18 @@ async function sendDigest() {
   const data = await digestData();
   const s = data.sales.thisWeek || {}, p = data.sales.lastWeek || {};
   const json = JSON.stringify(data);
-  const html = mail.layout("AI Team data", `<p>This week's numbers for the BBL AI Team. The team reads this, does its work, and new cards land in the team app (AI Team) for you or Noel to approve.</p>
+  const html = mail.layout("AI Team data", `<p>Today's numbers for the BBL AI Team. The team reads this, does its work, and new cards land in the team app (AI Team) for you or Noel to approve.</p>
     <p><b>Sales last 7 days:</b> $${s.sales ?? "?"} on ${s.orders ?? "?"} orders (week before: $${p.sales ?? "?"})<br>
     <b>Catering quotes (30 days):</b> ${data.catering.quotes30d.length} · paid ${data.catering.quotes30d.filter((x) => x.status === "paid").length}<br>
     <b>Owner questions waiting:</b> ${data.questionsFromOwners.length}</p>
     <p style="font-size:11px;color:#999">Data for the AI Team (don't edit below this line)</p>
     <pre style="font-size:9px;color:#999;white-space:pre-wrap;word-break:break-all">BBL-DATA-BEGIN${Buffer.from(json).toString("base64")}BBL-DATA-END</pre>`);
-  for (const to of OWNERS_TO) await mail.send(to, `BBL AI Team data · week of ${data.weekOf}`, html, "internal").catch(() => {});
+  for (const to of OWNERS_TO) await mail.send(to, `BBL AI Team data · ${day(Date.now())}`, html, "internal").catch(() => {});
   await db().collection("settings").doc("aiTeam").set({ lastDigest: Date.now() }, { merge: true });
   return { ok: true, bytes: json.length };
 }
 
-// ---------- 2. Cards arrive by email from the weekly run ----------
+// ---------- 2. Cards arrive by email from the daily run ----------
 function sanitizeCard(c, runId) {
   const ev = Array.isArray(c.evidence) ? c.evidence.slice(0, 8).map((e) => ({ text: clip(e.text, 300), link: /^https?:\/\//.test(e.link || "") ? String(e.link).slice(0, 400) : "" })) : [];
   const ch = Array.isArray(c.changes) ? c.changes.slice(0, 10).map((x) => ({ kind: KINDS.includes(x.kind) ? x.kind : "info", summary: clip(x.summary, 300), before: clip(x.before, 300), after: clip(x.after, 600) })) : [];
