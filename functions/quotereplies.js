@@ -118,6 +118,33 @@ function replyOnly(t) {
   return out.join("\n").trim();
 }
 
+// HTML email → readable text, keeping every link's real address ("Confirm (https://…)").
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
+function htmlToText(h) {
+  return String(h || "")
+    .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (m, href, label) => {
+      const l = label.replace(/<[^>]+>/g, "").trim();
+      return !l || l === href ? ` ${href} ` : `${l} (${href})`;
+    })
+    .replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(#?\w+);/g, (m, e) => (ENT[e.toLowerCase()] ?? (e[0] === "#" ? String.fromCharCode(parseInt(e.slice(1).replace(/^x/i, "0x"))) : m)))
+    .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+const looksHtml = (s) => /<(html|body|div|p|a|table|br)\b/i.test(String(s || ""));
+// Text for the Inbox: the reply itself, and any link address that would otherwise be lost (confirmation links etc.).
+function emailText(it) {
+  const raw = looksHtml(it.RawTextBody) ? htmlToText(it.RawTextBody) : it.RawTextBody;
+  const md = looksHtml(it.ExtractedMarkdownMessage) ? htmlToText(it.ExtractedMarkdownMessage) : it.ExtractedMarkdownMessage;
+  const fromHtml = htmlToText(it.RawHtmlBody || (looksHtml(it.RawTextBody) ? it.RawTextBody : ""));
+  let text = replyOnly(md || raw || fromHtml || "");
+  const links = [...new Set((String(it.RawHtmlBody || "") + " " + String(it.RawTextBody || "")).match(/https?:\/\/[^\s"'<>)]+/g) || [])]
+    .map((u) => u.replace(/&amp;/g, "&")).filter((u) => u.length > 28 && !text.includes(u)).slice(0, 8);
+  if (links.length) text += "\n\nLinks in this email:\n" + links.join("\n");
+  return text;
+}
+
 // Brevo → here. Returns 200 for anything we can't use so Brevo doesn't retry forever.
 async function inbound(req) {
   if (String(req.query.k || "") !== secret()) return { status: 403 };
@@ -130,7 +157,7 @@ async function inbound(req) {
     if (rcpts.includes(require("./aiteam").TEAM_ADDR)) { filed += await require("./aiteam").inbound(it, it.RawTextBody || "").catch(() => 0); continue; }
     const m = rcpts.map((r) => r.match(/^q-([a-z0-9]{10,40})-([a-f0-9]{8})@/i)).find(Boolean);
     const from = (it.From && it.From.Address) || "", name = (it.From && it.From.Name) || "";
-    const text = clip(replyOnly(it.ExtractedMarkdownMessage || it.RawTextBody || ""), 4000) || "(no text, maybe just an attachment)";
+    const text = clip(emailText(it), 6000) || "(no text, maybe just an attachment)";
     const files = (it.Attachments || []).map((a) => a.Name).filter(Boolean).slice(0, 10);
     const spam = Number((it.Spam && it.Spam.Score) ?? it.SpamScore ?? 0);
     let q = null, ref = null;
@@ -157,4 +184,4 @@ async function inbound(req) {
   return { status: 200, filed };
 }
 
-module.exports = { replyAddress, status, setup, turnOff, retry, inbound, brevoRecords, brevoAuthenticate, DOMAIN };
+module.exports = { emailText, htmlToText, replyAddress, status, setup, turnOff, retry, inbound, brevoRecords, brevoAuthenticate, DOMAIN };

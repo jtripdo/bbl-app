@@ -1,6 +1,7 @@
 // Inbox: emails to {{brand.email}} land here (not in anyone's personal mailbox).
 // Read them, reply from the business address, turn a catering inquiry into a quote, mark done.
 import {overlay,db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi} from './core.js';
+const linkify=(t)=>esc(t).replace(/https?:\/\/[^\s<>"')]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 const when=t=>{const d=new Date(t),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([], {month:'short',day:'numeric'});};
 const CATER=/cater|event|party|wedding|shower|office|lunch|breakfast|brunch|guests|people|headcount|quote|order for/i;
@@ -39,7 +40,7 @@ function openMail(e,list){
     <h2 style="margin:8px 0 4px">${esc(e.subject)}</h2>
     <div class="small"><b>${esc(e.name||'')}</b> <span class="mut">&lt;${esc(e.from)}&gt;</span></div>
     ${e.status==='spam'?'<p class="small bad">Marked as possible spam. Be careful with links.</p>':''}
-    <div class="card" style="white-space:pre-wrap;margin-top:10px;font-size:15px;line-height:1.45">${esc(e.text)}</div>
+    <div class="card" style="white-space:pre-wrap;margin-top:10px;font-size:15px;line-height:1.45;overflow-wrap:anywhere">${linkify(e.text)}</div>
     ${e.files&&e.files.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${e.files.map((f,i)=>`<button class="btn ghost sm" data-file="${i}">📎 ${esc(f.name)}</button>`).join('')}</div>`:''}
     ${(e.replies||[]).map(r=>`<div class="card small" style="box-shadow:inset 4px 0 0 #3c8d5a,var(--shadow)"><b>${esc(r.by||'We')} replied</b> <span class="mut">${when(r.at)}</span><div style="white-space:pre-wrap;margin-top:4px">${esc(r.text)}</div></div>`).join('')}
     ${e.quoteId?'<button class="btn ghost sm" data-go="boquote">Open catering quotes</button>':''}
