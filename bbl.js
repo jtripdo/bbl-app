@@ -209,16 +209,18 @@ app.addEventListener("click", async (e) => {
   catch (x) { e.target.disabled = false; $("pAlertMsg").textContent = "That didn't work. Try again."; }
 });
 async function drawCatering() {
-  const { packages } = await import("./catering-config.js");
+  const { dozens, addOns, feeds } = await import("./catering-config.js");
   app.innerHTML = `<div class="top">${LOGO}<span class="chip">no minimum</span></div>
     <h1 class="h h1">feed 10 <span class="hl">or 1,000.</span></h1>
     <p class="mut" style="margin:6px 0 14px">Offices, parties, weddings, game days. 24 hours notice, pickup or delivery around Tampa.</p>
     <div class="card butter"><div class="h h2">15% back</div><div class="small" style="font-weight:600;margin-top:2px">Catering orders of $150+ get 15% back as BBL credit, right in your account.</div></div>
     <div class="ico-row" style="margin:0 0 14px"><a class="btn dark" style="flex:1" href="cater.html">Order catering</a><a class="btn" style="flex:1" href="catering.html#inquire">Get a quote</a></div>
-    ${packages.map((p, i) => `<div class="card${p.tone === "dark" ? " ink" : ""}"><div class="tiny" style="letter-spacing:.12em;font-weight:700;${p.tone === "dark" ? "color:var(--butter)" : "color:var(--muted)"}">0${i + 1}</div>
-      <div class="h h2">${esc(p.name)}</div><p class="small" style="margin:4px 0 8px">${esc(p.blurb)}</p>
-      <div class="small" style="line-height:1.7">${p.items.map((x) => `✓ ${esc(x)}`).join("<br>")}</div>
-      <div class="small" style="margin-top:8px;font-weight:700">${p.price ? `$${p.price} / guest` : "Custom quote"}</div></div>`).join("")}
+    <div class="tiny" style="letter-spacing:.12em;font-weight:700;color:var(--muted);margin:4px 0 8px">BY THE DOZEN · ${esc(feeds)}</div>
+    ${dozens.map((p) => `<a class="card${p.featured ? " butter" : ""}" href="cater.html" style="display:block;color:inherit;text-decoration:none">${p.featured ? `<div class="tiny" style="letter-spacing:.12em;font-weight:700">OUR PICK</div>` : ""}
+      <div style="display:flex;align-items:baseline;gap:10px"><div class="h ${p.featured ? "h2" : "h3"}" style="flex:1">${esc(p.name)}</div><b>$${p.price}</b></div>
+      <p class="small" style="margin:4px 0 0">${esc(p.items ? p.items.join(" · ") : p.blurb)}${p.counter > p.price ? ` <b>· save $${p.counter - p.price}</b>` : ""}</p></a>`).join("")}
+    ${addOns.map((a) => `<div class="card" style="display:flex;justify-content:space-between"><span>${esc(a.name)}</span><b>${esc(a.price)}</b></div>`).join("")}
+    <p class="small mut" style="margin:6px 2px 14px">Bigger event or on-site cooking? <a href="catering.html#inquire">Get a custom quote</a></p>
     <div class="card list"><a href="group.html">👥 Office group order: everyone picks, you pay once <span class="go">›</span></a>
       <a href="tel:{{brand.phoneDigits}}">📞 Talk to us · {{brand.phone}} <span class="go">›</span></a></div>`;
 }
