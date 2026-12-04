@@ -203,7 +203,7 @@ async function loadWall(){
   const info=[];
   if(HEROSLIDE)info.push(`<div class="info"><div class="k">${esc(HEROSLIDE.label)}</div><h4>${esc(HEROSLIDE.name)}</h4><div class="big">${esc(HEROSLIDE.price)}</div></div>`);
   if(sp)info.push(`<div class="info"><div class="k">This week only</div><h4>${esc(sp.title)}</h4>${sp.desc?`<div class="s">${esc(sp.desc)}</div>`:''}${sp.price?`<div class="big">${esc(sp.price)}</div>`:''}</div>`);
-  if(next)info.push(`<div class="info"><div class="k">Next pop-up</div><h4>${esc(next.title&&next.title!=='Pop-up'?next.title:'find the lab')}</h4><div class="big">${esc(day(next.date))}${next.time?' · '+esc(t12(next.time)):''}</div>${next.location?`<div class="s">${esc(next.location)}</div>`:''}</div>`);
+  if(next)info.push(`<div class="info"><div class="k">Next pop-up</div><h4>${esc(next.title&&next.title!=='Pop-up'?next.title:'find BBL')}</h4><div class="big">${esc(day(next.date))}${next.time?' · '+esc(t12(next.time)):''}</div>${next.location?`<div class="s">${esc(next.location)}</div>`:''}</div>`);
   (CFG.upsells||[]).filter(u=>u.title).forEach(u=>info.push(`<div class="info"><div class="k">Add it on</div><h4>${esc(u.title)}</h4>${u.text?`<div class="s">${esc(u.text)}</div>`:''}${u.price?`<div class="big">${esc(u.price)}</div>`:''}</div>`));
   const photos=feed.filter(p=>p.img).slice(0,12).map(p=>`<div><img src="${esc(p.img)}" alt="" onerror="this.parentNode.style.visibility='hidden'"></div>`);
   if(!photos.length&&!info.length)photos.push(`<div class="info"><div class="k">Instagram</div><h4>@{{brand.instagram}}</h4><div class="s">#{{brand.tagline}}</div></div>`);

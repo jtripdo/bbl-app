@@ -171,7 +171,7 @@ async function drawPopups() {
     <div class="card ink"><b style="color:var(--butter)">You're on pop-up alerts</b><p class="small" style="margin:6px 0 10px">We'll tell you when we add a date. Add your ZIP to only hear about pop-ups near you.</p>
       <div style="display:flex;gap:8px;margin-bottom:10px"><input id="pZip" inputmode="numeric" maxlength="5" placeholder="ZIP (optional)" style="flex:1;min-width:0;padding:10px;border-radius:12px;border:0;font:inherit"><select id="pMiles" style="flex:1;min-width:0;padding:10px;border-radius:12px;border:0;font:inherit"><option value="0">All pop-ups</option><option value="5">Within 5 mi</option><option value="10" selected>Within 10 mi</option><option value="20">Within 20 mi</option></select></div>
       <button class="btn butter" id="pAlert">Save</button><div id="pAlertMsg" class="small" style="margin-top:8px"></div><button id="pOff" style="background:none;border:0;color:inherit;opacity:.6;font:inherit;font-size:13px;text-decoration:underline;margin-top:6px;padding:0">Turn off pop-up alerts</button></div>
-    <div class="card"><b>Want the lab at your spot?</b><p class="small mut" style="margin:6px 0 10px">Breweries, markets, offices and events.</p><a class="btn full" href="catering.html#inquire">Book a pop-up</a></div>`;
+    <div class="card"><b>Want BBL at your spot?</b><p class="small mut" style="margin:6px 0 10px">Breweries, markets, offices and events.</p><a class="btn full" href="catering.html#inquire">Book a pop-up</a></div>`;
   const m = await import("./special.js");
   const list = await m.getPopups();
   if (!$("pList")) return;
@@ -392,7 +392,7 @@ function drawMore() {
   const a = appAcct();
   $("meBody").innerHTML = `<div class="card list">
       <a href="giftcards.html">🎁 Gift cards <span class="go">›</span></a>
-      <a href="about.html">🧈 About the lab <span class="go">›</span></a></div>
+      <a href="about.html">🧈 About BBL <span class="go">›</span></a></div>
     <div class="card list">
       <a href="tel:{{brand.phoneDigits}}">📞 Call us · {{brand.phone}} <span class="go">›</span></a>
       <a href="{{brand.mapsUrl}}" target="_blank" rel="noopener">📍 Pasta Packs · {{brand.street}} <span class="go">›</span></a>
