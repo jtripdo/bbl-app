@@ -43,6 +43,7 @@
 <body>
 <div class="card">
   <header class="top">
+    <a id="back" href="app.html" hidden style="position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;color:#FBF8F2;font-size:20px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12)">‹ Back</a>
     <span class="tag">#{{brand.tagline}}</span>
     <img src="logo-dark.png" alt="{{brand.name}}">
     <h1 id="who">{{brand.name}}</h1>
@@ -74,7 +75,9 @@
 <script>
   // card.html?u=joe or ?u=noel
   const CARDS = { joe: { name: "Joe D.", email: "joe@welovebbl.com" }, noel: { name: "Noel C.", email: "noel@welovebbl.com" } };
-  const k = (new URLSearchParams(location.search).get("u") || "").toLowerCase();
+  const qs = new URLSearchParams(location.search);
+  const k = (qs.get("u") || "").toLowerCase();
+  if (qs.get("from") === "app") { const b = document.getElementById("back"); b.hidden = false; b.onclick = (e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }; }
   const c = CARDS[k];
   if (c) {
     document.getElementById("who").textContent = c.name;
