@@ -96,6 +96,18 @@ function availability(loc, now = Date.now()) {
     }
   }
 
+  // Closed for the rest of today: let people pre-order for the next open day (within a week).
+  let aheadDay = "";
+  if (!slots.length) {
+    for (let i = 1; i < 8 && !slots.length; i++) {
+      for (const w of windowsForDay(periods, tz, now, i)) {
+        let t = Math.ceil(Math.max(w.start, now + PREP_MIN * 60000) / step) * step;
+        for (; t < w.end; t += step) slots.push({ at: t, label: label(t, tz) });
+      }
+      if (slots.length) aheadDay = dayLabel(slots[0].at, tz);
+    }
+  }
+
   let nextOpen = "";
   if (!openNow) {
     for (let i = 0; i < 8 && !nextOpen; i++) {
@@ -110,7 +122,8 @@ function availability(loc, now = Date.now()) {
     openNow,
     asap,
     canOrder: asap || slots.length > 0,
-    slots: slots.map((s) => ({ at: new Date(s.at).toISOString(), label: s.label })),
+    slots: slots.map((s) => ({ at: new Date(s.at).toISOString(), label: s.label, ...(aheadDay ? { day: aheadDay } : {}) })),
+    aheadDay,
     nextOpen,
     hoursToday,
     hasHours: periods.length > 0,

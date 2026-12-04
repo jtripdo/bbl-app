@@ -319,7 +319,7 @@ async function goCheckout() {
       $("pickupWhere").innerHTML = `<b>${ui.esc(S.store.name)}</b>${S.store.address ? `<div class="muted small">${ui.esc(S.store.address)}</div>` : ""}`;
       const opts = [];
       if (S.store.asap) opts.push(`<option value="ASAP">ASAP (about 15 minutes)</option>`);
-      for (const s of S.store.slots) opts.push(`<option value="${ui.esc(s.at)}">Today at ${ui.esc(s.label)}</option>`);
+      for (const s of S.store.slots) opts.push(`<option value="${ui.esc(s.at)}">${s.day ? ui.esc(s.day) : "Today"} at ${ui.esc(s.label)}</option>`);
       $("pickupTime").innerHTML = opts.join("");
     }
     drawTotals(quote);
