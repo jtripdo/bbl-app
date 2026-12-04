@@ -145,6 +145,7 @@ async function decide(b, who) {
   } else if (b.decision === "reject") await ref.update({ status: "rejected", decidedBy: by, decidedAt: Date.now(), note });
   else if (b.decision === "changes") { if (!note) throw new Error("Say what to change."); await ref.update({ status: "changes", decidedBy: by, decidedAt: Date.now(), note }); }
   else if (b.decision === "done") await ref.update({ status: "done", doneBy: by, doneAt: Date.now() });
+  else if (b.decision === "golive") { if (c.status !== "live" || !c.prUrl) throw new Error("Nothing is ready to go live."); await ref.update({ goLive: true, goLiveBy: by, goLiveAt: Date.now(), techNote: `${c.techNote ? c.techNote + " · " : ""}Going live within 30 minutes…` }); }
   else if (b.decision === "finalok") { if (c.status !== "final") throw new Error("Nothing is waiting for a final OK."); await ref.update({ status: "approved", finalOkBy: by, finalOkAt: Date.now(), finalOk: true }); }
   else throw new Error("Unknown choice.");
   return { ok: true };
