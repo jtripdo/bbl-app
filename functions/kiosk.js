@@ -252,6 +252,13 @@ async function quote(locationId, cart, rewards) {
   };
 }
 
+// Kiosk orders with a rewards phone show up in that member's customer app ("My orders" + live status).
+async function rememberKiosk(orderId, locationId, cart, extra) {
+  if (!extra || !extra.metadata || !extra.metadata.loyaltyPhone) return;
+  let name = "";
+  try { name = ((await square("GET", `/locations/${encodeURIComponent(locationId)}`)).location || {}).name || ""; } catch (e) {}
+  await require("./online").remember(orderId, "", { id: locationId, name }, false, cart, extra).catch(() => {});
+}
 // Creates the order in Square and charges the card.
 async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, giftCode }) {
   const walletPay = !!(rewards && rewards.useGift && rewards.rewardToken);
@@ -273,6 +280,7 @@ async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, g
   if (giftCode || extra.giftPhone) {
     try {
       const r = await require("./giftcards").payOrderKiosk({ order, code: giftCode, phone: giftCode ? "" : extra.giftPhone, sourceId, tip: tipCents, key, locationId });
+      await rememberKiosk(order.id, locationId, cart, extra);
       return { orderNumber: order.id.slice(-4).toUpperCase(), name: who, total: total + tipCents, giftPaid: r.giftPaid, giftLeft: r.left };
     } catch (err) {
       if (/CARD_DECLINED|INSUFFICIENT_FUNDS|GENERIC_DECLINE|CVV|EXPIRATION|INVALID_CARD|ADDRESS_VERIFICATION|VERIFY|INVALID_POSTAL_CODE|CARD_EXPIRED/i.test(String(err.message || ""))) throw new UserError("Your card was declined. Please try another card.");
@@ -299,6 +307,7 @@ async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, g
     throw err;
   }
 
+  await rememberKiosk(order.id, locationId, cart, extra);
   return {
     orderNumber: order.id.slice(-4).toUpperCase(),
     name: who,
@@ -336,6 +345,7 @@ async function paymentLink({ locationId, name, cart, key, rewards }) {
     data = await square("POST", "/online-checkout/payment-links", body(draft, "l2"));
   }
   const link = data.payment_link;
+  await rememberKiosk(link.order_id, locationId, cart, extra);
   return { url: link.url, linkId: link.id, orderId: link.order_id, name: who };
 }
 

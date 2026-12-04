@@ -466,4 +466,4 @@ async function status(orderId) {
   };
 }
 
-module.exports = { popupLimited, setPopupLimited, myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
+module.exports = { remember, popupLimited, setPopupLimited, myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
