@@ -11,6 +11,17 @@ const SHORT = MONTHS.map((m) => m.slice(0, 3).toUpperCase());
 const key = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const now = new Date();
 const todayKey = key(now.getFullYear(), now.getMonth(), now.getDate());
+// true until the event's end time today (end time, or 3 hours after start when none is set)
+const notOver = (e, today) => {
+  if ((e.date || "") !== today) return (e.date || "") > today;
+  const n = new Date(), now = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+  let end = e.endTime || "";
+  if (!end && e.time) { const [h, m] = e.time.split(":").map(Number); end = h + 3 >= 24 ? "23:59" : `${String(h + 3).padStart(2, "0")}:${String(m || 0).padStart(2, "0")}`; }
+  if (!end) return true;
+  if (e.time && end < e.time) return true;   // runs past midnight
+  return now < end;
+};
+
 
 function t12(t) {
   if (!t) return "";
@@ -44,7 +55,7 @@ async function load() {
     S.events = [];
     $("soon").innerHTML = `<p class="muted">Couldn't load dates right now. Check our socials for the latest.</p><span class="social foot" style="margin-top:10px"><a href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Instagram"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none"/></svg></a><a href="{{brand.facebook}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Facebook"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z"/></svg></a></span>`;
   }
-  const next = S.events.find((e) => e.date >= todayKey);
+  const next = S.events.find((e) => notOver(e, todayKey));
   if (next && next.date !== todayKey && !S.events.some((e) => e.date === todayKey)) {
     S.sel = next.date;
     const [y, m] = next.date.split("-").map(Number);
@@ -102,7 +113,7 @@ function drawSelected() {
 }
 
 function drawSoon() {
-  const soon = S.events.filter((e) => e.date >= todayKey).slice(0, 5);
+  const soon = S.events.filter((e) => notOver(e, todayKey)).slice(0, 5);
   if (!soon.length) {
     if (!$("soon").querySelector("a")) {
       $("soon").innerHTML = `<p class="muted">New dates coming soon. Follow us to hear first.</p><span class="social foot" style="margin-top:10px"><a href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Instagram"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none"/></svg></a><a href="{{brand.facebook}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Facebook"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z"/></svg></a></span>`;
@@ -151,7 +162,7 @@ function endOf(e) {
   return `${String(Math.min(23, h + 3)).padStart(2, "0")}:${String(m || 0).padStart(2, "0")}`;
 }
 function addStructuredData() {
-  const up = S.events.filter((e) => e.date >= todayKey).slice(0, 20);
+  const up = S.events.filter((e) => notOver(e, todayKey)).slice(0, 20);
   if (!up.length) return;
   const data = up.map((e) => ({
     "@context": "https://schema.org",

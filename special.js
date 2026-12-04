@@ -96,11 +96,22 @@ export async function getFeed() {
 }
 
 // Next pop-up shown on the website calendar (today or later).
+// true until the event's end time today (end time, or 3 hours after start when none is set)
+const notOver = (e, today) => {
+  if ((e.date || "") !== today) return (e.date || "") > today;
+  const n = new Date(), now = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+  let end = e.endTime || "";
+  if (!end && e.time) { const [h, m] = e.time.split(":").map(Number); end = h + 3 >= 24 ? "23:59" : `${String(h + 3).padStart(2, "0")}:${String(m || 0).padStart(2, "0")}`; }
+  if (!end) return true;
+  if (e.time && end < e.time) return true;   // runs past midnight
+  return now < end;
+};
+
 export async function getNextPopup() {
   try {
     const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const snap = await getDocs(query(collection(db(), "events"), where("popup", "==", true)));
-    return snap.docs.map((x) => x.data()).filter((e) => e.date >= key).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0] || null;
+    return snap.docs.map((x) => x.data()).filter((e) => e.active !== false && notOver(e, key)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0] || null;
   } catch (e) { return null; }
 }
 
@@ -109,7 +120,7 @@ export async function getPopups() {
   try {
     const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const snap = await getDocs(query(collection(db(), "events"), where("popup", "==", true)));
-    return snap.docs.map((x) => x.data()).filter((e) => e.active !== false && e.date >= key).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+    return snap.docs.map((x) => x.data()).filter((e) => e.active !== false && notOver(e, key)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
   } catch (e) { return null; }
 }
 
