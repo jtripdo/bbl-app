@@ -99,7 +99,12 @@ function renderSheet() {
   const foot = $("sheetBody").querySelector(".sheet-foot");
   const jump = document.createElement("div");
   jump.className = "qty-jump";
-  jump.innerHTML = `<button data-qty="-10">−10</button><button data-qty="10">+10</button>${S.people ? `<button data-setqty="${S.people}">One per person (${S.people})</button>` : ""}`;
+  // Dozens and trays each feed 8–12, so suggest one per ~10 guests instead of one per person.
+  const shared = /dozen|tray/i.test(item.name);
+  const need = S.people ? (shared ? Math.max(1, Math.ceil(S.people / 10)) : S.people) : 0;
+  jump.innerHTML = shared
+    ? (need ? `<button data-setqty="${need}">Right amount for ${S.people} people (${need})</button>` : "")
+    : `<button data-qty="-10">−10</button><button data-qty="10">+10</button>${need ? `<button data-setqty="${need}">One per person (${need})</button>` : ""}`;
   if (foot) foot.parentNode.insertBefore(jump, foot);
 }
 $("items").addEventListener("click", (e) => {
