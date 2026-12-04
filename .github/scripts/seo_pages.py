@@ -394,7 +394,7 @@ for a in AREAS:
 """
     body += faq_html(a["faq"], f"Catering in {a['short']}: questions.")
     body += cta(f" in {a['short']}")
-    page = HEAD.format(title=a["title"], desc=a["desc"], url=url, place=html.unescape(towns[0][0]).replace("&", "&amp;"), ld=ld(graph)) + body + FOOT.format(scripts=f'  <script type="module" src="areapops.js?v={V}"></script>')
+    page = HEAD.format(title=a["title"], desc=a["desc"], url=url, place=html.unescape(towns[0][0]).replace("&", "&amp;"), ld=ld(graph)) + body + FOOT.replace("{scripts}", f'  <script type="module" src="areapops.js?v={V}"></script>')
     open(slug, "w").write(page)
     pages.append(slug)
 
@@ -433,7 +433,7 @@ for t in TYPE_PAGES:
 """
     body += faq_html(t["faq"], "Questions.")
     body += cta("")
-    page = HEAD.format(title=t["title"], desc=t["desc"], url=url, place="Tampa", ld=ld(graph)) + body + FOOT.format(scripts="")
+    page = HEAD.format(title=t["title"], desc=t["desc"], url=url, place="Tampa", ld=ld(graph)) + body + FOOT.replace("{scripts}", "")
     open(slug, "w").write(page)
     pages.append(slug)
 
@@ -474,7 +474,7 @@ body += f"""    <section class="wrap c-section">
 """
 body += faq_html(hub_faq, "Delivery questions.")
 body += cta("")
-open("catering-areas.html", "w").write(HEAD.format(title=hub_title, desc=hub_desc, url=f"{SITE}/catering-areas.html", place="Tampa", ld=ld(graph)) + body + FOOT.format(scripts=""))
+open("catering-areas.html", "w").write(HEAD.format(title=hub_title, desc=hub_desc, url=f"{SITE}/catering-areas.html", place="Tampa", ld=ld(graph)) + body + FOOT.replace("{scripts}", ""))
 pages.append("catering-areas.html")
 
 # ---------- sitemap ----------
