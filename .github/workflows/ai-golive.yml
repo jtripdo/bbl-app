@@ -1,0 +1,36 @@
+name: AI Team go-live
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,37 * * * *"
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: ai-golive
+  cancel-in-progress: false
+
+jobs:
+  golive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Firebase admin
+        run: npm install --no-save --prefix .github/scripts firebase-admin@12
+      - name: Write service account
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node -e 'require("fs").writeFileSync(process.env.RUNNER_TEMP + "/sa.json", process.env.SA_JSON)'
+      - name: Ship approved changes
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+          PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/ai-golive.js

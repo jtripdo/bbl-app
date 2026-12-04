@@ -53,6 +53,7 @@ export function showAiTeam(){
     ${c.note?`<p class="small" style="margin:4px 0">Your note${c.decidedBy?` (${esc(c.decidedBy)})`:''}: ${esc(c.note)}</p>`:''}
     ${c.result?`<p class="small" style="margin:4px 0"><b>${c.result.status==='worked'?'✅ Worked':c.result.status==='didnt'?'❌ Didn\'t work':'⏳ Too early to tell'}</b> ${esc(c.result.note)}</p>`:''}
     ${c.status==='waiting'?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px"><button class="btn" data-d="approve" data-id="${c.id}">✓ Approve</button><button class="btn ghost" data-d="changes" data-id="${c.id}">Ask for changes</button><button class="btn ghost" data-d="reject" data-id="${c.id}" style="color:#e07a6a;border-color:#e07a6a">Reject</button></div>`:''}
+    ${c.status==='live'&&!c.goLive?`<button class="btn full" data-d="golive" data-id="${c.id}" style="margin-top:10px">🚀 Go live</button>`:''}
     ${c.status==='final'?`<button class="btn full" data-d="finalok" data-id="${c.id}" style="margin-top:10px">Final OK: send it</button>`:''}
     ${c.status==='approved'&&c.kind==='app'?`<button class="btn ghost full" data-d="done" data-id="${c.id}" style="margin-top:10px">I did this myself, mark done</button>`:''}
   </div>`;
@@ -62,7 +63,8 @@ export function showAiTeam(){
     if(d){const decision=d.dataset.d;let note='';
       if(decision==='changes'){note=prompt('What should the team change?');if(!note)return;}
       if(decision==='reject'){note=prompt('Why not? (helps the team not suggest it again)','')??'';if(note===null)return;}
-      if(decision==='finalok'&&!confirm('Send / publish this now?'))return;
+      if(decision==='finalok'&&!confirm('OK to send / publish this?'))return;
+      if(decision==='golive'&&!confirm('Put this change on the live website and app?'))return;
       d.disabled=true;try{await growthApi('aiDecide',{id:d.dataset.id,decision,note});}catch(x){alert(x.message);d.disabled=false;}return;}
     if(e.target.id==='aiQgo'){const q=$('#aiQ').value.trim();if(!q)return;try{await growthApi('aiAsk',{q});$('#aiQ').value='';$('#aiQmsg').innerHTML='<span class="good">Sent. Answered at the next team run.</span>';}catch(x){$('#aiQmsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}return;}
     if(e.target.id==='aiDigest'){e.target.disabled=true;$('#aiDmsg').textContent='Sending…';try{await growthApi('aiDigestNow');$('#aiDmsg').innerHTML='<span class="good">Sent to you and Noel ✓</span>';}catch(x){$('#aiDmsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}e.target.disabled=false;}
