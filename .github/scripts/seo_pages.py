@@ -5,7 +5,7 @@ Edit the AREAS / TYPES data below, then run again. {{brand.*}} placeholders are
 filled in when the site is published."""
 import html, json, math
 
-CENTER = (28.0172, -82.4540)  # ZIP 33604, center of the delivery circle
+CENTER = (27.8935, -82.5113)  # our counter, ZIP 33611: distances + delivery fees are measured from here
 RADIUS_MI = 40
 SITE = "https://{{brand.site}}"
 V = "20261203s"
@@ -34,7 +34,7 @@ AREAS = [
     dict(slug="downtown-tampa", name="Downtown &amp; Central Tampa", short="Downtown Tampa",
          title="Breakfast Catering in Downtown Tampa, Ybor &amp; Seminole Heights",
          desc="Biscuit and breakfast catering in Downtown Tampa, Water Street, Ybor City, Tampa Heights, Seminole Heights, Temple Terrace and Carrollwood. No minimum, 24 hours notice.",
-         lede="From Downtown and Water Street offices to Seminole Heights backyards, central Tampa is the middle of our delivery circle, so you're never far from hot biscuits.",
+         lede="From Downtown and Water Street offices to Seminole Heights backyards, central Tampa is only a few miles from our South Tampa counter, so delivery here is usually free.",
          towns=[("Downtown Tampa", (27.9506, -82.4572)), ("Channel District", (27.9450, -82.4480)), ("Ybor City", (27.9606, -82.4370)), ("Tampa Heights", (27.9700, -82.4630)), ("Seminole Heights", (28.0060, -82.4590)), ("Temple Terrace", (28.0353, -82.3893)), ("Carrollwood", (28.0500, -82.4926)), ("USF area", (28.0587, -82.4139))],
          notes=["<b>Downtown buildings:</b> send the building name, suite and any security check-in so we're not stuck in the lobby while your breakfast cools.",
                 "<b>Team breakfasts:</b> a drop-off tray order is the fastest way to feed an office. Everyone picking something different? Use a <a href=\"group.html\">group order</a>.",
@@ -51,7 +51,7 @@ AREAS = [
                 "<b>Neighborhood and HOA events</b> are a great fit for a drop-off tray order or the Biscuit Bar.",
                 "<b>Teacher and staff appreciation:</b> no minimum, so a small staff breakfast works as well as a whole-school event."],
          ideas=["party", "office", "wedding"],
-         faq=[("Do you deliver catering to Wesley Chapel?", "Yes. Wesley Chapel is about 17 miles from us, well inside our 40-mile delivery area. The delivery fee depends on distance."),
+         faq=[("Do you deliver catering to Wesley Chapel?", "Yes. Wesley Chapel is about 26 miles from our counter, so delivery is $35, or free on food orders of $300 or more."),
               ("Can you cater a school or HOA breakfast in Lutz or Land O' Lakes?", "Yes. There's no minimum, so you can order for 10 or for a few hundred. Order at least 24 hours ahead.")]),
     dict(slug="brandon-riverview", name="Brandon, Riverview &amp; South Shore", short="Brandon",
          title="Biscuit Catering in Brandon, Riverview &amp; Apollo Beach",
@@ -62,8 +62,8 @@ AREAS = [
                 "<b>Church, club and community breakfasts</b> in Sun City Center and Apollo Beach: ask for a custom quote and we'll size it to your headcount.",
                 "<b>Family parties:</b> birthdays, showers and game days work great with drop-off trays."],
          ideas=["party", "office", "wedding"],
-         faq=[("Do you cater in Brandon and Riverview?", "Yes. Both are about 12–13 miles from us. Choose delivery at checkout or ask for a custom quote."),
-              ("Do you deliver as far as Sun City Center or Ruskin?", "Yes. They're about 21–22 miles away, inside our 40-mile delivery area. The delivery fee depends on distance.")]),
+         faq=[("Do you cater in Brandon and Riverview?", "Yes. Riverview is about 11 miles from our counter and Brandon about 14, so delivery is $20, or free on food orders of $300 or more."),
+              ("Do you deliver as far as Sun City Center or Ruskin?", "Yes. Ruskin is about 13 miles and Sun City Center about 16, so delivery is $20, or free on food orders of $300 or more.")]),
     dict(slug="st-petersburg", name="St. Petersburg &amp; South Pinellas", short="St. Pete",
          title="Biscuit &amp; Breakfast Catering in St. Petersburg",
          desc="Biscuit and breakfast catering in St. Petersburg, Pinellas Park, Gulfport, Seminole and St. Pete Beach. Delivered from Tampa. No minimum, 24 hours notice.",
@@ -73,8 +73,8 @@ AREAS = [
                 "<b>Beach brunches and vacation rentals:</b> add the gate code or parking notes so we can get in and set up.",
                 "<b>Order a little earlier for weekend mornings</b> across the bridge, so we can lock in your delivery window."],
          ideas=["wedding", "office", "party"],
-         faq=[("Do you deliver catering to St. Petersburg?", "Yes. Downtown St. Pete is about 21 miles from us, inside our 40-mile delivery area. The delivery fee depends on distance and is shown before you pay."),
-              ("Can you cater a brunch at St. Pete Beach?", "Yes. St. Pete Beach is about 27 miles away. Send the address, start time and any parking or gate details.")]),
+         faq=[("Do you deliver catering to St. Petersburg?", "Yes. Downtown St. Pete is about 12 miles from our counter, so delivery is $20, or free on food orders of $300 or more."),
+              ("Can you cater a brunch at St. Pete Beach?", "Yes. St. Pete Beach is about 18 miles away, so delivery is $20. Send the address, start time and any parking or gate details.")]),
     dict(slug="clearwater", name="Clearwater &amp; North Pinellas", short="Clearwater",
          title="Biscuit Catering in Clearwater, Largo, Dunedin &amp; Palm Harbor",
          desc="Breakfast and biscuit catering in Clearwater, Clearwater Beach, Largo, Dunedin, Safety Harbor, Oldsmar, Palm Harbor and Tarpon Springs. No minimum, 24 hours notice.",
@@ -82,42 +82,42 @@ AREAS = [
          towns=[("Oldsmar", (28.0342, -82.6651)), ("Safety Harbor", (27.9909, -82.6929)), ("Clearwater", (27.9659, -82.8001)), ("Clearwater Beach", (27.9772, -82.8270)), ("Dunedin", (28.0197, -82.7718)), ("Largo", (27.9095, -82.7873)), ("Palm Harbor", (28.0781, -82.7637)), ("Tarpon Springs", (28.1461, -82.7568))],
          notes=["<b>Over the causeway:</b> most of our Clearwater deliveries come across the Courtney Campbell. Give us your start time and we'll time it.",
                 "<b>Beach and venue events:</b> tell us where to park and where to set up, especially on Clearwater Beach.",
-                "<b>Oldsmar and Safety Harbor</b> are among the closest Pinellas towns to us, about 13–15 miles."],
+                "<b>Oldsmar and Safety Harbor</b> are among the closest Pinellas towns to us, about 13–14 miles."],
          ideas=["wedding", "party", "office"],
-         faq=[("Do you deliver catering to Clearwater?", "Yes. Clearwater is about 21 miles from us, inside our 40-mile delivery area. The delivery fee depends on distance."),
-              ("Do you cater in Dunedin, Palm Harbor or Tarpon Springs?", "Yes. All three are 19–21 miles away. Order at least 24 hours ahead, or earlier for weddings and big events.")]),
+         faq=[("Do you deliver catering to Clearwater?", "Yes. Clearwater is about 18 miles from our counter, so delivery is $20, or free on food orders of $300 or more."),
+              ("Do you cater in Dunedin, Palm Harbor or Tarpon Springs?", "Yes. They're about 18–23 miles away. Order at least 24 hours ahead, or earlier for weddings and big events.")]),
     dict(slug="westchase-new-port-richey", name="Westchase, Odessa &amp; West Pasco", short="Westchase",
          title="Biscuit Catering in Westchase, Odessa, Trinity &amp; New Port Richey",
          desc="Breakfast and biscuit catering in Town 'N' Country, Westchase, Citrus Park, Odessa, Trinity, New Port Richey, Hudson and Spring Hill. No minimum, 24 hours notice.",
          lede="Northwest Hillsborough and West Pasco: Westchase offices, Odessa and Trinity family events, New Port Richey brunches. All in our delivery area.",
          towns=[("Town 'N' Country", (28.0106, -82.5773)), ("Citrus Park", (28.0783, -82.5698)), ("Westchase", (28.0550, -82.6090)), ("Odessa", (28.1939, -82.5915)), ("Trinity", (28.1806, -82.6815)), ("New Port Richey", (28.2442, -82.7193)), ("Hudson", (28.3645, -82.6934)), ("Spring Hill", (28.4769, -82.5254))],
-         notes=["<b>Close to the airport side of town:</b> Town 'N' Country and Westchase are under 10 miles from us.",
+         notes=["<b>Close to the airport side of town:</b> Town 'N' Country is under 10 miles from our counter, so delivery there is free.",
                 "<b>Up the Suncoast:</b> for Trinity, New Port Richey, Hudson and Spring Hill, tell us your start time and we'll plan the drive.",
                 "<b>Office parks and community clubhouses</b> are perfect for a drop-off tray order. Add setup notes when you order."],
          ideas=["office", "party", "wedding"],
-         faq=[("Do you cater in Westchase and Odessa?", "Yes. Westchase is about 10 miles from us and Odessa about 15. Choose delivery at checkout or request a custom quote."),
-              ("Do you deliver to New Port Richey or Spring Hill?", "Yes. New Port Richey is about 23 miles away and Spring Hill about 32, inside our 40-mile delivery area. The delivery fee depends on distance.")]),
+         faq=[("Do you cater in Westchase and Odessa?", "Yes. Westchase is about 13 miles from our counter and Odessa about 21. Choose delivery at checkout or request a custom quote."),
+              ("Do you deliver to New Port Richey or Spring Hill?", "Yes. New Port Richey is about 27 miles away ($35 delivery). Spring Hill sits right at the edge of our 40-mile area, so request a quote and we'll make it work.")]),
     dict(slug="plant-city-lakeland", name="Plant City &amp; Lakeland", short="Lakeland",
          title="Biscuit Catering in Plant City &amp; Lakeland",
          desc="Breakfast and biscuit catering in Plant City, Dover, Lakeland and Mulberry, delivered from Tampa. No minimum, 24 hours notice, delivery fee based on distance.",
          lede="East along I-4: Plant City farms and festivals, Lakeland offices, churches and family events. Southern biscuits fit right in.",
          towns=[("Dover", (27.9942, -82.2196)), ("Plant City", (28.0186, -82.1146)), ("Mulberry", (27.8953, -81.9734)), ("Lakeland", (28.0395, -81.9498))],
-         notes=["<b>Straight down I-4:</b> Plant City is about 21 miles and Lakeland about 31. Give us your start time and we'll plan the drive.",
+         notes=["<b>Straight down I-4:</b> Plant City is about 26 miles from our counter and Lakeland about 36. Give us your start time and we'll plan the drive.",
                 "<b>Bigger events out east:</b> for weddings, church breakfasts or company events, request a custom quote so we can plan staffing and timing.",
                 "<b>Farther than Lakeland?</b> Places like Winter Haven are just past our usual circle. Ask anyway."],
          ideas=["party", "wedding", "office"],
-         faq=[("Do you deliver catering to Lakeland?", "Yes. Lakeland is about 31 miles from us, inside our 40-mile delivery area. The delivery fee depends on distance."),
-              ("Can you cater an event in Plant City?", "Yes. Plant City is about 21 miles away. Order online at least 24 hours ahead, or request a custom quote for big events.")]),
+         faq=[("Do you deliver catering to Lakeland?", "Yes. Lakeland is about 36 miles from our counter, so delivery is $50, or free on food orders of $300 or more."),
+              ("Can you cater an event in Plant City?", "Yes. Plant City is about 26 miles away ($35 delivery). Order online at least 24 hours ahead, or request a custom quote for big events.")]),
     dict(slug="bradenton", name="Bradenton, Parrish &amp; Manatee County", short="Bradenton",
          title="Biscuit Catering in Bradenton, Parrish &amp; Anna Maria Island",
          desc="Breakfast and biscuit catering in Parrish, Ellenton, Palmetto, Bradenton and Anna Maria Island, delivered from Tampa. No minimum, 24 hours notice.",
          lede="South across the county line: Parrish and Ellenton family events, Bradenton offices and Anna Maria Island wedding brunches. Still inside our 40-mile circle.",
          towns=[("Parrish", (27.5878, -82.4251)), ("Ellenton", (27.5217, -82.5276)), ("Palmetto", (27.5214, -82.5723)), ("Bradenton", (27.4989, -82.5748)), ("Anna Maria Island", (27.5300, -82.7334))],
-         notes=["<b>Down I-75:</b> Parrish is about 30 miles from us and Bradenton about 37. Order at least 24 hours ahead and tell us your start time.",
+         notes=["<b>Down I-75:</b> Parrish is about 22 miles from our counter and Bradenton about 28. Order at least 24 hours ahead and tell us your start time.",
                 "<b>Island weddings and brunches:</b> for Anna Maria Island, request a custom quote so we can plan timing, parking and setup.",
                 "<b>Lakewood Ranch or Sarasota?</b> They're just past our usual circle. Ask anyway, we love a road trip."],
          ideas=["wedding", "party", "office"],
-         faq=[("Do you deliver catering to Bradenton?", "Yes. Bradenton is about 37 miles from us, inside our 40-mile delivery area. The delivery fee depends on distance."),
+         faq=[("Do you deliver catering to Bradenton?", "Yes. Bradenton is about 28 miles from our counter, so delivery is $35, or free on food orders of $300 or more."),
               ("Can you cater a wedding brunch on Anna Maria Island?", "Yes. Request a custom quote with your date, headcount and venue, and we'll plan the menu and timing with you.")]),
 ]
 
@@ -145,6 +145,7 @@ TYPE_PAGES = [
                                 "<b>How much:</b> plan about one biscuit sandwich per person, or one and a half for a hungry crew."]),
              ("Delivery to your office", ["<b>Anywhere within about 40 miles of Tampa</b>, from Westshore and Downtown to St. Pete, Brandon and Wesley Chapel. Farther? Just ask.",
                                           "<b>Tell us the building, floor and check-in rules</b> in your order notes so we can set up where you need us.",
+                                          "<b>Delivery is free within 10 miles of our South Tampa counter, then $20 (10–20 mi), $35 (20–30 mi) or $50 (30–40 mi), and free on food orders of $300 or more.</b>",
                                           "<b>Recurring team breakfast?</b> Ask about a standing order and we'll keep your crew fed every week or month."])],
          faq=[("Do you have a minimum for office catering?", "No minimum. Order for a small team or the whole building."),
               ("How far ahead do I need to order office breakfast?", "At least 24 hours ahead. For large orders or a set delivery time, order earlier or request a custom quote."),
@@ -163,7 +164,7 @@ TYPE_PAGES = [
                                                   "<b>The Drop-Off:</b> trays delivered and set up, perfect for the getting-ready suite."]),
              ("Planning with us", ["<b>Reach out early.</b> Online orders need 24 hours' notice, but for weddings we recommend booking as soon as you have a date.",
                                    "<b>Send your venue, headcount and timeline</b> and we'll send back a menu and quote.",
-                                   "<b>Anywhere within about 40 miles of Tampa</b>, including St. Pete, Clearwater and Anna Maria Island. Destination farther out? Ask."])],
+                                   "<b>Anywhere within about 40 miles of Tampa</b>, including St. Pete, Clearwater and Anna Maria Island. Destination farther out? Ask.", "<b>Delivery is free within 10 miles of our South Tampa counter, then $20 (10–20 mi), $35 (20–30 mi) or $50 (30–40 mi), and free on food orders of $300 or more.</b>"])],
          faq=[("Do you cater wedding brunches?", "Yes. Rehearsal brunches, getting-ready breakfasts, day-after brunches and showers. Request a custom quote with your date and headcount."),
               ("Can you set up a biscuit bar at our venue?", "Yes. The Biscuit Bar includes biscuit varieties, toppings and spreads, sides, buffet setup and an attendant."),
               ("How far in advance should we book?", "As early as you can. Wedding dates fill up, and booking early gives us time to plan the menu with you.")]),
@@ -179,7 +180,7 @@ TYPE_PAGES = [
                                 "<b>Bigger party?</b> Request a custom quote and we'll size the menu to your headcount.",
                                 "<b>Spend $150 or more</b> and get 15% back as BBL credit. <a href=\"catering-rewards.html\">How it works</a>."]),
              ("Where we deliver", ["<b>Anywhere within about 40 miles of Tampa</b>: Brandon, Wesley Chapel, St. Pete, Clearwater, Lakeland, Bradenton and everywhere in between. Farther? Just ask.",
-                                   "<b>The delivery fee depends on distance</b> and is shown before you pay."])],
+                                   "<b>Delivery is free within 10 miles of our South Tampa counter, then $20 (10–20 mi), $35 (20–30 mi) or $50 (30–40 mi), and free on food orders of $300 or more.</b>"])],
          faq=[("Is there a minimum for party catering?", "No minimum. Feed 10 or 1,000."),
               ("Can I pick up my party order?", "Yes. Choose pickup and grab it at our counter inside Pasta Packs, {{brand.street}}, Tampa."),
               ("Do you cater tailgates and game days?", "Yes. Biscuit sandwich trays travel well and feed a crowd. Order at least 24 hours ahead.")]),
@@ -373,13 +374,13 @@ for a in AREAS:
     body += f"""    <section class="wrap c-section">
       <div class="eyebrow">Where we deliver</div>
       <h2 class="h2">{a['name']}</h2>
-      <p>Distances are from central Tampa. Don't see your spot? If it's within about {RADIUS_MI} miles, we've got you, and farther out, just ask.</p>
+      <p>Distances are from our South Tampa counter. Don't see your spot? If it's within about {RADIUS_MI} miles, we've got you, and farther out, just ask.</p>
       <ul class="towns">{town_html}</ul>
     </section>
     <section class="wrap c-section">
       <div class="eyebrow">Good to know</div>
       <h2 class="h2">Catering in {a['short']}.</h2>
-      <ul class="notes">{notes}<li><b>Delivery fee depends on distance</b> and is shown before you pay. Pickup at our South Tampa counter is always free.</li></ul>
+      <ul class="notes">{notes}<li><b>Delivery is free within 10 miles of our South Tampa counter, then $20 (10–20 mi), $35 (20–30 mi) or $50 (30–40 mi), and free on food orders of $300 or more.</b> Pickup at our counter is always free.</li></ul>
     </section>
     <section class="wrap c-section">
       <div class="eyebrow">Popular events</div>
@@ -447,8 +448,8 @@ for a in AREAS:
     groups += f'<a href="catering-{a["slug"]}.html"><b>{a["name"]}</b>{", ".join(e(n) for n, _ in towns)}<br><span style="opacity:.7">about {lo}–{hi} miles</span><span class="go">See area →</span></a>'
 hub_title = "Catering Delivery Area: Tampa Bay, 40 Miles and Beyond"
 hub_desc = "Buttermilk Biscuit Lab delivers catering anywhere within about 40 miles of Tampa: St. Pete, Clearwater, Brandon, Wesley Chapel, Lakeland, Bradenton and more. Farther? Just ask."
-hub_faq = [("How far do you deliver catering?", f"Anywhere within about {RADIUS_MI} miles of central Tampa, and farther if you ask. We love a road trip."),
-           ("How much is delivery?", "The delivery fee depends on distance and is shown before you pay. Pickup at our South Tampa counter is free."),
+hub_faq = [("How far do you deliver catering?", f"Anywhere within about {RADIUS_MI} miles of our South Tampa counter, and farther if you ask. We love a road trip."),
+           ("How much is delivery?", "Delivery is free within 10 miles of our South Tampa counter, then $20 (10–20 mi), $35 (20–30 mi) or $50 (30–40 mi), and free on food orders of $300 or more. Pickup at our counter is free."),
            ("What are your counter hours?", "Our counter inside Pasta Packs is open Saturday and Sunday, 7–10:30 AM. Catering is available every day with 24 hours' notice.")]
 graph = [crumbs([("Home", ""), ("Catering", "catering.html"), ("Where we deliver", "catering-areas.html")]),
          {"@type": "Service", "serviceType": "Catering", "name": "{{brand.name}} catering delivery area", "url": f"{SITE}/catering-areas.html", "provider": PROVIDER,
@@ -465,7 +466,7 @@ body += f"""    <section class="wrap c-section">
     <section class="wrap c-section">
       <div class="eyebrow">How delivery works</div>
       <h2 class="h2">The fine print (it's short).</h2>
-      <ul class="notes"><li><b>24 hours' notice</b> for online catering orders, every day of the week. For weddings and big events, reach out early.</li><li><b>Delivery fee depends on distance</b> and is shown before you pay. Pickup at our counter inside Pasta Packs, {{{{brand.street}}}}, is free.</li><li><b>No minimum.</b> Feed 10 or 1,000.</li><li><b>Paid in full</b> at checkout, or approve a custom quote first.</li></ul>
+      <ul class="notes"><li><b>24 hours' notice</b> for online catering orders, every day of the week. For weddings and big events, reach out early.</li><li><b>Delivery is free within 10 miles of our South Tampa counter, then $20 (10–20 mi), $35 (20–30 mi) or $50 (30–40 mi), and free on food orders of $300 or more.</b> Pickup at our counter inside Pasta Packs, {{{{brand.street}}}}, is free.</li><li><b>No minimum.</b> Feed 10 or 1,000.</li><li><b>Paid in full</b> at checkout, or approve a custom quote first.</li></ul>
     </section>
     <section class="wrap c-section">
       <div class="eyebrow">By event</div>

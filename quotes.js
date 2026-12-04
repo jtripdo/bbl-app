@@ -47,7 +47,7 @@ async function newQuote(pre=null,replaces=''){
     <div class="two"><input id="qe" type="email" placeholder="Email" maxlength="80"><input id="qp" type="tel" placeholder="Phone (for texting)" maxlength="20"></div>
     <div class="two"><input id="qd" type="date"><input id="qt" type="time" value="11:00"></div>
     <div class="two"><input id="qppl" type="number" min="1" placeholder="How many people"><select id="qm"><option value="pickup">Pickup</option><option value="delivery">Delivery</option></select></div>
-    <div id="qdel" style="display:none"><input id="qa" placeholder="Delivery address" maxlength="160"><input id="qf" type="number" step="0.01" placeholder="Delivery fee $"></div>
+    <div id="qdel" style="display:none"><input id="qa" placeholder="Delivery address" maxlength="160"><input id="qf" type="number" step="0.01" placeholder="Delivery fee $"><p class="mut small" id="qfNote" style="margin:2px 0 8px">Fee fills in from the address: free within 10 mi of the counter, then $20 / $35 / $50; free on food orders $300+. You can change it.</p></div>
     <textarea id="qnotes" rows="2" placeholder="Notes for the kitchen (optional)" maxlength="400"></textarea></div>
     <div class="sec">Menu</div><div class="card" id="qItems"><p class="mut small">Loading the catering menu…</p></div>
     <div class="sec">Custom items</div><div class="card"><div id="qCustom"></div><button class="btn ghost sm" id="qAdd">+ Add a custom item</button></div>
@@ -68,7 +68,18 @@ async function newQuote(pre=null,replaces=''){
   $('#qAdd').onclick=()=>{custom.push({name:'',qty:1,price:''});drawCustom();};
   $('#qm').onchange=()=>{$('#qdel').style.display=$('#qm').value==='delivery'?'':'none';total();};
   ['qf','qdisc'].forEach(id=>$('#'+id).oninput=total);
-  try{menu=await growthApi('quoteMenu');$('#qf').value=(menu.deliveryFee/100).toFixed(2);}catch(e){$('#qItems').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;}
+  // Delivery fee from the address + food total (free within 10 mi, free on $300+). Typing a fee yourself stops the auto-fill.
+  let feeManual=!!(pre&&P.deliveryFee!==undefined&&P.method==='delivery'),feeT=0,feeSeq=0;
+  const food=()=>{let t=0;menu.items.forEach(i=>i.variations.forEach(v=>{t+=(qty[v.id]||0)*(v.price||0);}));custom.forEach(c=>{t+=Math.round((Number(c.price)||0)*100)*(Number(c.qty)||0);});return t;};
+  const autoFee=()=>{clearTimeout(feeT);feeT=setTimeout(async()=>{if(feeManual||$('#qm').value!=='delivery'||$('#qa').value.trim().length<8)return;const n=++feeSeq;
+    try{const r=await growthApi('deliveryFee',{address:$('#qa').value.trim(),subtotal:food()});if(n!==feeSeq||feeManual)return;
+      if(r.far){$('#qfNote').textContent=`${r.miles} mi from the counter: past our 40-mile area, so set a custom fee.`;return;}
+      $('#qf').value=(r.fee/100).toFixed(2);$('#qfNote').textContent=`${r.miles} mi from the counter · ${r.fee?money(r.fee):'Free'}${r.free&&r.miles>10?' (order is $300+)':''}. You can change it.`;total();
+    }catch(e){$('#qfNote').textContent=e.message;}},700);};
+  $('#qf').addEventListener('input',()=>{feeManual=true;$('#qfNote').textContent='Fee set by hand.';});
+  $('#qa').addEventListener('change',autoFee);$('#qm').addEventListener('change',autoFee);
+  $('#qItems').addEventListener('click',autoFee);$('#qCustom').addEventListener('input',autoFee);
+  try{menu=await growthApi('quoteMenu');$('#qf').value=(menu.deliveryFee/100).toFixed(2);autoFee();}catch(e){$('#qItems').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;}
   // Fill in a draft (from an email) or an earlier quote being edited.
   if(pre){const v=(id,x)=>{if(x!==undefined&&x!==null&&x!=='')$('#'+id).value=x;};v('qn',P.name);v('qco',P.company);v('qe',P.email);v('qp',P.phone);v('qd',P.date);v('qt',P.time);v('qppl',P.people||'');v('qm',P.method);v('qa',P.address);v('qnotes',P.notes);v('qintro',P.intro);
     if(P.deliveryFee!==undefined&&P.method==='delivery')v('qf',(P.deliveryFee/100).toFixed(2));if(P.discount)v('qdisc',(P.discount/100).toFixed(2));

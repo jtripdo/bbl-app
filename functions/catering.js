@@ -9,7 +9,26 @@ const loyalty = require("./loyalty");
 const TZ = "{{brand.timezone}}";
 const LEAD_HOURS = Number(process.env.CATERING_LEAD_HOURS || 24);
 const MAX_DAYS = 120;
-const DELIVERY_FEE = Number(process.env.CATERING_DELIVERY_FEE_CENTS || 2500); // $25
+// Delivery fee by straight-line miles from our counter (ZIP 33611), every catering order:
+// free up to 10 mi, then $20 / $35 / $50; free on food orders of $300+; past 40 mi = custom quote.
+const ORIGIN = { lat: 27.8935, lng: -82.5113 }; // {{brand.street}}, Tampa {{brand.zip}}
+const FREE_MILES = 10, MAX_MILES = 40, FREE_OVER = 30000;
+const TIERS = [[10, 0], [20, 2000], [30, 3500], [40, 5000]];
+const DELIVERY_FEE = 0; // shown before an address is entered
+const FEE_TEXT = "Free delivery within 10 miles of our South Tampa counter, then $20 (10–20 mi), $35 (20–30 mi) or $50 (30–40 mi). Free delivery on food orders of $300 or more.";
+
+// { miles, fee (cents), free, far } for an address. Throws if the address can't be found.
+async function deliveryFor(address, subtotal) {
+  const geo = require("./geo");
+  const p = await geo.point(cleanText(address, 160));
+  if (!p) throw new kiosk.UserError("We couldn't find that delivery address. Pick it from the suggestions, or call us at {{brand.phone}}.");
+  const mi = Math.round(geo.miles(ORIGIN, p) * 10) / 10;
+  if (mi > MAX_MILES) return { miles: mi, fee: 0, far: true, free: false, text: FEE_TEXT };
+  const tier = TIERS.find(([m]) => mi <= m)[1];
+  const free = tier > 0 && (Number(subtotal) || 0) >= FREE_OVER;
+  return { miles: mi, fee: free ? 0 : tier, free: free || tier === 0, far: false, text: FEE_TEXT };
+}
+const FAR = "That address is more than 40 miles from us. Request a custom quote and we'll make it work: {{brand.site}}/catering.html#inquire";
 const FIRST_SLOT = 7 * 60;   // 7:00 AM
 const LAST_SLOT = 20 * 60;   // 8:00 PM
 const SLOT_MIN = 30;
@@ -64,6 +83,7 @@ async function menu() {
     leadHours: LEAD_HOURS,
     maxDays: MAX_DAYS,
     deliveryFee: DELIVERY_FEE,
+    deliveryText: FEE_TEXT,
   };
 }
 
@@ -90,11 +110,11 @@ function details(b) {
   };
 }
 
-function buildOrder(locId, d, lineItems) {
+function buildOrder(locId, d, lineItems, fee) {
   const order = kiosk.orderDraft(locId, d.name, lineItems);
   order.source = { name: SOURCE };
-  if (d.delivery && DELIVERY_FEE > 0) {
-    order.line_items.push({ name: "Delivery fee", quantity: "1", base_price_money: { amount: DELIVERY_FEE, currency: "USD" } });
+  if (d.delivery && fee > 0) {
+    order.line_items.push({ name: "Delivery fee", quantity: "1", base_price_money: { amount: fee, currency: "USD" } });
   }
   const note = [
     `CATERING · ${d.people} people`,
@@ -112,18 +132,32 @@ function buildOrder(locId, d, lineItems) {
   return order;
 }
 
+// Food subtotal (before tax) of a cart, from Square.
+async function foodSubtotal(locId, lineItems) {
+  const data = await square("POST", "/orders/calculate", { order: { location_id: locId, line_items: lineItems, pricing_options: { auto_apply_taxes: true } } });
+  const o = data.order, c = (x) => (x && x.amount) || 0;
+  return { sub: c(o.total_money) - c(o.total_tax_money), o };
+}
+
 async function quote(b) {
   const { loc, menu: m } = await cateringMenu();
   const delivery = b.method === "delivery";
   const lineItems = kiosk.buildLineItems(m, b.cart, MAX_QTY);
-  if (delivery && DELIVERY_FEE > 0) lineItems.push({ name: "Delivery fee", quantity: "1", base_price_money: { amount: DELIVERY_FEE, currency: "USD" } });
-  const draft = { location_id: loc.id, line_items: lineItems, pricing_options: { auto_apply_taxes: true } };
-  const data = await square("POST", "/orders/calculate", { order: draft });
-  const o = data.order;
+  const { sub, o: food } = await foodSubtotal(loc.id, lineItems);
   const cents = (x) => (x && x.amount) || 0;
+  let d = null;
+  if (delivery && cleanText(b.address, 160).length >= 8) d = await deliveryFor(b.address, sub);
+  if (d && d.far) throw new kiosk.UserError(FAR);
+  const fee = d ? d.fee : 0;
+  let o = food;
+  if (fee > 0) o = (await square("POST", "/orders/calculate", { order: { location_id: loc.id, line_items: [...lineItems, { name: "Delivery fee", quantity: "1", base_price_money: { amount: fee, currency: "USD" } }], pricing_options: { auto_apply_taxes: true } } })).order;
   return {
-    subtotal: cents(o.total_money) - cents(o.total_tax_money) - (delivery ? DELIVERY_FEE : 0),
-    delivery: delivery ? DELIVERY_FEE : 0,
+    subtotal: sub,
+    delivery: fee,
+    deliveryMiles: d ? d.miles : null,
+    deliveryFree: !!(d && d.free),
+    needAddress: delivery && !d,
+    deliveryText: FEE_TEXT,
     tax: cents(o.total_tax_money),
     total: cents(o.total_money),
   };
@@ -133,7 +167,15 @@ async function checkout(b) {
   if (typeof b.key !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(b.key)) throw new kiosk.UserError("Please try again.");
   const d = details(b);
   const { loc, menu: m } = await cateringMenu();
-  const order = buildOrder(loc.id, d, kiosk.buildLineItems(m, b.cart, MAX_QTY));
+  const lineItems = kiosk.buildLineItems(m, b.cart, MAX_QTY);
+  let fee = 0;
+  if (d.delivery) {
+    const { sub } = await foodSubtotal(loc.id, lineItems);
+    const df = await deliveryFor(d.address, sub);
+    if (df.far) throw new kiosk.UserError(FAR);
+    fee = df.fee;
+  }
+  const order = buildOrder(loc.id, d, lineItems, fee);
   const extra = await loyalty.forCheckout({ phone: d.phone, join: b.rewards && b.rewards.join, source: "catering" }, m, b.cart);
   if (extra.metadata) order.metadata = { ...order.metadata, ...extra.metadata };
   const data = await square("POST", "/online-checkout/payment-links", {
@@ -215,7 +257,7 @@ async function syncEvent(db, order) {
 async function teamMenu() {
   const { menu: m } = await cateringMenu();
   // Simple picks only: items whose choices are all optional.
-  return { items: m.items.filter((i) => i.modifierLists.every((l) => !l.min)).map((i) => ({ id: i.id, name: i.name, variations: i.variations.filter((v) => !v.soldOut).map((v) => ({ id: v.id, name: v.name, price: v.price })) })).filter((i) => i.variations.length), deliveryFee: DELIVERY_FEE };
+  return { items: m.items.filter((i) => i.modifierLists.every((l) => !l.min)).map((i) => ({ id: i.id, name: i.name, variations: i.variations.filter((v) => !v.soldOut).map((v) => ({ id: v.id, name: v.name, price: v.price })) })).filter((i) => i.variations.length), deliveryFee: DELIVERY_FEE, deliveryText: FEE_TEXT };
 }
 async function teamQuote(b, who) {
   const name = kiosk.cleanName(b.name);
@@ -402,4 +444,4 @@ async function proposalChanges(b) {
   return { ok: true };
 }
 
-module.exports = { menu, quote, checkout, status, syncEvent, isCatering, slotsFor, LEAD_HOURS, teamMenu, teamQuote, deleteQuote, draftFromEmail, proposal, proposalApprove, proposalChanges };
+module.exports = { menu, quote, checkout, deliveryFor, status, syncEvent, isCatering, slotsFor, LEAD_HOURS, teamMenu, teamQuote, deleteQuote, draftFromEmail, proposal, proposalApprove, proposalChanges };

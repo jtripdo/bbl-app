@@ -40,7 +40,7 @@ $("method").addEventListener("click", (e) => {
   if (!b) return;
   S.method = b.dataset.m;
   [...$("method").children].forEach((x) => x.classList.toggle("on", x === b));
-  $("feeNote").classList.toggle("hide", S.method !== "delivery" || !S.fee);
+  $("feeNote").classList.toggle("hide", S.method !== "delivery" || !$("feeNote").textContent);
 });
 $("evDate").addEventListener("change", loadSlots);
 async function loadSlots() {
@@ -72,8 +72,8 @@ async function loadMenu() {
   try {
     S.menu = await api("?action=menu");
     S.fee = S.menu.deliveryFee || 0;
-    $("feeNote").textContent = `Delivery adds ${ui.fmt(S.fee)}.`;
-    $("feeNote").classList.toggle("hide", S.method !== "delivery" || !S.fee);
+    $("feeNote").textContent = S.menu.deliveryText || (S.fee ? `Delivery adds ${ui.fmt(S.fee)}.` : "");
+    $("feeNote").classList.toggle("hide", S.method !== "delivery" || !$("feeNote").textContent);
     const ids = new Set(S.menu.items.flatMap((i) => i.variations.map((v) => v.id)));
     S.cart = S.cart.filter((l) => ids.has(l.variationId));
     drawMenu();
@@ -190,19 +190,41 @@ async function goCheckout() {
   $("addrWrap").classList.toggle("hide", S.method !== "delivery");
   const saved = load("bbl-cater-customer", {});
   ["custName", "custPhone", "custEmail", "company", "addr"].forEach((id) => { if (!$(id).value) $(id).value = saved[id] || ""; });
+  await drawTotals();
+}
+// Totals, with the delivery fee for the address typed (free within 10 miles).
+let totalsSeq = 0;
+async function drawTotals() {
+  const seq = ++totalsSeq;
+  const addr = S.method === "delivery" ? $("addr").value.trim() : "";
+  $("payBtn").disabled = true;
   $("totals").innerHTML = `<div class="muted">Getting your total…</div>`;
   try {
-    const q = await api("", { action: "quote", cart: cartPayload(), method: S.method });
+    const q = await api("", { action: "quote", cart: cartPayload(), method: S.method, address: addr });
+    if (seq !== totalsSeq) return;
+    const del = q.needAddress
+      ? `<div><span>Delivery</span><span class="muted">Add your address</span></div>`
+      : S.method === "delivery"
+        ? `<div><span>Delivery${q.deliveryMiles != null ? ` (${Math.round(q.deliveryMiles)} mi)` : ""}</span><span>${q.delivery ? ui.fmt(q.delivery) : "Free"}</span></div>`
+        : "";
     $("totals").innerHTML = `
       <div><span>Subtotal</span><span>${ui.fmt(q.subtotal)}</span></div>
-      ${q.delivery ? `<div><span>Delivery</span><span>${ui.fmt(q.delivery)}</span></div>` : ""}
+      ${del}
       <div><span>Tax</span><span>${ui.fmt(q.tax)}</span></div>
-      <div class="grand"><span>Total</span><span>${ui.fmt(q.total)}</span></div>`;
-    $("payBtn").disabled = false;
+      <div class="grand"><span>Total</span><span>${ui.fmt(q.total)}</span></div>
+      ${S.method === "delivery" && q.deliveryText ? `<p class="muted small" style="margin:6px 0 0">${ui.esc(q.deliveryText)}</p>` : ""}`;
+    $("payError").textContent = "";
+    $("payBtn").disabled = !!q.needAddress;
   } catch (e) {
+    if (seq !== totalsSeq) return;
     $("totals").innerHTML = "";
     $("payError").textContent = e.message;
   }
+}
+{
+  let t = 0;
+  const again = () => { clearTimeout(t); t = setTimeout(() => { if (S.method === "delivery" && $("addr").value.trim().length >= 8) drawTotals(); }, 700); };
+  $("addr").addEventListener("change", again);
 }
 $("payBtn").addEventListener("click", async () => {
   const v = (id) => $(id).value.trim();
