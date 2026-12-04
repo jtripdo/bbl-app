@@ -1,4 +1,4 @@
-// AI Team (owners only): cards from the weekly AI team run, approved one at a time.
+// AI Team (owners only): cards from the daily AI team run, approved one at a time.
 import {overlay,db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,doc,growthApi} from './core.js';
 
 const PLAN='https://claude.ai/artifact/LwnuQvv3ARVa5AmsYtZnaj';
@@ -19,23 +19,23 @@ const when=t=>t?new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}
 
 export function showAiTeam(){
   let tab='approve',cards=[],asks=[],st={};
-  setView(topbar('AI Team')+`<div id="aiPage"><p class="mut small">Your AI team studies BBL's numbers every week and sends ideas here. Nothing changes until you or Noel approve the card.</p>
+  setView(topbar('AI Team')+`<div id="aiPage"><p class="mut small">Your AI team studies BBL's numbers every morning and sends ideas here. Nothing changes until you or Noel approve the card.</p>
    <div id="aiStatus"></div>
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0" id="aiTabs"></div><div id="aiBody"></div></div>`);
   const draw=()=>{
     const n=s=>cards.filter(c=>s.includes(c.status)).length;
-    $('#aiStatus').innerHTML=`<div class="card small" style="padding:10px 12px">${st.lastRun?`Last team run: <b>${when(st.lastRun)}</b>`:'The first team run happens next Monday morning.'}${st.lastDigest?` · data sent ${when(st.lastDigest)}`:''}${st.lastSummary?`<div class="mut" style="margin-top:6px;white-space:pre-wrap">${esc(st.lastSummary)}</div>`:''}</div>`;
+    $('#aiStatus').innerHTML=`<div class="card small" style="padding:10px 12px">${st.lastRun?`Last team run: <b>${when(st.lastRun)}</b>`:'The first team run happens tomorrow morning.'}${st.lastDigest?` · data sent ${when(st.lastDigest)}`:''}${st.lastSummary?`<div class="mut" style="margin-top:6px;white-space:pre-wrap">${esc(st.lastSummary)}</div>`:''}</div>`;
     $('#aiTabs').innerHTML=[['approve',`To approve (${n(['waiting','final','live'])})`],['progress',`In progress (${n(['approved','changes'])})`],['done','Done & results'],['ask','Ask the team'],['team','The team']].map(([k,l])=>`<button class="btn sm ${tab===k?'':'ghost'}" data-tab="${k}">${l}</button>`).join('');
     const pick=s=>cards.filter(c=>s.includes(c.status)).sort((a,b)=>(a.priority||3)-(b.priority||3)||(b.atMs||0)-(a.atMs||0));
-    if(tab==='approve'){const l=pick(['waiting','final','live']);$('#aiBody').innerHTML=l.length?l.map(card).join(''):'<p class="mut center">Nothing waiting. New cards arrive after each Monday run.</p>';}
+    if(tab==='approve'){const l=pick(['waiting','final','live']);$('#aiBody').innerHTML=l.length?l.map(card).join(''):'<p class="mut center">Nothing waiting. New cards arrive after each morning's run.</p>';}
     else if(tab==='progress'){const l=pick(['approved','changes']);$('#aiBody').innerHTML=l.length?l.map(card).join(''):'<p class="mut center">Nothing in progress.</p>';}
     else if(tab==='done'){const l=pick(['done','rejected']);$('#aiBody').innerHTML=l.length?l.map(card).join(''):'<p class="mut center">Nothing done yet.</p>';}
-    else if(tab==='ask'){$('#aiBody').innerHTML=`<div class="card"><b>Ask the team anything</b><p class="small mut" style="margin:4px 0 8px">Answered at the next team run (Mondays). For an instant answer, ask Claude in the Claude app.</p>
+    else if(tab==='ask'){$('#aiBody').innerHTML=`<div class="card"><b>Ask the team anything</b><p class="small mut" style="margin:4px 0 8px">Answered at the next team run (every morning). For an instant answer, ask Claude in the Claude app.</p>
       <textarea id="aiQ" rows="3" maxlength="1000" placeholder="e.g. Which catering package makes us the most money?"></textarea><button class="btn full" id="aiQgo">Send to the team</button><p class="small" id="aiQmsg"></p></div>
       ${asks.sort((a,b)=>b.atMs-a.atMs).map(a=>`<div class="card"><div class="small mut">${esc(a.by||'')} · ${when(a.atMs)}</div><b style="display:block;margin:4px 0">${esc(a.q)}</b>${a.answered?`<div class="small" style="white-space:pre-wrap;margin-top:6px;box-shadow:inset 3px 0 0 var(--acc,#F4B931);padding-left:10px">${esc(a.answer)}<div class="mut" style="margin-top:4px">— ${esc(a.answeredBy||'Agent Manager')}</div></div>`:'<div class="small mut">Waiting for the next team run.</div>'}</div>`).join('')}`;}
     else{$('#aiBody').innerHTML=`<div class="card">${TEAM.map(([r,d])=>`<div style="padding:8px 0;border-top:1px solid var(--line)"><b>${esc(r)}</b><div class="small mut">${esc(d)}</div></div>`).join('')}</div>
       <a class="btn ghost full" href="${PLAN}" target="_blank" rel="noopener">Full job descriptions ›</a>
-      <button class="btn ghost full" id="aiDigest" style="margin-top:8px">Send this week's data now</button><p class="small" id="aiDmsg"></p>`;}
+      <button class="btn ghost full" id="aiDigest" style="margin-top:8px">Send today's data now</button><p class="small" id="aiDmsg"></p>`;}
   };
   const card=c=>`<div class="card" style="${c.status==='waiting'||c.status==='final'||c.status==='live'?'box-shadow:inset 4px 0 0 var(--acc,#F4B931),var(--shadow)':''}">
     <div class="small" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="tag">${esc(c.role||'Team')}</span><span class="mut">${esc(KIND[c.kind]||'')}</span><span class="mut">· ${esc(LABEL[c.status]||c.status)}</span></div>
