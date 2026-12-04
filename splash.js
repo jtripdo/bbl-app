@@ -11,10 +11,10 @@
   var wrap = document.createElement('div');
   wrap.id = 'bblSplash';
   wrap.setAttribute('aria-hidden', 'true');
-  wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#1F1A14 url(splash-' + k + '0.jpg) center/cover no-repeat;transition:opacity .45s ease;cursor:pointer';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#1F1A14 url(splash-' + k + '0.jpg?v=3) center/cover no-repeat;transition:opacity .45s ease;cursor:pointer';
   var v = document.createElement('video');
-  v.src = 'splash-' + k + '.mp4';
-  v.poster = 'splash-' + k + '0.jpg';
+  v.src = 'splash-' + k + '.mp4?v=3';
+  v.poster = 'splash-' + k + '0.jpg?v=3';
   v.muted = true; v.autoplay = true; v.playsInline = true;
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
   v.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
