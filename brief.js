@@ -29,7 +29,7 @@ export function mountBrief(el,canSee){
   draw();
   const skip=()=>{};
   sub(onSnapshot(query(collection(db,'events'),where('date','==',t)),s=>{events=s.docs.map(dd).filter(e=>e.active!==false);draw();},skip));
-  if(canSee('backoffice'))sub(onSnapshot(query(collection(db,'quotes'),where('date','==',t)),s=>{quotes=s.docs.map(dd).filter(q=>q.status!=='cancelled'&&q.status!=='lost');draw();},skip));
+  if(canSee('backoffice'))sub(onSnapshot(query(collection(db,'quotes'),where('date','==',t)),s=>{quotes=s.docs.map(dd).filter(q=>!q.archived&&q.status!=='paid'&&q.status!=='cancelled');draw();},skip));
   if(canSee('ownercal'))sub(onSnapshot(collection(db,'ownerCal'),s=>{cal=s.docs.map(dd).filter(c=>c.date&&c.date<=t&&(c.endDate||c.date)>=t);draw();},skip));
   if(canSee('inbox'))sub(onSnapshot(query(collection(db,'inbox'),where('status','==','new')),s=>{mail=s.size;draw();},skip));
 }
