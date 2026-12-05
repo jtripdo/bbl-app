@@ -12,6 +12,8 @@ const RULES = {
   "catering.proposal": [[60, 10 * MIN]], "catering.proposalApprove": [[10, 10 * MIN]], "catering.proposalChanges": [[10, HOUR]],
   // online ordering
   "online.checkout": [[15, 10 * MIN], [60, DAY]],
+  // kiosk owner comps
+  "kiosk.comp": [[10, 10 * MIN], [40, DAY]],
   // rewards
   "rewards.sendCode": [[5, 10 * MIN], [15, DAY]], "rewards.appSendCode": [[5, 10 * MIN], [15, DAY]],
   "rewards.verify": [[20, 10 * MIN]], "rewards.appVerify": [[20, 10 * MIN]],

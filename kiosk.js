@@ -139,7 +139,7 @@ $("attract").addEventListener("click", (e) => { if (e.target.closest("#attractLo
 function resetOrder() {
   if (S.link) cancelQr();
   if (S.term) cancelTerm();
-  try { $("custPhone").value = ""; rewards.reset(); } catch (e) { /* not ready yet */ }
+  try { $("custPhone").value = ""; rewards.reset(); $("rwWrap").classList.add("hide"); $("rwSignIn").classList.remove("hide"); $("compSheet").classList.add("hide"); } catch (e) { /* not ready yet */ }
   S.cart = [];
   S.sheet = null;
   S.quote = null;
@@ -409,7 +409,7 @@ function destroyCard() {
 
 $("payBtn").addEventListener("click", async () => {
   if (S.paying || !S.quote || (!S.card && !(gift && giftSplit().on && giftSplit().rest === 0))) return;
-  const name = $("custName").value.trim() || "Guest"; // guest checkout: no info needed
+  const name = needName(); if (!name) return;
   if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
   S.paying = true;
   setPayButton(false);
@@ -451,7 +451,7 @@ let qrDeadline = 0;
 
 $("phonePayBtn").addEventListener("click", async () => {
   if (S.paying || !S.quote) return;
-  const name = $("custName").value.trim() || "Guest"; // guest checkout: no info needed
+  const name = needName(); if (!name) return;
   if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
   S.paying = true;
   setPayButton(false);
@@ -521,6 +521,43 @@ $("qrCancel").addEventListener("click", async () => {
   goCheckout();
 });
 
+// ---------- name (required), rewards sign-in, owner comp ----------
+function needName() {
+  const n = $("custName").value.trim();
+  if (!n) { $("payError").textContent = "Please enter your name for the order."; $("custName").focus(); }
+  return n;
+}
+$("rwSignIn").addEventListener("click", () => {
+  $("rwSignIn").classList.add("hide");
+  $("rwWrap").classList.remove("hide");
+  $("custPhone").focus();
+});
+$("compBtn").addEventListener("click", () => {
+  if (S.paying || !S.quote) return;
+  if (!needName()) return;
+  $("compCode").value = ""; $("compErr").textContent = "";
+  $("compSheet").classList.remove("hide");
+  $("compCode").focus();
+});
+$("compCancel").addEventListener("click", () => $("compSheet").classList.add("hide"));
+$("compGo").addEventListener("click", async () => {
+  const code = $("compCode").value.trim();
+  if (!/^\d{6}$/.test(code)) { $("compErr").textContent = "Codes are 6 numbers."; return; }
+  if (S.paying) return;
+  S.paying = true; setPayButton(false);
+  $("compGo").disabled = true; $("compGo").textContent = "Comping…";
+  try {
+    const r = await api("kioskCheckout", { action: "comp", locationId: S.location.id, cart: cartPayload(), name: $("custName").value.trim(), code, key: newKey() });
+    $("compSheet").classList.add("hide");
+    if (gift) gift.clear();
+    S.paying = false;
+    showDone(r);
+  } catch (e) {
+    $("compErr").textContent = e.message;
+    S.paying = false; setPayButton(!!S.card);
+  } finally { $("compGo").disabled = false; $("compGo").textContent = "Comp this order"; $("compCode").value = ""; }
+});
+
 // ---------- pay on the Square Terminal ----------
 // If the reader doesn't pick up the payment (off, dead battery, left at home), the kiosk
 // goes back to phone pay / card on screen and skips the reader for 10 minutes.
@@ -541,7 +578,7 @@ function termFail(msg) {
 }
 $("termPayBtn").addEventListener("click", async () => {
   if (S.paying || !S.quote) return;
-  const name = $("custName").value.trim() || "Guest";
+  const name = needName(); if (!name) return;
   if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
   S.paying = true;
   setPayButton(false);
