@@ -44,6 +44,7 @@ async function reply(b, who) {
   if (!s.exists) throw new Error("That email is gone.");
   const e = s.data(), text = clip(b.text, 6000);
   if (!text) throw new Error("Write a reply first.");
+  if (!e.from) throw new Error(e.phone ? `No email on this one. Call or text ${e.name || "them"} at ${e.phone}.` : "No email address to reply to.");
   const subject = /^re:/i.test(e.subject) ? e.subject : `Re: ${e.subject}`;
   const esc = mail.esc;
   const html = `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1F1A14"><div style="white-space:pre-wrap">${esc(text)}</div>

@@ -214,4 +214,22 @@ async function vendorOrder(b, who) {
   return { sent: true };
 }
 
-module.exports = { vendorOrder, popupForecast, ratingBlock, rate, feedbackNote, inquiry, inquiryFollowups, cateringThanks, weeklyBuild, weeklyHtml, weeklySend, GrowthError };
+
+// ---------- wholesale inquiries (website form) -> team app Inbox ----------
+async function wholesale(b) {
+  const d = { business: clean(b.business, 100), name: clean(b.name, 80), phone: clean(b.phone, 30) };
+  if (!d.business || !d.name || !d.phone) throw new GrowthError("Please fill in all three.");
+  const col = db().collection("inbox");
+  const recent = await col.where("phone", "==", d.phone).get();
+  if (recent.docs.some((x) => x.data().kind === "wholesale" && Date.now() - (x.data().at || 0) < 30 * 60000)) return { ok: true };
+  await col.add({
+    at: Date.now(), kind: "wholesale", from: "", phone: d.phone, name: d.name,
+    subject: `Wholesale tasting request: ${d.business}`,
+    text: `Wholesale tasting request from the website.\n\nBusiness: ${d.business}\nName: ${d.name}\nPhone: ${d.phone}\n\nCall or text them to set up a tasting.`,
+    files: [], spam: false, status: "new", replies: [],
+  });
+  await push.notify("inbox", `🥯 Wholesale: ${d.business}`, `${d.name} · ${d.phone} wants a tasting`, "/app.html?go=inbox").catch(() => {});
+  return { ok: true };
+}
+
+module.exports = { vendorOrder, popupForecast, ratingBlock, rate, feedbackNote, inquiry, wholesale, inquiryFollowups, cateringThanks, weeklyBuild, weeklyHtml, weeklySend, GrowthError };

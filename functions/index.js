@@ -452,13 +452,13 @@ exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "{{brand.ti
 });
 
 // 18) Growth: catering inquiries (public), team phone alerts, Google Business Profile connect.
-const PUBLIC_GROWTH = new Set(["addr", "rate", "voucherInfo", "giftBalance", "giftStatus", "giftPromo", "groupView", "groupPaid", "voucherRedeem", "giftBuy", "groupCreate", "groupAdd", "groupRemove", "groupCheckout", "inquiry", "feedback"]);
+const PUBLIC_GROWTH = new Set(["addr", "rate", "voucherInfo", "giftBalance", "giftStatus", "giftPromo", "groupView", "groupPaid", "voucherRedeem", "giftBuy", "groupCreate", "groupAdd", "groupRemove", "groupCheckout", "inquiry", "wholesale", "feedback"]);
 exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }, async (req, res) => {
   const b = req.method === "GET" ? req.query : (req.body || {});
   try {
     if (PUBLIC_GROWTH.has(b.action) && !(await rl.allow(req, "growth." + b.action))) return tooMany(res);
     // Spam trap: the inquiry and feedback forms have a hidden "website" box people never see; bots fill it in.
-    if ((b.action === "inquiry" || b.action === "feedback") && String(b.website || "").trim()) return res.json({ ok: true });
+    if ((b.action === "inquiry" || b.action === "wholesale" || b.action === "feedback") && String(b.website || "").trim()) return res.json({ ok: true });
     if (b.action === "addr") return res.json(await require("./places").autocomplete(b).catch(() => ({ items: [] })));
     if (b.action === "gbpCallback") {
       try { await gbp.callback(req.query); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=connected"); }
@@ -480,6 +480,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "groupRemove") return res.json(await groups.remove(b));
     if (b.action === "groupCheckout") return res.json(await groups.checkout(b));
     if (b.action === "inquiry") return res.json(await growth.inquiry(b));
+    if (b.action === "wholesale") return res.json(await growth.wholesale(b));
     if (b.action === "feedback") return res.json(await growth.feedbackNote(b));
     const who = await team.caller(req);
     if (!who) return res.status(401).json({ error: "Please sign in again." });
@@ -603,7 +604,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "aiAsk") { try { return res.json(await require("./aiteam").ask(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
     if (b.action === "aiDigestNow") return res.json(await require("./aiteam").sendDigest());
     if (b.action === "inboxStatus") return res.json(await require("./inbox").status());
-    if (b.action === "inboxReply") return res.json(await require("./inbox").reply(b, who));
+    if (b.action === "inboxReply") { try { return res.json(await require("./inbox").reply(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
     if (b.action === "inboxSet") return res.json(await require("./inbox").setStatus(b, who));
     if (b.action === "inboxDelete") return res.json(await require("./inbox").remove(b));
     if (b.action === "inboxFile") return res.json(await require("./inbox").attachment(b));
