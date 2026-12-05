@@ -8,7 +8,7 @@ fetch(`${cfg.functionsBase}/rewards`, { method: "POST", headers: { "Content-Type
   .then((r) => r.json()).then((o) => { const el = document.getElementById("appPromo"); if (el && o.live) el.hidden = false; }).catch(() => {});
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ["setup", "attract", "menu", "checkout", "qr", "done"];
+const SCREENS = ["setup", "attract", "menu", "checkout", "qr", "term", "done"];
 
 const S = {
   location: read("kiosk-location", null),
@@ -23,6 +23,9 @@ const S = {
   payments: null,
   paying: false,
   link: null,       // { linkId, orderId } while a QR payment is open
+  terminal: false,  // a Square Terminal is paired for this location
+  termDownUntil: 0, // the reader didn't answer: skip it for a while
+  term: null,       // { checkoutId, name } while the reader has the payment
 };
 let gift = null; // gift card box (set up below)
 
@@ -119,6 +122,7 @@ async function goAttract() {
     S.menu = await api(`kioskMenu?loc=${encodeURIComponent(S.location.id)}`);
     S.cat = (S.menu.categories[0] || {}).id || null;
     $("startOrder").disabled = false;
+    api("kioskCheckout", { action: "terminalOn", locationId: S.location.id }).then((r) => { S.terminal = !!r.terminal; }).catch(() => {});
   } catch (e) {
     $("attractMsg").textContent = "Menu is loading… please ask a team member if this doesn't go away.";
     $("startOrder").disabled = true;
@@ -134,6 +138,7 @@ $("attract").addEventListener("click", (e) => { if (e.target.closest("#attractLo
 
 function resetOrder() {
   if (S.link) cancelQr();
+  if (S.term) cancelTerm();
   try { $("custPhone").value = ""; rewards.reset(); } catch (e) { /* not ready yet */ }
   S.cart = [];
   S.sheet = null;
@@ -349,6 +354,10 @@ function drawTotals() {
   $("payBtn").classList.toggle("hide", !cardOn);
   $("payBtn").className = (g.on ? "primary big" : "phonepay big") + (cardOn ? "" : " hide");
   $("cardModeBtn").style.display = cardOn ? "none" : "";
+  // Card reader first when it's here; phone pay and card on screen stay as backups.
+  const termOn = termReady() && !g.on && !cardOn;
+  $("termPayBtn").style.display = termOn ? "" : "none";
+  if (!g.on) $("phonePayBtn").className = termOn ? "phonepay big" : "primary big";
 }
 
 $("tips").addEventListener("click", (e) => {
@@ -361,6 +370,7 @@ $("tips").addEventListener("click", (e) => {
 function setPayButton(on) {
   $("payBtn").disabled = !on || S.paying;
   $("phonePayBtn").disabled = !S.quote || S.paying;
+  $("termPayBtn").disabled = !S.quote || S.paying;
   if (!S.quote) $("payBtn").textContent = "Pay";
 }
 
@@ -505,6 +515,88 @@ async function cancelQr() {
 $("qrCancel").addEventListener("click", async () => {
   await cancelQr();
   goCheckout();
+});
+
+// ---------- pay on the Square Terminal ----------
+// If the reader doesn't pick up the payment (off, dead battery, left at home), the kiosk
+// goes back to phone pay / card on screen and skips the reader for 10 minutes.
+let termTimer = null, termStarted = 0, termSeen = false;
+function termReady() { return S.terminal && Date.now() > S.termDownUntil; }
+function backToCheckout(msg) {
+  clearTimeout(termTimer);
+  S.term = null;
+  S.paying = false;
+  show("checkout");
+  drawTotals();
+  setPayButton(!!S.card);
+  $("payError").textContent = msg || "";
+}
+function termFail(msg) {
+  S.termDownUntil = Date.now() + 10 * 60000;
+  backToCheckout(msg + " Please pay on your phone or with a card on this screen.");
+}
+$("termPayBtn").addEventListener("click", async () => {
+  if (S.paying || !S.quote) return;
+  const name = $("custName").value.trim() || "Guest";
+  if (rewards.problem()) { $("payError").textContent = rewards.problem(); return; }
+  S.paying = true;
+  setPayButton(false);
+  $("payError").textContent = "";
+  $("termTotal").textContent = ui.fmt(S.quote.total);
+  $("termMsg").textContent = "Sending to the card reader…";
+  show("term");
+  try {
+    const r = await api("kioskCheckout", {
+      action: "terminalStart", locationId: S.location.id, cart: cartPayload(), name, key: newKey(), rewards: rewards.payload(),
+    });
+    S.term = { checkoutId: r.checkoutId, name: r.name };
+    termStarted = Date.now();
+    termSeen = false;
+    pollTerm();
+  } catch (e) {
+    termFail("The card reader isn't available right now.");
+  }
+});
+async function pollTerm() {
+  clearTimeout(termTimer);
+  if (S.screen !== "term" || !S.term) return;
+  try {
+    const st = await api("kioskCheckout", { action: "terminalStatus", locationId: S.location.id, checkoutId: S.term.checkoutId });
+    if (st.status === "COMPLETED") {
+      const name = S.term.name;
+      S.term = null;
+      S.paying = false;
+      return showDone({ name, orderNumber: st.orderNumber });
+    }
+    if (st.status === "IN_PROGRESS" && !termSeen) { termSeen = true; $("termMsg").textContent = "Follow the steps on the card reader."; }
+    if (st.status === "CANCELED") {
+      if (!termSeen) return termFail("The card reader didn't respond.");
+      return backToCheckout("Payment canceled. Try again or pay another way.");
+    }
+    if (st.status === "PENDING" && !termSeen && Date.now() - termStarted > 20000) {
+      await cancelTerm(true);
+      return termFail("The card reader didn't respond.");
+    }
+  } catch (e) { /* keep trying */ }
+  termTimer = setTimeout(pollTerm, 1500);
+}
+// Returns true if the payment went through before the cancel landed.
+async function cancelTerm(quiet) {
+  clearTimeout(termTimer);
+  const t = S.term;
+  if (!t) return false;
+  try { await api("kioskCheckout", { action: "terminalCancel", locationId: S.location.id, checkoutId: t.checkoutId }); } catch (e) {}
+  try {
+    const st = await api("kioskCheckout", { action: "terminalStatus", locationId: S.location.id, checkoutId: t.checkoutId });
+    if (st.status === "COMPLETED" && !quiet) { S.term = null; S.paying = false; showDone({ name: t.name, orderNumber: st.orderNumber }); return true; }
+  } catch (e) {}
+  S.term = null;
+  return false;
+}
+$("termCancel").addEventListener("click", async () => {
+  $("termMsg").textContent = "Canceling…";
+  if (await cancelTerm()) return;
+  backToCheckout("");
 });
 
 // ---------- done ----------
