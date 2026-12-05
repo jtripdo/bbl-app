@@ -388,9 +388,10 @@ async function decide(b, who) {
   if (x.kind === "ig") {
     const caption = clean(b.caption ?? x.caption, 2200);
     const postAt = Math.max(Number(b.postAt) || x.postAt || 0, Date.now() + 5 * 60000);
-    const image = b.image ? String(b.image) : x.imgUrl ? await jpegFrom(x.imgUrl) : "";
-    if (!image) throw new MktError("Add a photo for this post first.");
-    const r = await require("./insta").save({ caption, image, postAt }, who);
+    const videoId = b.videoId ? clean(b.videoId, 40) : "";
+    const image = videoId ? "" : b.image ? String(b.image) : x.imgUrl ? await jpegFrom(x.imgUrl) : "";
+    if (!image && !videoId) throw new MktError("Add a photo or video for this post first.");
+    const r = await require("./insta").save(videoId ? { caption, videoId, postAt } : { caption, image, postAt }, who);
     await ref.update({ status: "approved", caption, postAt, igPostId: r.id, decidedBy: who.name || "", decidedAt: Date.now() });
   } else if (x.kind === "special") {
     const startMs = Math.max(Number(b.startMs) || x.startMs || 0, Date.now());
