@@ -6,7 +6,7 @@ const TEAM=[
  ['Agent Manager','Checks every proposal before you see it'],
  ['General Manager','Operations, priorities, settling conflicts'],['Financial Director','Sales, food cost, labor, pricing, cash'],
  ['Marketing Director','Campaigns, promos, rewards, SEO, local'],['Social Media Manager','Content calendar, post drafts, trends'],
- ['Public Relations Agent','Local news, food writers, TV, awards'],['Catering Sales Manager','Leads, quotes, follow-ups, offices'],
+ ['Public Relations Manager','Press pitches, media list, story ideas, awards, press kit'],['Catering Sales Manager','Leads, quotes, follow-ups, offices'],
  ['Food & Beverage Director','Menu mix, new items, specials, suppliers'],['Executive Chef','Recipes, consistency, prep, food safety'],
  ['Front of House Manager','Ordering flow, kiosk, reviews, service'],['Purchasing & Inventory','Vendor prices, pars, waste'],
  ['People & Training','Schedules, overtime, training cards'],['Compliance & Risk','Permits, inspections, deadlines'],
