@@ -115,7 +115,7 @@ function availability(loc, now = Date.now(), closed = []) {
   if (!openNow) {
     for (let i = 0; i < 15 && !nextOpen; i++) {
       const w = windowsForDay(periods, tz, now, i).find((x) => x.start > now);
-      if (w) nextOpen = (i === 0 ? "Today " : "") + label(w.start, tz, i !== 0);
+      if (w) nextOpen = i === 0 ? "Today " + label(w.start, tz) : i === 1 ? label(w.start, tz, true) : `${dayLabel(w.start, tz)}, ${label(w.start, tz)}`;
     }
   }
 
