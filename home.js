@@ -4,6 +4,8 @@ import { getFirestore, collection, query, where, getDocs } from "https://www.gst
 import { firebaseConfig } from "./kds-config.js";
 import { functionsBase } from "./kiosk-config.js";
 import { renderSpecial, renderInstagram } from "./special.js";
+import { closedDates, closedEvent, mountClosedNotice } from "./closed.js";
+mountClosedNotice();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
@@ -26,10 +28,11 @@ async function nextPopup() {
   try {
     const db = getFirestore(getApps()[0] || initializeApp(firebaseConfig));
     const snap = await getDocs(query(collection(db, "events"), where("popup", "==", true)));
+    const CLOSED = (await closedDates()).dates;
     const n = new Date();
     const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
     const next = snap.docs.map((d) => d.data())
-      .filter((e) => e.active !== false && notOver(e, today))
+      .filter((e) => e.active !== false && notOver(e, today) && !closedEvent(e, CLOSED))
       .sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0];
     if (!next) return;
     const [y, m, d] = next.date.split("-").map(Number);

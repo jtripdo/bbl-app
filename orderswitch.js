@@ -1,5 +1,5 @@
 // Team app: one switch to turn website ordering on or off (managers). Also per location.
-import {$,esc,growthApi} from './core.js';
+import {$,esc,growthApi,db,doc,getDoc,setDoc,serverTimestamp,today,dlabel,S} from './core.js';
 
 export function mountOrderSwitch(el){
   if(!el)return;
@@ -32,5 +32,35 @@ export function mountOrderSwitch(el){
     if(e.target.id==='osMsgSave'){save({message:$('#osMsg').value},'Message saved.');}
   };
   el.onchange=e=>{const id=e.target.dataset&&e.target.dataset.loc;if(id)save({locationId:id,locationOn:e.target.checked},'Saved.');};
-  growthApi('orderingGet').then(r=>{st=r;draw();}).catch(()=>{el.innerHTML='';});
+  growthApi('orderingGet').then(r=>{st=r;draw();mountClosedDays(el);}).catch(()=>{el.innerHTML='';});
+}
+
+// Counter closed days: online ordering skips them, the Pasta Packs dates drop off the pop-up calendar,
+// and the website shows a notice. Past days clear themselves.
+function mountClosedDays(host){
+  const box=document.createElement('div');box.className='card';box.style.marginBottom='12px';
+  host.after(box);
+  let dates=[],note='';
+  const ref=doc(db,'site','closed');
+  const draw=(msg='')=>{
+    const up=dates.filter(d=>d>=today()).sort();
+    box.innerHTML=`<b>Counter closed days</b>
+      <div class="small mut" style="margin:2px 0 10px">Online ordering skips these days, Pasta Packs drops off the pop-up calendar, and the website shows a notice. Turns back on by itself after.</div>
+      ${up.length?up.map(d=>`<span style="display:inline-flex;align-items:center;gap:6px;background:#ef8a6f22;border:1px solid #ef8a6f;border-radius:999px;padding:6px 12px;margin:0 6px 6px 0">${esc(dlabel(d))}<button data-rm="${d}" aria-label="Remove" style="background:none;border:0;color:inherit;font-size:18px;line-height:1;cursor:pointer">×</button></span>`).join(''):'<div class="small good" style="margin-bottom:8px">No closed days coming up.</div>'}
+      <div style="display:flex;gap:8px;margin-top:6px"><input type="date" id="cdDate" min="${today()}" style="flex:1"><button class="btn" id="cdAdd">Close this day</button></div>
+      <input id="cdNote" maxlength="120" placeholder="Optional note, e.g. Back next weekend!" value="${esc(note)}" style="margin-top:8px">
+      <div class="small" id="cdMsg">${msg}</div>`;
+  };
+  const save=async(ok)=>{
+    dates=[...new Set(dates)].filter(d=>d>=today()).sort();
+    note=($('#cdNote')||{}).value?.trim()||note;
+    try{await setDoc(ref,{dates,note,at:serverTimestamp(),by:S.me||''});draw(`<span class="good">${ok}</span>`);}
+    catch(e){draw(`<span class="bad">${esc(e.message)}</span>`);}
+  };
+  box.onclick=e=>{
+    if(e.target.id==='cdAdd'){const v=$('#cdDate').value;if(!v)return;dates.push(v);save('Closed '+dlabel(v)+'.');}
+    const rm=e.target.dataset&&e.target.dataset.rm;if(rm){dates=dates.filter(d=>d!==rm);save('Reopened '+dlabel(rm)+'.');}
+  };
+  box.onchange=e=>{if(e.target.id==='cdNote'){note=e.target.value.trim();save('Note saved.');}};
+  getDoc(ref).then(d=>{if(d.exists()){dates=d.data().dates||[];note=d.data().note||'';}draw();}).catch(()=>draw());
 }

@@ -2,6 +2,7 @@
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { firebaseConfig } from "./kds-config.js";
+import { closedDates, closedEvent } from "./closed.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let dbi;
@@ -111,7 +112,8 @@ export async function getNextPopup() {
   try {
     const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const snap = await getDocs(query(collection(db(), "events"), where("popup", "==", true)));
-    return snap.docs.map((x) => x.data()).filter((e) => e.active !== false && notOver(e, key)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0] || null;
+    const CL = (await closedDates()).dates;
+    return snap.docs.map((x) => x.data()).filter((e) => e.active !== false && notOver(e, key) && !closedEvent(e, CL)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0] || null;
   } catch (e) { return null; }
 }
 
@@ -120,7 +122,8 @@ export async function getPopups() {
   try {
     const d = new Date(), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const snap = await getDocs(query(collection(db(), "events"), where("popup", "==", true)));
-    return snap.docs.map((x) => x.data()).filter((e) => e.active !== false && notOver(e, key)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+    const CL = (await closedDates()).dates;
+    return snap.docs.map((x) => x.data()).filter((e) => e.active !== false && notOver(e, key) && !closedEvent(e, CL)).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
   } catch (e) { return null; }
 }
 

@@ -1,4 +1,6 @@
 import { functionsBase, squareApplicationId } from "./kiosk-config.js";
+import { mountClosedNotice } from "./closed.js";
+mountClosedNotice();
 import * as ui from "./kiosk-ui.js";
 import { mountRewards } from "./rewards-ui.js";
 import { inApp, appAcct, mountTabBar } from "./appbar.js";

@@ -55,7 +55,7 @@ function label(ts, tz, withDay) {
 }
 
 // Open windows (UTC ms) for the local day that is `offsetDays` from today.
-function windowsForDay(periods, tz, now, offsetDays) {
+function windowsForDayRaw(periods, tz, now, offsetDays) {
   const today = parts(now, tz);
   const base = Date.UTC(today.y, today.m - 1, today.d) + offsetDays * 86400000;
   const day = new Date(base);
@@ -75,9 +75,12 @@ function windowsForDay(periods, tz, now, offsetDays) {
 }
 
 // What a customer can do at this location right now.
-function availability(loc, now = Date.now()) {
+function availability(loc, now = Date.now(), closed = []) {
   const tz = loc.timezone || "{{brand.timezone}}";
   const periods = (loc.business_hours && loc.business_hours.periods) || [];
+  // Days the owners marked closed (team app → Online ordering → Closed days) are skipped.
+  const dk = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(t));
+  const windowsForDay = (p, z, n, i) => windowsForDayRaw(p, z, n, i).filter((w) => !closed.includes(dk(w.start)));
   const today = windowsForDay(periods, tz, now, 0);
   // Late-night windows that started yesterday and are still going.
   const spill = windowsForDay(periods, tz, now, -1).filter((w) => w.end > now);
@@ -99,7 +102,7 @@ function availability(loc, now = Date.now()) {
   // Closed for the rest of today: let people pre-order for the next open day (within a week).
   let aheadDay = "";
   if (!slots.length) {
-    for (let i = 1; i < 8 && !slots.length; i++) {
+    for (let i = 1; i < 15 && !slots.length; i++) {
       for (const w of windowsForDay(periods, tz, now, i)) {
         let t = Math.ceil(Math.max(w.start, now + PREP_MIN * 60000) / step) * step;
         for (; t < w.end; t += step) slots.push({ at: t, label: label(t, tz) });
@@ -110,7 +113,7 @@ function availability(loc, now = Date.now()) {
 
   let nextOpen = "";
   if (!openNow) {
-    for (let i = 0; i < 8 && !nextOpen; i++) {
+    for (let i = 0; i < 15 && !nextOpen; i++) {
       const w = windowsForDay(periods, tz, now, i).find((x) => x.start > now);
       if (w) nextOpen = (i === 0 ? "Today " : "") + label(w.start, tz, i !== 0);
     }
@@ -132,8 +135,21 @@ function availability(loc, now = Date.now()) {
 
 // ---------- Pop-ups: hours come from the pop-up calendar in the BBL app ----------
 let evCache = { at: 0, list: [] };
+// Closed days: public doc site/closed {dates:["YYYY-MM-DD"], note}, set from the team app.
+let closedCache = { at: 0, dates: [] };
+async function closedDates() {
+  if (Date.now() - closedCache.at < 60000) return closedCache.dates;
+  const { getFirestore } = require("firebase-admin/firestore");
+  const d = await getFirestore().collection("site").doc("closed").get().catch(() => null);
+  const dates = (d && d.exists && Array.isArray(d.data().dates)) ? d.data().dates.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)) : [];
+  closedCache = { at: Date.now(), dates };
+  return dates;
+}
+const atCounter = (e) => /pasta\s*packs|4334\s+s\.?\s+manhattan/i.test(`${e.location || ""} ${e.title || ""}`);
+
 async function popupEvents() {
-  if (Date.now() - evCache.at < 60000) return evCache.list;
+  const closed = await closedDates().catch(() => []);
+  if (Date.now() - evCache.at < 60000) return evCache.list.filter((e) => !(closed.includes(e.date) && atCounter(e)));
   const { getFirestore } = require("firebase-admin/firestore");
   const snap = await getFirestore().collection("events").where("popup", "==", true).get();
   evCache = {
@@ -141,7 +157,7 @@ async function popupEvents() {
     list: snap.docs.map((d) => d.data())
       .filter((e) => e.active !== false && e.preorder !== false && /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") && /^\d{1,2}:\d{2}$/.test(e.time || "")),
   };
-  return evCache.list;
+  return evCache.list.filter((e) => !(closed.includes(e.date) && atCounter(e)));
 }
 
 function dayLabel(ts, tz) {
@@ -279,7 +295,7 @@ async function availabilityFor(loc) {
       pauseMessage: sw.message || "Online ordering is paused right now. Come see us in person!" };
   }
   if (loc.id === POP_UPS) return popupAvailability(loc, await popupEvents().catch(() => []), Date.now(), await fullSlots().catch(() => ({})));
-  return availability(loc);
+  return availability(loc, Date.now(), await closedDates().catch(() => []));
 }
 
 // ---------- Square location details ----------

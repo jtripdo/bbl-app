@@ -1,11 +1,11 @@
 // Home screen "Today" card: what's happening today, at a glance, the moment the app opens.
-import {db,S,esc,sub,today,dd,t12,collection,onSnapshot,query,where} from './core.js';
+import {db,S,esc,sub,today,dd,t12,collection,onSnapshot,query,where,doc} from './core.js';
 import {icon} from './icons.js';
 
 export function mountBrief(el,canSee){
   if(!el)return;
   const t=today();
-  let events=[],quotes=[],cal=[],mail=0;
+  let events=[],quotes=[],cal=[],mail=0,closedToday=false;
   const day=new Date().getDay(),weekend=day===0||day===6;
 
   const nowHM=()=>{const n=new Date();return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;};
@@ -14,8 +14,8 @@ export function mountBrief(el,canSee){
   const draw=()=>{
     if(!document.body.contains(el))return;
     const rows=[];
-    if(weekend&&nowHM()<'10:30')rows.push({ic:'sun',main:'Counter open 7–10:30 AM',sub:'Inside Pasta Packs',go:'today'});
-    events.filter(e=>live(e.time,e.endTime,3)).forEach(e=>rows.push({ic:'calendar',time:e.time,main:e.title,sub:e.location||(e.popup?'Pop-up':''),go:'events'}));
+    if(weekend&&!closedToday&&nowHM()<'10:30')rows.push({ic:'sun',main:'Counter open 7–10:30 AM',sub:'Inside Pasta Packs',go:'today'});
+    events.filter(e=>live(e.time,e.endTime,3)&&!(closedToday&&/pasta\s*packs/i.test(`${e.location||''} ${e.title||''}`))).forEach(e=>rows.push({ic:'calendar',time:e.time,main:e.title,sub:e.location||(e.popup?'Pop-up':''),go:'events'}));
     quotes.filter(q=>live(q.time,'',1)).forEach(q=>rows.push({ic:'chef',time:q.time,main:`Catering: ${q.company||q.name||'order'}`,
       sub:`${q.people?q.people+' people · ':''}${q.method==='delivery'?'Delivery':'Pickup'}${q.status==='paid'?'':' · not paid yet'}`,go:'boquote',warn:q.status!=='paid'}));
     cal.filter(c=>c.allDay||!c.start||(c.endDate&&c.endDate>t)||live(c.start,c.end,1)).forEach(c=>rows.push({ic:'users',time:c.allDay?'':c.start,main:`${(c.who||'').split(' ')[0]}: ${c.title}`,sub:c.allDay||!c.start?'All day':'',go:'ownercal'}));
@@ -32,6 +32,7 @@ export function mountBrief(el,canSee){
   draw();
   const tick=setInterval(()=>{if(!document.body.contains(el))return clearInterval(tick);draw();},60000);
   const skip=()=>{};
+  sub(onSnapshot(doc(db,'site','closed'),d=>{closedToday=d.exists()&&(d.data().dates||[]).includes(t);draw();},skip));
   sub(onSnapshot(query(collection(db,'events'),where('date','==',t)),s=>{events=s.docs.map(dd).filter(e=>e.active!==false);draw();},skip));
   if(canSee('backoffice'))sub(onSnapshot(query(collection(db,'quotes'),where('date','==',t)),s=>{quotes=s.docs.map(dd).filter(q=>!q.archived&&q.status!=='paid'&&q.status!=='cancelled');draw();},skip));
   if(canSee('ownercal'))sub(onSnapshot(collection(db,'ownerCal'),s=>{cal=s.docs.map(dd).filter(c=>c.date&&c.date<=t&&(c.endDate||c.date)>=t);draw();},skip));
