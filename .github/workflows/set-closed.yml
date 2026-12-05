@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Install
-        run: cd functions && npm ci --omit=dev --no-audit --no-fund
+        run: cd functions && npm install --omit=dev --no-audit --no-fund firebase-admin
       - name: Sign in to Google
         env:
           SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
