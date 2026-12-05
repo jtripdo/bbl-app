@@ -27,4 +27,5 @@ jobs:
           PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           DATES: ${{ inputs.dates }}
           NOTE: ${{ inputs.note }}
-        run: cd functions && node ../scripts/set-closed.cjs
+          NODE_PATH: ${{ github.workspace }}/functions/node_modules
+        run: node scripts/set-closed.cjs
