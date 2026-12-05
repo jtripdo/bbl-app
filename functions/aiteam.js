@@ -148,7 +148,20 @@ async function decide(b, who) {
   else if (b.decision === "golive") { if (c.status !== "live" || !c.prUrl) throw new Error("Nothing is ready to go live."); await ref.update({ goLive: true, goLiveBy: by, goLiveAt: Date.now(), techNote: `${c.techNote ? c.techNote + " · " : ""}Going live within 30 minutes…` }); }
   else if (b.decision === "finalok") { if (c.status !== "final") throw new Error("Nothing is waiting for a final OK."); await ref.update({ status: "approved", finalOkBy: by, finalOkAt: Date.now(), finalOk: true }); }
   else throw new Error("Unknown choice.");
+  // Approved / final-OK / changes-asked cards go to the AI Team's work queue right away
+  // (an email the hourly worker picks up), instead of waiting for the next morning's run.
+  if ((b.decision === "approve" && c.kind !== "info") || b.decision === "finalok" || b.decision === "changes") {
+    await sendWork(ref.id).catch(() => {});
+  }
   return { ok: true };
+}
+async function sendWork(id) {
+  const s = await db().collection("aiCards").doc(id).get();
+  if (!s.exists || !OWNERS_TO[0]) return;
+  const card = { id, ...s.data() };
+  const html = mail.layout("AI Team work", `<p>${mail.esc(card.title || "A card")} was just ${card.status === "changes" ? "sent back with changes" : "approved"}. The AI Team picks this up within the hour.</p>
+    <pre style="font-size:9px;color:#999;white-space:pre-wrap;word-break:break-all">BBL-WORK-BEGIN${Buffer.from(JSON.stringify(card)).toString("base64")}BBL-WORK-END</pre>`);
+  await mail.send(OWNERS_TO[0], `BBL AI Team work · ${id}`, html, "internal");
 }
 async function ask(b, who) {
   const q = String(b.q == null ? "" : b.q).replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 2000);
