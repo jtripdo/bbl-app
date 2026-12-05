@@ -604,6 +604,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (/^ai[A-Z]/.test(String(b.action || "")) && who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." });
     if (b.action === "aiDecide") { try { return res.json(await require("./aiteam").decide(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
     if (b.action === "aiAsk") { try { return res.json(await require("./aiteam").ask(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
+    if (b.action === "aiPolish") { try { return res.json(await require("./aiteam").polish(b)); } catch (e) { return res.status(400).json({ error: e.message }); } }
     if (b.action === "aiDigestNow") return res.json(await require("./aiteam").sendDigest());
     if (b.action === "inboxStatus") return res.json(await require("./inbox").status());
     if (b.action === "inboxReply") { try { return res.json(await require("./inbox").reply(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
