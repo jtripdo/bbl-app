@@ -13,13 +13,13 @@ const TEAM=[
  ['Franchise Development','The franchise roadmap'],
  ['Tech crew + QA','Carries out approved cards, checks results'],
 ];
-const LABEL={waiting:'Waiting for you',changes:'Changes asked',approved:'Approved: in the work queue',final:'Final OK needed',live:'Ready to go live',done:'Done',rejected:'Rejected'};
+const LABEL={waiting:'Waiting for you',changes:'Changes asked',approved:'Approved: the team starts within the hour',final:'Final OK needed',live:'Ready to go live',done:'Done',rejected:'Rejected'};
 const KIND={app:'Change in the app',code:'New code',public:'Public (post, email, pitch)',info:'Info / advice'};
 const when=t=>t?new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}):'';
 
 export function showAiTeam(){
   let tab='approve',cards=[],asks=[],st={};
-  setView(topbar('AI Team')+`<div id="aiPage"><p class="mut small">Your AI team studies BBL's numbers every morning and sends ideas here. Nothing changes until you or Noel approve the card.</p>
+  setView(topbar('AI Team')+`<div id="aiPage"><p class="mut small">Your AI team studies BBL's numbers every morning and sends ideas here. Nothing changes until you or Noel approve the card. Once you approve, the team starts on it within the hour.</p>
    <div id="aiStatus"></div>
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0" id="aiTabs"></div><div id="aiBody"></div></div>`);
   const draw=()=>{
