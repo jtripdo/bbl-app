@@ -620,6 +620,11 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "aiPolish") { try { return res.json(await require("./aiteam").polish(b)); } catch (e) { return res.status(400).json({ error: e.message }); } }
     if (b.action === "aiDigestNow") return res.json(await require("./aiteam").sendDigest());
     if (b.action === "inboxStatus") return res.json(await require("./inbox").status());
+    if (b.action === "draftSend" || b.action === "draftDelete") {
+      if (!mgr) return res.status(403).json({ error: "Only managers can send pitches." });
+      try { return res.json(b.action === "draftSend" ? await require("./drafts").send(b, who) : await require("./drafts").remove(b)); }
+      catch (e) { return res.status(400).json({ error: e.message }); }
+    }
     if (b.action === "inboxReply") { try { return res.json(await require("./inbox").reply(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
     if (b.action === "inboxSet") return res.json(await require("./inbox").setStatus(b, who));
     if (b.action === "inboxDelete") return res.json(await require("./inbox").remove(b));

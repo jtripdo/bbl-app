@@ -195,4 +195,4 @@ Owner's note:
   return { text: String(out || "").replace(/\r/g, "").trim().slice(0, 2000) };
 }
 
-module.exports = { sendDigest, digestData, inbound, decide, ask, polish, TEAM_ADDR, STATUSES };
+module.exports = { sendDigest, digestData, inbound, decide, ask, polish, fromAllowed, TEAM_ADDR, STATUSES };
