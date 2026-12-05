@@ -15,5 +15,6 @@ const db = admin.firestore();
   }
   const dr = await db.collection("drafts").get();
   console.log(`drafts: ${dr.size} (waiting: ${dr.docs.filter((d) => d.data().status === "draft").length})`);
+  console.log("draftsInbound:", JSON.stringify((await db.collection("settings").doc("draftsInbound").get()).data() || null));
   for (const [u, n] of Object.entries(count)) if (!staff.docs.some((s) => s.id === u)) console.log(`dates from unknown uid ${u.slice(0, 6)}: ${n}`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
