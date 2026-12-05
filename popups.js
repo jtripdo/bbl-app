@@ -1,6 +1,8 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { firebaseConfig } from "./kds-config.js";
+import { closedDates, closedEvent, mountClosedNotice } from "./closed.js";
+mountClosedNotice();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
@@ -44,10 +46,11 @@ const CLOCK = `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true
 // ---------- data: events marked "Show on website" in the BBL app ----------
 async function load() {
   try {
-    const db = getFirestore(initializeApp(firebaseConfig));
+    const db = getFirestore(getApps()[0] || initializeApp(firebaseConfig));
     const snap = await getDocs(query(collection(db, "events"), where("popup", "==", true)));
+    const CL = (await closedDates()).dates;
     S.events = snap.docs.map((d) => d.data())
-      .filter((e) => e.active !== false && /^\d{4}-\d{2}-\d{2}$/.test(e.date || ""))
+      .filter((e) => e.active !== false && /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") && !closedEvent(e, CL))
       .map((e) => ({ date: e.date, title: e.title || "Pop-up", place: e.location || "", time: e.time || "", endTime: e.endTime || "", preorder: e.preorder !== false }))
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     addStructuredData();
