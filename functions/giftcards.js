@@ -510,4 +510,27 @@ async function summary() {
   return { outstanding: out, sold, count, bonusOut, bonusGiven, bonusCount, recent, promo: await promoGet() };
 }
 
-module.exports = { promoPublic, promoGet, promoSet, GiftError, buy, onOrder, sendDue, purchaseStatus, balance, payOrderOnline, payOrderKiosk, wallet, walletBalance, addToWallet, sendFromWallet, lookup, useAtCounter, sellAtCounter, adjust, resend, summary };
+
+// Kiosk + card reader: hold the gift card part on the order now, the reader pays the rest,
+// then splitFinish pays the order with both. splitUndo cancels and puts the gift money back.
+async function splitHold({ order, code, phone, key, locationId }) {
+  const src = phone ? { phone } : { code: parseCode(code) };
+  const total = Number(order.total_money.amount);
+  const bal = await srcBalance(src);
+  const giftPart = Math.min(bal, total);
+  if (!(giftPart > 0)) throw new GiftError("This gift card has no balance left.");
+  const { amt, parts } = await srcTake(src, giftPart, "kiosk", order.id);
+  try {
+    const ids = await giftPays(order.id, locationId, src, parts, 0, key);
+    return { ids, parts, giftPaid: amt, rest: total - amt, left: bal - amt };
+  } catch (e) { await srcGiveBack(parts, "kiosk payment failed"); throw e; }
+}
+async function splitFinish(orderId, ids, key) {
+  await square("POST", `/orders/${encodeURIComponent(orderId)}/pay`, { idempotency_key: `${key}-po`, payment_ids: ids });
+}
+async function splitUndo(ids, parts) {
+  for (const id of ids || []) await square("POST", `/payments/${encodeURIComponent(id)}/cancel`, {}).catch(() => {});
+  await srcGiveBack(parts, "kiosk payment canceled");
+}
+
+module.exports = { promoPublic, promoGet, promoSet, GiftError, buy, onOrder, sendDue, purchaseStatus, balance, payOrderOnline, payOrderKiosk, splitHold, splitFinish, splitUndo, wallet, walletBalance, addToWallet, sendFromWallet, lookup, useAtCounter, sellAtCounter, adjust, resend, summary };
