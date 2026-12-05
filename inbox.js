@@ -1,13 +1,13 @@
 // Inbox: emails to {{brand.email}} land here (not in anyone's personal mailbox).
 // Read them, reply from the business address, turn a catering inquiry into a quote, mark done.
-import {overlay,db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi,query,orderBy,limit} from './core.js';
+import {overlay,db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi,query,orderBy,limit,where} from './core.js';
 const linkify=(t)=>esc(t).replace(/https?:\/\/[^\s<>"')]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 const when=t=>{const d=new Date(t),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([], {month:'short',day:'numeric'});};
 const CATER=/cater|event|party|wedding|shower|office|lunch|breakfast|brunch|guests|people|headcount|quote|order for/i;
 
 export function showInbox(){
-  let tab='new',list=[],sent=null;
+  let tab='new',list=[],sent=null,drafts=[];
   setView(topbar('Inbox')+`<div id="ibPage"><p class="mut small">Emails to <b>{{brand.email}}</b>. They come here instead of anyone's personal inbox. Reply right from here, and it sends from {{brand.email}}.</p>
   <div id="ibSetup"></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0" id="ibTabs"></div>
@@ -15,8 +15,9 @@ export function showInbox(){
   growthApi('inboxStatus').then(r=>{if(!r.on)$('#ibSetup').innerHTML=`<div class="card small" style="border:2px solid var(--acc,#F4B931)"><b>Almost ready.</b> New emails start showing up here once email setup finishes (Brevo is still verifying). You'll get a phone alert when it's on.</div>`;}).catch(()=>{});
   const draw=()=>{
     const n=k=>list.filter(e=>e.status===k).length;
-    $('#ibTabs').innerHTML=[['new',`New (${n('new')})`],['done','Done'],['spam',`Spam${n('spam')?` (${n('spam')})`:''}`],['all','All'],['sent','Sent']].map(([k,l])=>`<button class="btn sm ${tab===k?'':'ghost'}" data-tab="${k}">${l}</button>`).join('');
+    $('#ibTabs').innerHTML=[['new',`New (${n('new')})`],['done','Done'],['spam',`Spam${n('spam')?` (${n('spam')})`:''}`],['drafts',`Drafts${drafts.length?` (${drafts.length})`:''}`],['all','All'],['sent','Sent']].map(([k,l])=>`<button class="btn sm ${tab===k?'':'ghost'}" data-tab="${k}">${l}</button>`).join('');
     if(tab==='sent'){drawSent();return;}
+    if(tab==='drafts'){drawDrafts();return;}
     const rows=list.filter(e=>tab==='all'||e.status===tab).sort((a,b)=>b.at-a.at).slice(0,150);
     $('#ibList').innerHTML=rows.length?rows.map(e=>`<button class="card" data-open="${e.id}" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;${e.status==='new'?'box-shadow:inset 4px 0 0 var(--acc,#F4B931),var(--shadow)':''}">
       <div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.name||e.from)}</b><span class="mut small" style="white-space:nowrap">${when(e.at)}</span></div>
@@ -24,6 +25,42 @@ export function showInbox(){
       <div class="mut small" style="margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(e.text||'').replace(/\s+/g,' ').slice(0,140))}</div>
       <div class="small" style="margin-top:4px">${e.files&&e.files.length?`<span class="tag" style="background:#555">📎 ${e.files.length}</span> `:''}${e.quoteId?'<span class="tag">Quote reply</span> ':''}${(e.replies||[]).length?'<span class="tag" style="background:#3c8d5a">Replied</span>':''}</div></button>`).join(''):`<p class="mut center">${tab==='new'?'All caught up. 🎉':'Nothing here.'}</p>`;
   };
+  // Drafts: pitches the lead scan wrote. Review, edit, tap Send: it goes out from {{brand.email}}.
+  const drawDrafts=()=>{
+    const l=[...drafts].sort((a,b)=>b.at-a.at);
+    $('#ibList').innerHTML=l.length?`<p class="mut small" style="margin:0 0 8px">Pitches the lead scan wrote. Tap one to read, edit and send. They go out from {{brand.email}}, and replies come back here.</p>`+l.map(d=>`<button class="card" data-draft="${d.id}" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;box-shadow:inset 4px 0 0 var(--acc,#F4B931),var(--shadow)">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.org||d.toName||d.to)}</b><span class="mut small" style="white-space:nowrap">${when(d.at)}</span></div>
+      <div class="small" style="margin-top:2px">${esc(d.subject)}</div>
+      <div class="small" style="margin-top:4px"><span class="tag">${esc(d.category==='wholesale'?'Wholesale':d.category||'Catering')}</span></div></button>`).join(''):'<p class="mut center">No drafts waiting.</p>';
+  };
+  const openDraft=d=>{
+    const w=document.createElement('div');
+    w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:16px';
+    w.innerHTML=`<div style="max-width:560px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">Draft pitch</b><button class="link" data-x>Close</button></div>
+      <h2 style="margin:8px 0 2px">${esc(d.org||d.toName||'')}</h2>
+      <div class="small mut">To: ${esc([d.toName,d.to].filter(Boolean).join(' · '))}</div>
+      ${d.why?`<div class="small" style="margin-top:6px">${esc(d.why)}</div>`:''}
+      ${d.source?`<div class="small" style="margin-top:4px"><a href="${esc(d.source)}" target="_blank" rel="noopener">Where we found them ›</a></div>`:''}
+      <label class="small mut" style="display:block;margin-top:12px">Subject</label><input id="dSub" value="${esc(d.subject)}" maxlength="200">
+      <div id="dPrev" style="margin-top:10px"><iframe sandbox="" style="width:100%;height:420px;border:0;border-radius:12px;background:#fff" srcdoc="${esc('<base target=_blank><body style="font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1F1A14;margin:14px">'+(d.html||esc(d.text).replace(/\n/g,'<br>'))+'</body>')}"></iframe>
+        <button class="link" id="dEdit" style="margin-top:6px">Edit the words</button></div>
+      <div id="dEditBox" hidden><textarea id="dText" rows="14">${esc(d.text||'')}</textarea><p class="small mut">Edits send as simple paragraphs with the food photo, from {{brand.email}}. Keep the sign-off at the bottom.</p></div>
+      <p class="small" id="dMsg"></p>
+      <button class="btn full" id="dSend">Send from {{brand.email}}</button>
+      <button class="link" id="dDel" style="display:block;margin:12px auto 0;color:#e07a6a">Delete this draft</button></div>`;
+    w.addEventListener('click',async x=>{
+      if(x.target===w||x.target.closest('[data-x]')){w.remove();return;}
+      if(x.target.id==='dEdit'){w.querySelector('#dEditBox').hidden=false;x.target.hidden=true;return;}
+      if(x.target.id==='dSend'){if(!confirm(`Send this to ${d.to}?`))return;x.target.disabled=true;w.querySelector('#dMsg').textContent='Sending…';
+        const edBox=w.querySelector('#dEditBox');
+        try{await growthApi('draftSend',{id:d.id,subject:w.querySelector('#dSub').value,...(edBox.hidden?{}:{text:w.querySelector('#dText').value})});w.remove();}
+        catch(e){w.querySelector('#dMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;x.target.disabled=false;}return;}
+      if(x.target.id==='dDel'){if(!confirm('Delete this draft? It won\'t be sent.'))return;try{await growthApi('draftDelete',{id:d.id});w.remove();}catch(e){w.querySelector('#dMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}}
+    });
+    document.body.appendChild(w);
+  };
+  sub(onSnapshot(query(collection(db,'drafts'),where('status','==','draft')),s=>{drafts=s.docs.map(dd);draw();},()=>{}));
   // Sent: every email the business sent (replies, quotes, order-ready, rewards, email blasts).
   const drawSent=()=>{
     if(!sent){$('#ibList').innerHTML='<p class="mut small">Loading…</p>';return;}
@@ -49,6 +86,7 @@ export function showInbox(){
     const t=x.target.closest('[data-tab]');if(t){tab=t.dataset.tab;
       if(tab==='sent'&&!sent)sub(onSnapshot(query(collection(db,'outbox'),orderBy('at','desc'),limit(150)),s=>{sent=s.docs.map(dd);if(tab==='sent')drawSent();},err=>{$('#ibList').innerHTML=`<p class="bad small">${esc(err.message)}</p>`;}));
       draw();return;}
+    const dr=x.target.closest('[data-draft]');if(dr){const d=drafts.find(z=>z.id===dr.dataset.draft);if(d)openDraft(d);return;}
     const so=x.target.closest('[data-sent]');if(so){const e=(sent||[]).find(z=>z.id===so.dataset.sent);if(e)openSent(e);return;}
     const o=x.target.closest('[data-open]');if(o){const e=list.find(z=>z.id===o.dataset.open);if(e)openMail(e,list);}
   });
