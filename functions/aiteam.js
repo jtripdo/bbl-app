@@ -151,10 +151,35 @@ async function decide(b, who) {
   return { ok: true };
 }
 async function ask(b, who) {
-  const q = clip(b.q, 1000);
+  const q = String(b.q == null ? "" : b.q).replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 2000);
   if (!q) throw new Error("Type a question first.");
   await db().collection("aiAsks").add({ q, by: (who && who.name) || "", atMs: Date.now(), answered: false });
   return { ok: true };
 }
 
-module.exports = { sendDigest, digestData, inbound, decide, ask, TEAM_ADDR, STATUSES };
+// "Help me write this": turns an owner's rough idea into a clear request the AI Team can act on.
+async function polish(b) {
+  const q = clip(b.q, 2000);
+  if (!q) throw new Error("Type your idea first.");
+  const out = await require("./ai").generate([{ text: `You rewrite a busy restaurant owner's rough note into a clear request for his AI team (marketing, PR, catering sales, social media, chef, finance and a tech crew that can change the website and team app).
+Business: Buttermilk Biscuit Lab (BBL), scratch biscuit sandwiches in Tampa, FL: a weekend counter at Pasta Packs, pop-ups, catering by the dozen, wholesale. Brand: lead with real food photos, simple, never generic, one clear recommendation, no prices in emails.
+
+Rules:
+- Keep everything the owner asked for. Add nothing he didn't ask for; don't invent facts, numbers or deadlines.
+- Fix spelling and grammar, and untangle run-on sentences.
+- Plain words. No jargon.
+- Format exactly:
+Goal: (one sentence)
+What I want:
+- (one bullet per ask)
+What good looks like:
+- (how we'll know it's right, only from what he said or clearly implied)
+Who should work on it: (the roles that fit)
+- Under 180 words. Output only the rewritten request.
+
+Owner's note:
+"""${q}"""` }], { temperature: 0.3, maxTokens: 700 });
+  return { text: String(out || "").replace(/\r/g, "").trim().slice(0, 2000) };
+}
+
+module.exports = { sendDigest, digestData, inbound, decide, ask, polish, TEAM_ADDR, STATUSES };
