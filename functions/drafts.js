@@ -14,7 +14,7 @@ async function inbound(it, fromAllowed) {
   const m = String(it.RawTextBody || "").match(/BBL-LEADS-BEGIN([\s\S]*?)BBL-LEADS-END/);
   if (!m) return 0;
   let data;
-  try { data = JSON.parse(Buffer.from(m[1].replace(/\s+/g, ""), "base64").toString("utf8")); } catch (e) { try { data = JSON.parse(m[1].trim()); } catch (x) { return 0; } }
+  try { data = JSON.parse(Buffer.from(m[1].replace(/\s+/g, ""), "base64").toString("utf8")); } catch (e) { try { data = JSON.parse(m[1].trim()); } catch (x) { try { data = JSON.parse(m[1].replace(/\r?\n/g, "").trim()); } catch (y) { return 0; } } }
   let n = 0;
   for (const d of (data.drafts || []).slice(0, 30)) {
     if (!d || !okEmail(d.to) || !d.subject) continue;
