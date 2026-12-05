@@ -1,13 +1,13 @@
 // Inbox: emails to {{brand.email}} land here (not in anyone's personal mailbox).
 // Read them, reply from the business address, turn a catering inquiry into a quote, mark done.
-import {overlay,db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi} from './core.js';
+import {overlay,db,S,$,esc,sub,dd,setView,topbar,collection,onSnapshot,growthApi,query,orderBy,limit} from './core.js';
 const linkify=(t)=>esc(t).replace(/https?:\/\/[^\s<>"')]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 const when=t=>{const d=new Date(t),now=new Date();return d.toDateString()===now.toDateString()?d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([], {month:'short',day:'numeric'});};
 const CATER=/cater|event|party|wedding|shower|office|lunch|breakfast|brunch|guests|people|headcount|quote|order for/i;
 
 export function showInbox(){
-  let tab='new',list=[];
+  let tab='new',list=[],sent=null;
   setView(topbar('Inbox')+`<div id="ibPage"><p class="mut small">Emails to <b>{{brand.email}}</b>. They come here instead of anyone's personal inbox. Reply right from here, and it sends from {{brand.email}}.</p>
   <div id="ibSetup"></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0" id="ibTabs"></div>
@@ -15,7 +15,8 @@ export function showInbox(){
   growthApi('inboxStatus').then(r=>{if(!r.on)$('#ibSetup').innerHTML=`<div class="card small" style="border:2px solid var(--acc,#F4B931)"><b>Almost ready.</b> New emails start showing up here once email setup finishes (Brevo is still verifying). You'll get a phone alert when it's on.</div>`;}).catch(()=>{});
   const draw=()=>{
     const n=k=>list.filter(e=>e.status===k).length;
-    $('#ibTabs').innerHTML=[['new',`New (${n('new')})`],['done','Done'],['spam',`Spam${n('spam')?` (${n('spam')})`:''}`],['all','All']].map(([k,l])=>`<button class="btn sm ${tab===k?'':'ghost'}" data-tab="${k}">${l}</button>`).join('');
+    $('#ibTabs').innerHTML=[['new',`New (${n('new')})`],['done','Done'],['spam',`Spam${n('spam')?` (${n('spam')})`:''}`],['all','All'],['sent','Sent']].map(([k,l])=>`<button class="btn sm ${tab===k?'':'ghost'}" data-tab="${k}">${l}</button>`).join('');
+    if(tab==='sent'){drawSent();return;}
     const rows=list.filter(e=>tab==='all'||e.status===tab).sort((a,b)=>b.at-a.at).slice(0,150);
     $('#ibList').innerHTML=rows.length?rows.map(e=>`<button class="card" data-open="${e.id}" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;${e.status==='new'?'box-shadow:inset 4px 0 0 var(--acc,#F4B931),var(--shadow)':''}">
       <div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(e.name||e.from)}</b><span class="mut small" style="white-space:nowrap">${when(e.at)}</span></div>
@@ -23,8 +24,32 @@ export function showInbox(){
       <div class="mut small" style="margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(e.text||'').replace(/\s+/g,' ').slice(0,140))}</div>
       <div class="small" style="margin-top:4px">${e.files&&e.files.length?`<span class="tag" style="background:#555">📎 ${e.files.length}</span> `:''}${e.quoteId?'<span class="tag">Quote reply</span> ':''}${(e.replies||[]).length?'<span class="tag" style="background:#3c8d5a">Replied</span>':''}</div></button>`).join(''):`<p class="mut center">${tab==='new'?'All caught up. 🎉':'Nothing here.'}</p>`;
   };
+  // Sent: every email the business sent (replies, quotes, order-ready, rewards, email blasts).
+  const drawSent=()=>{
+    if(!sent){$('#ibList').innerHTML='<p class="mut small">Loading…</p>';return;}
+    $('#ibList').innerHTML=sent.length?`<p class="mut small" style="margin:0 0 8px">Emails sent from {{brand.email}} in the last 120 days.</p>`+sent.map(e=>`<button class="card" data-sent="${e.id}" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit">
+      <div style="display:flex;justify-content:space-between;gap:8px"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">To: ${esc(e.toName||(e.to||[]).join(', ')||'—')}</b><span class="mut small" style="white-space:nowrap">${when(e.at)}</span></div>
+      <div class="small" style="margin-top:2px">${esc(e.subject)}</div>
+      <div class="mut small" style="margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(e.text||'').replace(/\s+/g,' ').slice(0,140))}</div>
+      ${e.kind==='broadcast'||(e.files||[]).length?`<div class="small" style="margin-top:4px">${e.kind==='broadcast'?`<span class="tag">Email blast · ${e.count}</span> `:''}${(e.files||[]).length?`<span class="tag" style="background:#555">📎 ${e.files.length}</span>`:''}</div>`:''}</button>`).join(''):'<p class="mut center">Nothing sent yet.</p>';
+  };
+  const openSent=e=>{
+    const w=document.createElement('div');
+    w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:16px';
+    w.innerHTML=`<div style="max-width:560px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">${new Date(e.at).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</b><button class="link" data-x>Close</button></div>
+      <h2 style="margin:8px 0 4px">${esc(e.subject)}</h2>
+      <div class="small mut">To: ${esc(e.kind==='broadcast'?`${e.count} people (email blast)`:[e.toName,...(e.to||[])].filter(Boolean).join(' · '))}</div>
+      ${(e.files||[]).length?`<div class="small" style="margin-top:6px">📎 ${e.files.map(esc).join(', ')}</div>`:''}
+      <div class="card small" style="white-space:pre-wrap;margin-top:10px">${linkify(e.text||'')}</div></div>`;
+    w.addEventListener('click',x=>{if(x.target===w||x.target.closest('[data-x]'))w.remove();});
+    document.body.appendChild(w);
+  };
   $('#ibPage').addEventListener('click',x=>{
-    const t=x.target.closest('[data-tab]');if(t){tab=t.dataset.tab;draw();return;}
+    const t=x.target.closest('[data-tab]');if(t){tab=t.dataset.tab;
+      if(tab==='sent'&&!sent)sub(onSnapshot(query(collection(db,'outbox'),orderBy('at','desc'),limit(150)),s=>{sent=s.docs.map(dd);if(tab==='sent')drawSent();},err=>{$('#ibList').innerHTML=`<p class="bad small">${esc(err.message)}</p>`;}));
+      draw();return;}
+    const so=x.target.closest('[data-sent]');if(so){const e=(sent||[]).find(z=>z.id===so.dataset.sent);if(e)openSent(e);return;}
     const o=x.target.closest('[data-open]');if(o){const e=list.find(z=>z.id===o.dataset.open);if(e)openMail(e,list);}
   });
   sub(onSnapshot(collection(db,'inbox'),s=>{list=s.docs.map(dd);draw();},e=>{$('#ibList').innerHTML=`<p class="bad small">${esc(e.message)}</p>`;}));

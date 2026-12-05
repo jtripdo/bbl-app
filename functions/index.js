@@ -422,6 +422,8 @@ exports.popupDayOf = onSchedule({ schedule: "0 7 * * *", timeZone: "{{brand.time
 // 15b) Every morning at 9: birthday points, catering credits, thank-yous, quote follow-ups.
 exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "{{brand.timezone}}", timeoutSeconds: 300 }, async () => {
   await rl.cleanup().catch((e) => logger.warn("rate limit cleanup", { err: e.message }));
+  // Sent-email log keeps 120 days.
+  await (async () => { const db = getFirestore(); for (let n = 0; n < 10; n++) { const q = await db.collection("outbox").where("expireAt", "<", new Date()).limit(300).get(); if (q.empty) break; const b = db.batch(); q.docs.forEach((d) => b.delete(d.ref)); await b.commit(); } })().catch((e) => logger.warn("outbox cleanup", { err: e.message }));
   await loyalty.birthdays().catch((e) => logger.error("Birthday points failed", { err: e.message }));
   await loyalty.releaseCredits().catch((e) => logger.error("Catering credit release failed", { err: e.message }));
   await insta.refresh().catch(() => {});
