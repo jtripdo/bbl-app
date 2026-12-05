@@ -16,7 +16,7 @@ async function inbound(it, fromAllowed) {
   const m = body.match(/BBL-LEADS-BEGIN([\s\S]*?)BBL-LEADS-END/);
   if (!m) { await note("no BBL-LEADS block"); return 0; }
   let data;
-  try { data = JSON.parse(Buffer.from(m[1].replace(/\s+/g, ""), "base64").toString("utf8")); } catch (e) { try { data = JSON.parse(m[1].trim()); } catch (x) { try { data = JSON.parse(m[1].replace(/\r?\n/g, "").trim()); } catch (y) { await note("JSON did not parse: " + String(y.message).slice(0, 120)); return 0; } } }
+  try { const raw = Buffer.from(m[1].replace(/\s+/g, ""), "base64"); data = JSON.parse((raw[0] === 0x1f && raw[1] === 0x8b ? require("zlib").gunzipSync(raw) : raw).toString("utf8")); } catch (e) { try { data = JSON.parse(m[1].trim()); } catch (x) { try { data = JSON.parse(m[1].replace(/\r?\n/g, "").trim()); } catch (y) { await note("JSON did not parse: " + String(y.message).slice(0, 120)); return 0; } } }
   let n = 0;
   for (const d of (data.drafts || []).slice(0, 30)) {
     if (!d || !okEmail(d.to) || !d.subject) continue;
