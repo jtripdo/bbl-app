@@ -1,0 +1,22 @@
+name: Import pitch drafts
+on:
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install
+        run: cd functions && npm install --omit=dev --no-audit --no-fund firebase-admin
+      - name: Sign in to Google
+        env:
+          SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+      - name: Import
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+          PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          NODE_PATH: ${{ github.workspace }}/functions/node_modules
+        run: node scripts/import-drafts.cjs
