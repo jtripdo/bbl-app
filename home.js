@@ -52,11 +52,6 @@ async function photos() {
     if (!withPics.length) return;
     const hero = withPics[0];
     $("heroPhoto").innerHTML = `<img src="${esc(hero.image)}" alt="${esc(hero.name)}">`;
-    const picks = withPics.slice(1, 4).length >= 3 ? withPics.slice(1, 4) : withPics.slice(0, 3);
-    if (picks.length < 3) return;
-    $("photos").innerHTML = picks.map((i) =>
-      `<figure class="photo"><img src="${esc(i.image)}" alt="${esc(i.name)}" loading="lazy"><figcaption>${esc(i.name)}</figcaption></figure>`).join("");
-    $("photos").classList.remove("hide");
   } catch (e) { /* keep the logo art */ }
 }
 
