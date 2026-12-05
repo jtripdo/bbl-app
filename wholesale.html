@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#EDE3CC">
+  <title>Wholesale Biscuits for Restaurants in Tampa | Buttermilk Biscuit Lab</title>
+  <meta name="description" content="Wholesale biscuits in Tampa: scratch-made buttermilk biscuits that turn your prep crew's morning into breakfast sales. Delivered or pickup across Tampa Bay. Request a tasting.">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","name":"Wholesale biscuits for restaurants","serviceType":"Wholesale bakery: breakfast for restaurants","description":"Scratch-made buttermilk biscuits and breakfast sandwich build sheets for Tampa Bay restaurants, cafés and breakfast spots.","provider":{"@type":"Restaurant","name":"Buttermilk Biscuit Lab","url":"https://welovebbl.com/","telephone":"+1-813-906-5681"},"areaServed":{"@type":"GeoCircle","geoMidpoint":{"@type":"GeoCoordinates","latitude":27.8935,"longitude":-82.5113},"geoRadius":"64374"},"offers":{"@type":"Offer","description":"Wholesale pricing by volume. Minimum order 100 biscuits. Tastings for restaurants and cafés."}}</script>
+  <link rel="canonical" href="https://{{brand.site}}/wholesale.html">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is there a minimum order?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, 100 biscuits per order. We'll size your standing order together at the tasting."}}, {"@type": "Question", "name": "When and where do you deliver?", "acceptedAnswer": {"@type": "Answer", "text": "All across Tampa Bay and the surrounding areas. Orders need at least 48 hours' notice, more for bigger orders."}}, {"@type": "Question", "name": "How do we get the biscuits?", "acceptedAnswer": {"@type": "Answer", "text": "We deliver for a delivery fee, or you can pick up. Either way, your line just builds the sandwiches."}}, {"@type": "Question", "name": "How much does it cost?", "acceptedAnswer": {"@type": "Answer", "text": "Wholesale pricing by volume. Ask at your tasting and we'll show you the numbers for your place."}}, {"@type": "Question", "name": "Do we have to sign a contract?", "acceptedAnswer": {"@type": "Answer", "text": "No. It's a standing order you can change or stop any time."}}, {"@type": "Question", "name": "Can we put the BBL name on our menu?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, list \"Biscuits by Buttermilk Biscuit Lab\" on your menu. We'll send you the logo and a table card."}}, {"@type": "Question", "name": "How do we pay?", "acceptedAnswer": {"@type": "Answer", "text": "Each order is paid when you place it, through our secure payment link."}}]}</script>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="order.css">
+  <link rel="stylesheet" href="catering.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="bbl-font.css">
+  <style>
+    .w-hero{display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding-top:48px;padding-bottom:56px}
+    .w-hero h1{margin:14px 0 18px;font-size:clamp(58px,8vw,112px);line-height:.95}
+    .w-hero .lede{max-width:520px}
+    .w-hero .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+    .w-photo{position:relative}
+    .w-photo img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:28px;border:2px solid var(--ink);box-shadow:8px 8px 0 var(--ink);display:block}
+    .w-photo .stamp{position:absolute;left:-22px;bottom:34px;background:var(--butter);border:2px solid var(--ink);border-radius:999px;padding:12px 22px;font-size:22px;box-shadow:4px 4px 0 var(--ink);transform:rotate(-3deg)}
+    .who{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+    .who-card{border:2px solid var(--ink);border-radius:28px;overflow:hidden;background:var(--paper);display:flex;flex-direction:column}
+    .who-card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;border-bottom:2px solid var(--ink)}
+    .who-card .in{padding:26px 28px 30px}
+    .who-card h3{font-size:34px;margin:0 0 8px;line-height:1}
+    .who-card p{margin:0;font-size:18px;line-height:1.5}
+    .prog{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--ink);border-radius:28px;overflow:hidden;background:var(--butter);box-shadow:6px 6px 0 var(--ink)}
+    .prog .in{padding:36px 38px}
+    .prog .num{font-family:var(--mono);font-size:14px;letter-spacing:.12em}
+    .prog h2{margin:10px 0 12px}
+    .prog ul{list-style:none;padding:0;margin:18px 0 24px;display:flex;flex-direction:column;gap:12px;font-size:19px}
+    .prog li{display:flex;gap:10px}.prog li::before{content:"✓";font-weight:800}
+    .prog .grid4{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--ink)}
+    .prog .grid4 figure{margin:0;position:relative}
+    .prog .grid4 img{width:100%;height:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+    .prog .grid4 figcaption{position:absolute;left:12px;bottom:12px;background:var(--ink);color:var(--cream);border-radius:999px;padding:4px 14px;font-size:18px}
+    .prog .price{font-size:20px;border-top:2px solid var(--ink);padding-top:16px}
+    .prog .price b{font-size:28px}
+    .kicker{font-size:24px;margin:16px 0 0}
+    .why{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+    .why-card{border:2px solid var(--ink);border-radius:24px;overflow:hidden;background:var(--paper)}
+    .why-card img{width:100%;aspect-ratio:7/5;object-fit:cover;display:block;border-bottom:2px solid var(--ink)}
+    .why-card .in{padding:20px 22px 24px}.why-card h3{font-size:30px;margin:0 0 6px;line-height:1}.why-card p{margin:0;font-size:17px;line-height:1.45}
+    .founding{display:grid;grid-template-columns:1.2fr .8fr;border-radius:28px;overflow:hidden;background:var(--ink);color:var(--cream);border:2px solid var(--ink)}
+    .founding .in{padding:38px 40px}.founding .num{font-family:var(--mono);font-size:14px;letter-spacing:.12em;color:var(--butter)}
+    .founding h2{margin:10px 0 14px;color:var(--cream)}
+    .founding ul{list-style:none;padding:0;margin:0 0 26px;display:flex;flex-direction:column;gap:12px;font-size:19px}
+    .founding li{display:flex;gap:10px}.founding li::before{content:"✓";color:var(--butter);font-weight:800}
+    .founding img{width:100%;height:100%;object-fit:cover;display:block}
+    .form-foot{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}
+    @media (max-width:820px){.why,.founding{grid-template-columns:1fr}.founding img{aspect-ratio:1/1;order:-1}.w-hero,.who,.prog{grid-template-columns:1fr}.w-photo{order:-1}.w-photo .stamp{left:14px}}
+  </style>
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap head-row">
+      <a class="brand" href="./"><img class="brand-logo" src="logo-ink.png" alt="{{brand.name}} home">
+      </a>
+      <nav aria-label="Main" class="nav">
+        <a class="nl" href="about.html">About Us</a>
+        <a class="nl" href="order.html">Order Online</a>
+        <a class="nl" href="popups.html">Pop-Up Calendar</a>
+        <a class="nl" href="catering.html">Catering</a>
+        <a class="nl" href="rewards.html">Rewards</a>
+        <a class="nl" href="giftcards.html">Gift Cards</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap w-hero">
+      <div>
+        <div class="pill-label">Wholesale · Tampa Bay</div>
+        <p class="kicker">Your team is already in for prep.</p>
+        <h1>turn prep time into <span class="hl">breakfast sales.</span></h1>
+        <p class="lede">Our scratch-made biscuits arrive ready, and your line builds the sandwiches. Breakfast becomes new sales from the hours your team is already working.</p>
+        <div class="ctas">
+          <a class="btn butter big-cta" href="#inquire">Request a tasting</a>
+          <a class="btn paper" href="sms:+18139065681&body=Hi%20BBL%2C%20I%27d%20like%20a%20wholesale%20tasting%20for%20my%20restaurant.">Text us</a>
+        </div>
+      </div>
+      <div class="w-photo">
+        <img src="wholesale-hero.jpg" alt="s.b.e.c. biscuit sandwich: sweet garlic sausage, bacon, egg and cheese on a buttermilk biscuit">
+        <span class="stamp">made from scratch in Tampa</span>
+      </div>
+    </section>
+
+    <section class="wrap c-section">
+      <div class="why">
+        <div class="why-card"><img src="wholesale-t1.jpg" alt="s.e.c. biscuit sandwich"><div class="in"><h3>no new hires.</h3><p>Your morning team is already here. Now those hours bring in breakfast sales too.</p></div></div>
+        <div class="why-card"><img src="wholesale-t2.jpg" alt="b.e.c. biscuit sandwich"><div class="in"><h3>almost no extra work.</h3><p>Biscuits arrive ready. Build sheets show your line exactly how to make each sandwich.</p></div></div>
+        <div class="why-card"><img src="wholesale-t3.jpg" alt="s.b.e.c. biscuit sandwich"><div class="in"><h3>a menu people love.</h3><p>Our four best sellers, made with biscuits people come back for.</p></div></div>
+      </div>
+    </section>
+
+    <section class="wrap c-section proof" id="proof" hidden>
+      <div class="eyebrow">Now serving BBL biscuits</div>
+      <div class="proof-list"><!-- partner names go here --></div>
+    </section>
+
+    <section class="wrap c-section">
+      <div class="who">
+        <div class="who-card">
+          <img src="wholesale-bec.jpg" alt="b.e.c. biscuit sandwich">
+          <div class="in">
+            <h3>Open for lunch or dinner?</h3>
+            <p>Add breakfast without building it from scratch. Our biscuits plus four proven sandwiches your line can build in minutes, using the kitchen you already have.</p>
+          </div>
+        </div>
+        <div class="who-card">
+          <img src="wholesale-ec.jpg" alt="e.c. egg and cheese biscuit">
+          <div class="in">
+            <h3>Already serve breakfast?</h3>
+            <p>Swap in a scratch-made buttermilk biscuit. Same menu, same kitchen, a biscuit people come back for.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap c-section">
+      <div class="prog">
+        <div class="in">
+          <div class="num">OUR RECOMMENDATION</div>
+          <h2 class="h2">the biscuit program.</h2>
+          <p class="lede" style="margin:0">Everything you need to put BBL biscuits on your menu, in one standing order.</p>
+          <ul>
+            <li>Scratch-made buttermilk biscuits, delivered on your schedule</li>
+            <li>Build sheets for b.e.c., s.e.c., s.b.e.c. and e.c., so your line gets them right</li>
+            <li>A "Biscuits by BBL" menu line and table card, if you want it</li>
+            <li>A standing order, no contract</li>
+          </ul>
+          <p class="price"><b>Wholesale pricing by volume.</b><br>Ask at your tasting.</p>
+          <a class="btn" style="background:var(--ink);color:var(--cream);width:100%;margin-top:18px" href="#inquire">Request a tasting</a>
+        </div>
+        <div class="grid4">
+          <figure><img src="wholesale-sec.jpg" alt="s.e.c."><figcaption>s.e.c.</figcaption></figure>
+          <figure><img src="wholesale-bec.jpg" alt="b.e.c."><figcaption>b.e.c.</figcaption></figure>
+          <figure><img src="wholesale-sbec.jpg" alt="s.b.e.c."><figcaption>s.b.e.c.</figcaption></figure>
+          <figure><img src="wholesale-ec.jpg" alt="e.c."><figcaption>e.c.</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap c-section">
+      <div class="founding">
+        <div class="in">
+          <div class="num">FOUNDING PARTNERS · FIRST 5 RESTAURANTS</div>
+          <h2 class="h2">be one of our first five.</h2>
+          <ul>
+            <li>No contract</li>
+            <li>Launch kit: table card + "Biscuits by BBL" menu line</li>
+            <li>A shoutout to @welovebbl followers, sending people to your door</li>
+          </ul>
+          <a class="btn butter big-cta" href="#inquire">Claim a spot</a>
+        </div>
+        <img src="wholesale-band.jpg" alt="e.c. egg and cheese biscuit">
+      </div>
+    </section>
+
+    <section class="wrap c-section">
+      <div class="steps">
+        <div class="step"><div class="mono-num">Step 01</div><h3>We bring a tasting</h3><p>Biscuits and sandwiches for you and your team to try, at your place.</p></div>
+        <div class="step"><div class="mono-num">Step 02</div><h3>Set your order</h3><p>Pick how many and which days. We'll help you size it to your traffic.</p></div>
+        <div class="step hot"><div class="mono-num">Step 03</div><h3>We deliver</h3><p>Fresh biscuits on your schedule, ready for your line.</p></div>
+      </div>
+    </section>
+
+    <section class="wrap c-section cfaq">
+      <style>.cfaq details{background:#fff;border:1px solid var(--line,#E4DCCB);border-radius:16px;padding:14px 18px;margin-bottom:10px}.cfaq summary{font-weight:700;cursor:pointer}.cfaq p{margin:8px 0 0}.cfaq .h2{margin-bottom:20px}</style>
+      <div class="eyebrow">Wholesale</div>
+      <h2 class="h2">Wholesale questions.</h2>
+      <details><summary>Is there a minimum order?</summary><p>Yes, 100 biscuits per order. We'll size your standing order together at the tasting.</p></details>
+      <details><summary>When and where do you deliver?</summary><p>All across Tampa Bay and the surrounding areas. Orders need at least 48 hours' notice, more for bigger orders.</p></details>
+      <details><summary>How do we get the biscuits?</summary><p>We deliver for a delivery fee, or you can pick up. Either way, your line just builds the sandwiches.</p></details>
+      <details><summary>How much does it cost?</summary><p>Wholesale pricing by volume. Ask at your tasting and we'll show you the numbers for your place.</p></details>
+      <details><summary>Do we have to sign a contract?</summary><p>No. It's a standing order you can change or stop any time.</p></details>
+      <details><summary>Can we put the BBL name on our menu?</summary><p>Yes, list "Biscuits by Buttermilk Biscuit Lab" on your menu. We'll send you the logo and a table card.</p></details>
+      <details><summary>How do we pay?</summary><p>Each order is paid when you place it, through our secure payment link.</p></details>
+    </section>
+
+    <section id="inquire" class="wrap c-section inquire">
+      <div class="inq-side">
+        <div class="eyebrow">Wholesale inquiry</div>
+        <h2 class="h2">Let's get you a tasting.</h2>
+        <p class="lede">Three quick details and we'll set up a time to bring biscuits by.</p>
+        <a class="contact" href="tel:8139065681">📞 813.906.5681</a>
+        <a class="contact" href="mailto:info@welovebbl.com">✉️ info@welovebbl.com</a>
+      </div>
+      <div class="inq-card">
+        <form class="inq-form" id="wsForm" novalidate>
+          <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0">
+          <label class="lbl full">Business name<input name="business" required autocomplete="organization"></label>
+          <label class="lbl">Your name<input name="name" required autocomplete="name"></label>
+          <label class="lbl">Phone<input name="phone" type="tel" required autocomplete="tel"></label>
+          <div class="full form-foot"><a class="btn paper" href="sms:+18139065681&body=Hi%20BBL%2C%20I%27d%20like%20a%20wholesale%20tasting%20for%20my%20restaurant.">Text us instead</a><button class="btn butter big-cta" type="submit">Request a tasting</button></div>
+          <p class="small full" id="wsMsg" style="margin:4px 0 0">We reply within 24 hours.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap foot-row">
+      <div>
+        <img class="foot-logo" src="logo-dark.png" loading="lazy" decoding="async" alt="{{brand.name}}">
+        <a class="foot-tag" href="https://instagram.com/{{brand.instagram}}">#{{brand.tagline}}</a>
+        <p class="foot-sub">Scratch-made biscuits. Tampa, FL.</p>
+        <p class="foot-sub">At Pasta Packs, {{brand.street}}, Tampa, FL {{brand.zip}} · <a href="tel:{{brand.phoneDigits}}">{{brand.phone}}</a></p>
+        <p class="foot-sub">Counter: Sat &amp; Sun 7–10:30 AM · Catering every day with 24 hours' notice</p>
+      </div>
+      <div class="foot-links">
+        <div class="eyebrow">Explore</div>
+        <a href="./">Home</a>
+        <a href="about.html">About Us</a>
+        <a href="order.html">Order Online</a>
+        <a href="popups.html">Pop-Up Calendar</a>
+        <a href="catering.html">Catering</a>
+        <a href="rewards.html">Rewards</a>
+        <a href="giftcards.html">Gift Cards</a>
+        <a href="wholesale.html">Wholesale</a>
+        <a href="bbl.html" class="app-link" hidden>Get the App · 50% off 1st order</a>
+      </div>
+      <div class="foot-links">
+        <div class="eyebrow">Contact</div>
+        <a href="mailto:{{brand.email}}">{{brand.email}}</a>
+        <a href="tel:{{brand.phoneDigits}}">{{brand.phone}}</a>
+        <span class="social foot"><a href="https://instagram.com/{{brand.instagram}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Instagram"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none"/></svg></a><a href="{{brand.facebook}}" target="_blank" rel="noopener" aria-label="{{brand.name}} on Facebook"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3z"/></svg></a></span>
+        <a href="{{brand.mapsUrl}}">Find us on Google</a>
+      </div>
+    </div>
+    <div class="wrap foot-copy">© 2026 {{brand.name}}</div>
+  </footer>
+  <script type="module">
+    const f = document.getElementById("wsForm"), msg = document.getElementById("wsMsg");
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(f));
+      if (!d.business.trim() || !d.name.trim() || !d.phone.trim()) { msg.textContent = "Please fill in all three."; return; }
+      const btn = f.querySelector('button[type="submit"]');
+      btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        const r = await fetch("https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "wholesale", ...d }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || "Something went wrong. Please call or text us.");
+        f.innerHTML = '<h3 class="h3" style="margin:0">Got it, thank you!</h3><p>We\'ll call or text you within 24 hours to set up your tasting.</p>';
+      } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "Request a tasting"; }
+    });
+  </script>
+  <script type="module" src="appbar.js"></script>
+</body>
+</html>
