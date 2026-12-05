@@ -32,7 +32,7 @@ export function mountOrderSwitch(el){
     if(e.target.id==='osMsgSave'){save({message:$('#osMsg').value},'Message saved.');}
   };
   el.onchange=e=>{const id=e.target.dataset&&e.target.dataset.loc;if(id)save({locationId:id,locationOn:e.target.checked},'Saved.');};
-  growthApi('orderingGet').then(r=>{st=r;draw();const cd=mountClosedDays(el);mountTerminal(cd,r.locations||[]);}).catch(()=>{el.innerHTML='';});
+  growthApi('orderingGet').then(r=>{st=r;draw();const cd=mountClosedDays(el);const tm=mountTerminal(cd,r.locations||[]);if(S.role==='owner')mountComp(tm);}).catch(()=>{el.innerHTML='';});
 }
 
 // Counter closed days: online ordering skips them, the Pasta Packs dates drop off the pop-up calendar,
@@ -100,4 +100,27 @@ function mountTerminal(after,locs){
       try{await growthApi('terminalUnpair',{locationId:u});delete byLoc[u];draw('<span class="good">Unpaired. Sign out on the Terminal to use it as a normal register.</span>');}catch(x){draw(`<span class="bad">${esc(x.message)}</span>`);}}
   };
   draw();load();
+  return box;
+}
+
+// Owner comp code: typed on the kiosk (Owner comp) to make an order free. Owners only, private to each owner.
+function mountComp(after){
+  const box=document.createElement('div');box.className='card';box.style.marginBottom='12px';
+  after.after(box);
+  let has=false;
+  const draw=(msg='')=>{
+    box.innerHTML=`<b>My comp code (owners only)</b>
+      <div class="small mut" style="margin:2px 0 10px">On the kiosk checkout, tap <b>Owner comp</b> and type your code to make the order free. Every comp is logged with your name. ${has?'<span class="good">Your code is set.</span>':'No code set yet.'}</div>
+      <div style="display:flex;gap:8px"><input id="cmpCode" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 numbers" style="flex:1"><button class="btn" id="cmpSave">${has?'Change code':'Set code'}</button></div>
+      <div class="small" id="cmpMsg">${msg}</div>`;
+  };
+  box.onclick=async e=>{
+    if(e.target.id!=='cmpSave')return;
+    const v=($('#cmpCode')||{}).value||'';
+    if(!/^\d{6}$/.test(v)){draw('<span class="bad">Use 6 numbers.</span>');return;}
+    try{await growthApi('compSet',{code:v});has=true;draw('<span class="good">Saved. Keep it to yourself.</span>');}
+    catch(x){draw(`<span class="bad">${esc(x.message)}</span>`);}
+  };
+  draw();
+  growthApi('compStatus').then(r=>{has=!!r.hasCode;draw();}).catch(()=>{});
 }
