@@ -135,12 +135,23 @@ function htmlToText(h) {
 const looksHtml = (s) => /<(html|body|div|p|a|table|br)\b/i.test(String(s || ""));
 // Text for the Inbox: the reply itself, and any link address that would otherwise be lost (confirmation links etc.).
 function emailText(it) {
-  const raw = looksHtml(it.RawTextBody) ? htmlToText(it.RawTextBody) : it.RawTextBody;
-  const md = looksHtml(it.ExtractedMarkdownMessage) ? htmlToText(it.ExtractedMarkdownMessage) : it.ExtractedMarkdownMessage;
+  const unmd = (t) => String(t || "").replace(/\\([\\`*_{}\[\]()#+\-.!>|~])/g, "$1"); // Markdown escapes ("\-\-\-")
+  const raw = looksHtml(it.RawTextBody) ? htmlToText(it.RawTextBody) : String(it.RawTextBody || "");
+  const md = unmd(looksHtml(it.ExtractedMarkdownMessage) ? htmlToText(it.ExtractedMarkdownMessage) : it.ExtractedMarkdownMessage);
   const fromHtml = htmlToText(it.RawHtmlBody || (looksHtml(it.RawTextBody) ? it.RawTextBody : ""));
-  let text = replyOnly(md || raw || fromHtml || "");
-  const links = [...new Set((String(it.RawHtmlBody || "") + " " + String(it.RawTextBody || "")).match(/https?:\/\/[^\s"'<>)]+/g) || [])]
-    .map((u) => u.replace(/&amp;/g, "&")).filter((u) => u.length > 28 && !text.includes(u)).slice(0, 8);
+  const full = (raw.trim().length >= fromHtml.trim().length * 0.5 ? raw : fromHtml) || raw || fromHtml;
+  // A forwarded email IS the message: keep all of it. Otherwise show just the reply, unless that
+  // leaves almost nothing (then show the whole email).
+  const forward = /^\s*(fwd?|fw)\s*:/i.test(it.Subject || "") || /forwarded message|begin forwarded message/i.test(full + md);
+  let text = forward ? full : replyOnly(md || full);
+  const bare = (t) => t.replace(/-+\s*forwarded message\s*-+/gi, "").replace(/\s+/g, " ").trim();
+  if (bare(text).length < 40 && bare(full).length > bare(text).length) text = full;
+  text = clip(unmd(text), 20000);
+  // Keep link addresses that would otherwise be lost (confirmation links etc.), unwrapping Google redirects.
+  const unwrap = (u) => { try { const x = new URL(u); if (/(^|\.)google\.com$/.test(x.hostname) && x.pathname === "/url") return x.searchParams.get("q") || u; } catch (e) {} return u; };
+  const links = [...new Set(((String(it.RawHtmlBody || "") + " " + String(it.RawTextBody || "")).match(/https?:\/\/[^\s"'<>)]+/g) || [])
+    .map((u) => unwrap(u.replace(/&amp;/g, "&"))))]
+    .filter((u) => u.length > 28 && !text.includes(u) && !/welovebbl\.com|buttermilkbiscuitlab\.com|instagram\.com\/welovebbl|maps\.app\.goo\.gl\/GqngMTFsYsLZFCTK8/i.test(u)).slice(0, 8);
   if (links.length) text += "\n\nLinks in this email:\n" + links.join("\n");
   return text;
 }
