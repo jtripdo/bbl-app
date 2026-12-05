@@ -220,7 +220,7 @@ async function drawCatering() {
       <div style="display:flex;align-items:baseline;gap:10px"><div class="h ${p.featured ? "h2" : "h3"}" style="flex:1">${esc(p.name)}</div><b>$${p.price}</b></div>
       <p class="small" style="margin:4px 0 0">${esc(p.items ? p.items.join(" · ") : p.blurb)}${p.counter > p.price ? ` <b>· save $${p.counter - p.price}</b>` : ""}</p></a>`).join("")}
     ${addOns.map((a) => `<div class="card" style="display:flex;justify-content:space-between"><span>${esc(a.name)}</span><b>${esc(a.price)}</b></div>`).join("")}
-    <p class="small mut" style="margin:6px 2px 14px">Bigger event or on-site cooking? <a href="catering.html#inquire">Get a custom quote</a></p>
+    <p class="small mut" style="margin:6px 2px 14px"><strong>Dream it, we\'ll biscuitize it.</strong> No ingredient is too special: breakfast, lunch or dinner. Bigger event or on-site cooking too. <a href="catering.html#inquire">Tell us your idea</a></p>
     <div class="card list"><a href="group.html">👥 Office group order: everyone picks, you pay once <span class="go">›</span></a>
       <a href="tel:{{brand.phoneDigits}}">📞 Talk to us · {{brand.phone}} <span class="go">›</span></a></div>`;
 }
