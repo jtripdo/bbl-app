@@ -37,6 +37,6 @@ export async function mountClosedNotice() {
   const el = document.createElement("div");
   el.id = "closedNotice";
   el.style.cssText = "background:#1F1A14;color:#FBF8F2;text-align:center;padding:12px 18px;font-size:17px;line-height:1.35";
-  el.innerHTML = `Our Pasta Packs counter is closed <b style="color:#F4B931">${c.list}</b>. ${c.note ? c.note.replace(/[<>&]/g, "") + " " : ""}<a href="popups.html" style="color:#F4B931;text-decoration:underline">Find us at a pop-up →</a>`;
+  el.innerHTML = `The counter at Pasta Packs is closed <b style="color:#F4B931">${c.list}</b>. ${c.note ? c.note.replace(/[<>&]/g, "") + " " : ""}<a href="popups.html" style="color:#F4B931;text-decoration:underline">Find us at a pop-up →</a>`;
   document.body.insertBefore(el, document.body.firstChild);
 }
