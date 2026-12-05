@@ -13,5 +13,7 @@ const db = admin.firestore();
     if (!["owner", "manager"].includes(x.role)) continue;
     console.log(`${x.name || "?"} | role=${x.role} | active=${x.active !== false} | calColor=${(names[s.id] || {}).color || "none"} | dates=${count[s.id] || 0} | uid=${s.id.slice(0, 6)}`);
   }
+  const dr = await db.collection("drafts").get();
+  console.log(`drafts: ${dr.size} (waiting: ${dr.docs.filter((d) => d.data().status === "draft").length})`);
   for (const [u, n] of Object.entries(count)) if (!staff.docs.some((s) => s.id === u)) console.log(`dates from unknown uid ${u.slice(0, 6)}: ${n}`);
 })().catch((e) => { console.error(e.message); process.exit(1); });
