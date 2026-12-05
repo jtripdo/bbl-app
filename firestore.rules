@@ -120,6 +120,7 @@ service cloud.firestore {
     }
     // Inbox: emails to the business address. Filed and changed by the server only.
     match /inbox/{id} { allow read: if isManager(); allow write: if false; }
+    match /outbox/{id} { allow read: if isManager(); allow write: if false; }
     match /boOrders/{id}   { allow read: if canBackOffice(); }
     match /inquiries/{id}  { allow read: if canBackOffice(); allow update: if canBackOffice() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']); }
 

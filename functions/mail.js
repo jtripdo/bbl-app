@@ -67,7 +67,23 @@ async function send(to, subject, html, kind = "auto", opts = {}) {
     body: JSON.stringify({ sender: await sender(), to: list.map((t) => ({ email: t.email, ...(t.name ? { name: t.name } : {}) })), subject, htmlContent: html, ...(opts.replyTo && opts.replyTo.email ? { replyTo: opts.replyTo } : {}), ...(Array.isArray(opts.attachments) && opts.attachments.length ? { attachment: opts.attachments.map((x) => ({ name: x.name, content: x.content })) } : {}) }),
   });
   if (!r.ok) throw new Error(await brevoError(r));
+  await logOut({ to: list.map((t) => t.email), toName: list.length === 1 ? list[0].name || "" : "", subject, html, kind, files: (opts.attachments || []).map((x) => x.name) });
   return { sent: list.length };
+}
+
+// Every email we send is logged for the team app's Inbox → Sent tab (kept 120 days).
+const plain = (html) => String(html || "").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<(br|\/p|\/div|\/tr|\/h\d)[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ")
+  .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n\s*\n+/g, "\n\n").trim();
+async function logOut({ to, toName, subject, html, kind, files, count }) {
+  try {
+    const { getFirestore } = require("firebase-admin/firestore");
+    await getFirestore().collection("outbox").add({
+      at: Date.now(), to: (to || []).slice(0, 20), toName: toName || "", count: count || (to || []).length,
+      subject: String(subject || "").slice(0, 200), kind: kind || "auto", files: (files || []).slice(0, 10),
+      text: plain(html).slice(0, 4000), expireAt: new Date(Date.now() + 120 * 86400000),
+    });
+  } catch (e) { /* logging never blocks a send */ }
 }
 
 // Same message to many people, each with their own unsubscribe link (one request per 500).
@@ -92,6 +108,7 @@ async function broadcast(people, subject, title, body) {
     if (!r.ok) throw new Error(await brevoError(r));
     sent += chunk.length;
   }
+  if (sent) await logOut({ to: [], toName: `${sent} people`, count: sent, subject, html: layout(title, body), kind: "broadcast" });
   return { sent };
 }
 
