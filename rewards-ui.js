@@ -32,7 +32,7 @@ export function mountRewards(el, opts) {
     if (!i) { el.innerHTML = `<b class="t">⭐ BBL Rewards</b><span class="small">Checking…</span>`; return; }
     if (!i.member) {
       el.innerHTML = `<label class="ck"><input type="checkbox" data-join ${st.join ? "checked" : ""}><span><b class="t">Join BBL Rewards, it's free</b>
-        <span class="small">${opts.catering ? `Catering orders of $150+ get <b>15% back</b> as BBL credit to use at the kiosk, online or our pop-ups. Plus ${i.joinBonus} bonus points.` : `Get ${i.joinBonus} bonus points now and earn on this order. ${i.rewardPoints} points = a ${esc(i.rewardName)}.`}</span></span></label>
+        <span class="small">${opts.catering ? `Catering orders of $150+ get <b>15% back</b> as BBL credit to use at the kiosk, online or our pop-ups. Plus ${i.joinBonus} bonus points.` : `${i.pending ? `You already have <b>${i.pending} points</b> waiting. ` : ""}This order earns points on your phone number. Add your email to get ${i.joinBonus} bonus points and use them. ${i.rewardPoints} points = a ${esc(i.rewardName)}.`}</span></span></label>
         ${st.join ? `<div class="row"><input type="email" data-email placeholder="Email for your rewards" value="${esc(st.email)}" maxlength="80"></div>` : ""}`;
       return;
     }

@@ -146,9 +146,15 @@ async function join({ phone, name, email, birthday, ref, alerts, source }) {
       const r = await t.get(db().collection("loyalty").where("refCode", "==", refCode).limit(1));
       if (!r.empty && r.docs[0].id !== p) referredBy = r.docs[0].id;
     }
+    // Points banked from orders before joining (phone at the kiosk/online) come along.
+    const pendRef = db().collection("loyaltyPending").doc(p);
+    const pend = await t.get(pendRef);
+    const banked = pend.exists ? Math.max(0, Number(pend.data().points) || 0) : 0;
+    const visits = pend.exists ? Math.max(0, Number(pend.data().orders) || 0) : 0;
+    if (pend.exists) t.delete(pendRef);
     t.set(mref, {
       phone: p, name: clean(name, 40), email: String(email).trim().toLowerCase(), birthday: bday, birthMonth: bday ? bday.slice(0, 2) : "",
-      points: JOIN_BONUS, lifetime: JOIN_BONUS, visits: 0, spent: 0,
+      points: JOIN_BONUS + banked, lifetime: JOIN_BONUS + banked, visits, spent: 0,
       refCode: token(6).replace(/[^A-Za-z0-9]/g, "").slice(0, 6).toUpperCase(),
       referredBy, refPaid: false, source: source || "website",
       joinedAt: FieldValue.serverTimestamp(),
@@ -162,7 +168,7 @@ async function join({ phone, name, email, birthday, ref, alerts, source }) {
   if (created) {
     const appLive = await require("./appspecials").isLive().catch(() => false);
     await mail.send({ email: m.email, name: m.name }, "Welcome to BBL Rewards",
-      mail.layout("welcome to bbl rewards", `<p>Hi ${mail.esc(m.name || "there")}! You're in, and we added <b>${JOIN_BONUS} bonus points</b> to get you started.</p>
+      mail.layout("welcome to bbl rewards", `<p>Hi ${mail.esc(m.name || "there")}! You're in, and we added <b>${JOIN_BONUS} bonus points</b> to get you started. You have <b>${m.points} points</b> now.</p>
       <p>Earn ${POINTS_PER_DOLLAR} point for every $1 (double at our pop-ups). <b>${REWARD_POINTS} points = a ${REWARD_NAME}.</b> Just use your phone number when you order.</p>
       <p>Share your code <b>${m.refCode}</b>: when a friend joins with it and places their first order, you both get ${REFERRAL_BONUS} points.</p>
       ${mail.button(`${mail.SITE}/rewards.html`, "See my points")}${source === "app" || !appLive ? "" : appPromo()}`)).catch(() => {});
@@ -173,7 +179,10 @@ async function join({ phone, name, email, birthday, ref, alerts, source }) {
 // Public, minimal lookup for checkout screens.
 async function peek(phone) {
   const m = await getMember(phone10(phone));
-  if (!m) return { member: false, rewardPoints: REWARD_POINTS, joinBonus: JOIN_BONUS, rewardName: REWARD_NAME };
+  if (!m) {
+    const pend = await db().collection("loyaltyPending").doc(phone10(phone) || "x").get().catch(() => null);
+    return { member: false, pending: pend && pend.exists ? Number(pend.data().points) || 0 : 0, rewardPoints: REWARD_POINTS, joinBonus: JOIN_BONUS, rewardName: REWARD_NAME };
+  }
   const cr = await creditBalance(m.id);
   const sw = await mail.switches().catch(() => ({ codes: false }));
   const gift = await require("./giftcards").walletBalance(m.id).catch(() => 0);
@@ -350,7 +359,7 @@ async function forCheckout(loyalty, menu, cart, dryRun) {
     await join({ phone: p, name: loyalty.join.name, email: loyalty.join.email, birthday: loyalty.join.birthday, ref: loyalty.join.ref, alerts: loyalty.join.alerts, source: loyalty.source });
   }
   const m = await getMember(p);
-  if (!m) return {};
+  if (!m) return { metadata: { loyaltyPhone: p } }; // not a member yet: the order still banks points under this phone
   const out = { metadata: { loyaltyPhone: p } };
   const wantsReward = loyalty.rewardToken && loyalty.useReward !== false;
   const wantsCredit = loyalty.rewardToken && loyalty.useCredit;
@@ -468,9 +477,16 @@ async function onOrder(order) {
   let referral = null;
   await db().runTransaction(async (t) => {
     const ms = await t.get(mref);
-    if (!ms.exists) return;
     const already = await t.get(earnRef);
     if (already.exists) return;
+    // Not a member yet: bank the points under their phone; they move over when they join.
+    if (!ms.exists) {
+      if (pts > 0) {
+        ledger(t, p, pts, "Order (before joining)", { orderId: order.id, pending: true }, `ord_${order.id}`);
+        t.set(db().collection("loyaltyPending").doc(p), { points: FieldValue.increment(pts), orders: FieldValue.increment(1), last: Date.now() }, { merge: true });
+      }
+      return;
+    }
     const m = ms.data();
     const rref = m.referredBy && !m.refPaid ? db().collection("loyalty").doc(m.referredBy) : null;
     const rs = rref ? await t.get(rref) : null;

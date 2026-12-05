@@ -71,6 +71,15 @@ body{background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;ove
   .strip .info h4{font-size:3.6vw}.strip .info .k{font-size:1.4vw}.strip .info .s{font-size:1.7vw}
 }
 @media (prefers-reduced-motion:reduce){.strip,.panel .slot{transition:none}}
+/* ---------- "ready for pickup" strip: covers the Instagram banner while orders are waiting ---------- */
+.ready{grid-row:2;grid-column:1/-1;z-index:3;background:var(--ink);color:#fff;display:none;align-items:center;gap:2.4vw;padding:0 3vw;overflow:hidden}
+.ready.on{display:flex}
+.ready .rt{font:700 3.4vw/1 Antonio,sans-serif;text-transform:lowercase;color:var(--butter);flex:none}
+.ready .rl{display:flex;gap:1.4vw;flex-wrap:wrap;align-items:center}
+.ready .rn{background:#FBF8F2;color:var(--ink);border-radius:1vw;padding:.9vw 1.6vw;font:700 2.6vw/1 Antonio,sans-serif;text-transform:lowercase;white-space:nowrap}
+.ready .rn small{font:600 1.3vw Inter,sans-serif;opacity:.6;margin-left:.6vw;text-transform:none}
+.ready .rn.new{animation:rnew 1.2s ease-in-out 6}@keyframes rnew{50%{background:var(--butter)}}
+@media(prefers-reduced-motion:reduce){.ready .rn.new{animation:none;background:var(--butter)}}
 </style><meta name="bbl-version" content="dev"><script src="update.js"></script>  <link rel="preload" href="fonts/BBLLab-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="bbl-font.css?v=20261201f">
 </head>
@@ -86,6 +95,7 @@ body{background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;ove
     </section>
   </div>
   <section class="banner" id="banner" aria-label="Instagram"></section>
+  <section class="ready" id="ready" aria-live="polite"><div class="rt">ready for<br>pickup</div><div class="rl" id="readyList"></div></section>
 </div>
 <div class="err" id="err"></div>
 <script type="module">
@@ -222,6 +232,28 @@ addEventListener('resize',()=>requestAnimationFrame(fit));
 if(loc){loadMenu().then(loadWall);}else pick();
 setInterval(()=>{if(loc)loadMenu();},60000);       // prices, 86s and new items stay current
 setInterval(()=>{if(loc)loadWall();},10*60000);    // new Instagram posts, special and pop-ups
+// ---------- "ready for pickup": names pop up when the kitchen taps an order done (10 minutes) ----------
+import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js').then(async ({initializeApp,getApps})=>{
+  const {getFirestore,collection,query,where,onSnapshot,Timestamp}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+  const CFG={apiKey:"{{brand.firebase.apiKey}}",authDomain:"{{brand.firebase.projectId}}.firebaseapp.com",projectId:"{{brand.firebase.projectId}}",storageBucket:"{{brand.firebase.projectId}}.firebasestorage.app",messagingSenderId:"{{brand.firebase.senderId}}",appId:"{{brand.firebase.appId}}"};
+  const db=getFirestore(getApps()[0]||initializeApp(CFG));
+  const SHOW_MIN=10;let docs=[],seen=new Set(),unsub=null,first=true;
+  const draw=()=>{
+    const now=Date.now();
+    const list=docs.filter(t=>t.status==='done'&&loc&&(t.locationId===loc||t.squareLocationId===loc)&&t.closedAt&&now-t.closedAt.toMillis()<SHOW_MIN*60000)
+      .sort((a,b)=>b.closedAt.toMillis()-a.closedAt.toMillis()).slice(0,5);
+    $('ready').classList.toggle('on',list.length>0);
+    $('readyList').innerHTML=list.map(t=>{const id=t.squareOrderId||t.label;const isNew=!first&&!seen.has(id);
+      const nm=String(t.customer||'').trim().split(/\s+/)[0]||'order';
+      return `<div class="rn${isNew?' new':''}">${esc(nm)}<small>#${esc(String(t.label||'').slice(-4).toUpperCase())}</small></div>`;}).join('');
+    list.forEach(t=>seen.add(t.squareOrderId||t.label));first=false;
+  };
+  const watch=()=>{
+    if(unsub)unsub();
+    unsub=onSnapshot(query(collection(db,'kdsOrders'),where('closedAt','>=',Timestamp.fromMillis(Date.now()-60*60000))),s=>{docs=s.docs.map(d=>d.data());draw();},()=>{});
+  };
+  watch();setInterval(watch,30*60000);setInterval(draw,20000);
+}).catch(()=>{});
 // Staff menu: tap or move over the screen (or press OK/Back on a remote) to show the Menu button.
 const mb=document.createElement('button');
 mb.type='button';mb.id='menuBtn';mb.setAttribute('aria-label','Staff menu');mb.textContent='☰  Menu';

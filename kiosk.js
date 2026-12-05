@@ -139,7 +139,7 @@ $("attract").addEventListener("click", (e) => { if (e.target.closest("#attractLo
 function resetOrder() {
   if (S.link) cancelQr();
   if (S.term) cancelTerm();
-  try { $("custPhone").value = ""; rewards.reset(); $("rwWrap").classList.add("hide"); $("rwSignIn").classList.remove("hide"); } catch (e) { /* not ready yet */ }
+  try { $("custPhone").value = ""; rewards.reset(); } catch (e) { /* not ready yet */ }
   S.cart = [];
   S.sheet = null;
   S.quote = null;
@@ -521,17 +521,12 @@ $("qrCancel").addEventListener("click", async () => {
   goCheckout();
 });
 
-// ---------- name (required), rewards sign-in ----------
+// ---------- name (required) ----------
 function needName() {
   const n = $("custName").value.trim();
   if (!n) { $("payError").textContent = "Please enter your name for the order."; $("custName").focus(); }
   return n;
 }
-$("rwSignIn").addEventListener("click", () => {
-  $("rwSignIn").classList.add("hide");
-  $("rwWrap").classList.remove("hide");
-  $("custPhone").focus();
-});
 
 // ---------- pay on the Square Terminal ----------
 // If the reader doesn't pick up the payment (off, dead battery, left at home), the kiosk
