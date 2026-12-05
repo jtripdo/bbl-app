@@ -78,10 +78,20 @@
       <p id="payError" class="error"></p>
     </main>
     <footer class="cartbar">
+      <button id="termPayBtn" class="primary big" style="display:none">Tap or insert your card on the reader</button>
       <button id="phonePayBtn" class="primary big">Pay on your phone · Apple Pay, Google Pay</button>
       <button id="payBtn" class="phonepay big hide">Pay</button>
       <button id="cardModeBtn" class="ghost cardlink">Pay with a card instead</button>
     </footer>
+  </section>
+
+  <!-- Pay on the Square Terminal -->
+  <section id="term" class="screen center hide">
+    <h1>Tap, insert or swipe<br>on the card reader</h1>
+    <p class="muted">Cards, Apple Pay and Google Pay</p>
+    <p id="termTotal" class="qr-total"></p>
+    <p id="termMsg" class="muted">Sending to the card reader…</p>
+    <button id="termCancel" class="ghost">Pay another way</button>
   </section>
 
   <!-- Pay on your phone (QR code) -->
@@ -114,6 +124,6 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-  <script type="module" src="kiosk.js?v=20261204g"></script>
+  <script type="module" src="kiosk.js?v=20261205a"></script>
 </body>
 </html>

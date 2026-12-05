@@ -11,6 +11,7 @@ const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const sq = require("./square");
 const { syncOrder } = require("./tickets");
 const kiosk = require("./kiosk");
+const terminal = require("./terminal");
 const online = require("./online");
 const backoffice = require("./backoffice");
 const catering = require("./catering");
@@ -208,6 +209,10 @@ exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
       }));
     }
     if (b.action === "status") return res.json(await kiosk.linkStatus(b.orderId));
+    if (b.action === "terminalOn") return res.json(await terminal.available(b.locationId));
+    if (b.action === "terminalStart") return res.json(await terminal.start({ locationId: b.locationId, name: b.name, cart: b.cart, key: b.key, rewards: b.rewards }));
+    if (b.action === "terminalStatus") return res.json(await terminal.checkStatus(b.checkoutId));
+    if (b.action === "terminalCancel") return res.json(await terminal.cancel(b.checkoutId));
     if (b.action === "cancel") {
       await kiosk.cancelLink(b.linkId);
       return res.json({ ok: true });
@@ -553,6 +558,13 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
     if (b.action === "orderingGet") return res.json(await online.getOrdering());
+    if (/^terminal(Get|Pair|Check|Unpair)$/.test(b.action)) {
+      if (!mgr) return res.status(403).json({ error: "Only managers can set up the card reader." });
+      if (b.action === "terminalGet") return res.json(await terminal.status());
+      if (b.action === "terminalPair") return res.json(await terminal.pair(b.locationId, who));
+      if (b.action === "terminalCheck") return res.json(await terminal.check(b.locationId));
+      return res.json(await terminal.unpair(b.locationId));
+    }
     if (b.action === "orderingSet") { if (!["owner", "manager"].includes(who.role)) return res.status(403).json({ error: "Only managers can turn online ordering on or off." }); return res.json(await online.setOrdering(b, who)); }
     if (b.action === "slotsGet") return res.json({ perSlot: await online.slotLimit() });
     if (b.action === "slotsSet") {

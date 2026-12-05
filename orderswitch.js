@@ -32,7 +32,7 @@ export function mountOrderSwitch(el){
     if(e.target.id==='osMsgSave'){save({message:$('#osMsg').value},'Message saved.');}
   };
   el.onchange=e=>{const id=e.target.dataset&&e.target.dataset.loc;if(id)save({locationId:id,locationOn:e.target.checked},'Saved.');};
-  growthApi('orderingGet').then(r=>{st=r;draw();mountClosedDays(el);}).catch(()=>{el.innerHTML='';});
+  growthApi('orderingGet').then(r=>{st=r;draw();const cd=mountClosedDays(el);mountTerminal(cd,r.locations||[]);}).catch(()=>{el.innerHTML='';});
 }
 
 // Counter closed days: online ordering skips them, the Pasta Packs dates drop off the pop-up calendar,
@@ -63,4 +63,41 @@ function mountClosedDays(host){
   };
   box.onchange=e=>{if(e.target.id==='cdNote'){note=e.target.value.trim();save('Note saved.');}};
   getDoc(ref).then(d=>{if(d.exists()){dates=d.data().dates||[];note=d.data().note||'';}draw();}).catch(()=>draw());
+  return box;
+}
+
+// Square Terminal for the kiosk: pair it with a code, then the kiosk sends totals to it.
+// If the Terminal is off or left at home, the kiosk falls back to phone pay or card on screen.
+function mountTerminal(after,locs){
+  const box=document.createElement('div');box.className='card';box.style.marginBottom='12px';
+  after.after(box);
+  let byLoc={},timer=0;
+  const draw=(msg='')=>{
+    box.innerHTML=`<b>Square Terminal (kiosk card reader)</b>
+      <div class="small mut" style="margin:2px 0 10px">Kiosk customers tap their card or phone on the Terminal. If it's off, dead or not there, the kiosk takes payment on the screen or by QR code instead.</div>
+      ${locs.map(l=>{const t=byLoc[l.id]||{};return `<div style="border-top:1px solid var(--line,#3A3128);padding:10px 0">
+        <div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>${esc(l.name)}</b><div class="small ${t.paired?'good':'mut'}">${t.paired?'Paired ✓':t.code?'Waiting for the code…':'Not paired'}</div></div>
+        ${t.paired?`<button class="btn" data-unpair="${esc(l.id)}">Unpair</button>`:`<button class="btn" data-pair="${esc(l.id)}">${t.code?'New code':'Pair'}</button>`}</div>
+        ${!t.paired&&t.code?`<div style="margin-top:8px;font-size:34px;font-weight:800;letter-spacing:.12em;text-align:center">${esc(t.code)}</div>
+        <div class="small mut" style="text-align:center">On the Terminal: Sign in → <b>Use a device code</b> → enter this code.</div>`:''}
+      </div>`;}).join('')}
+      <div class="small" id="tmMsg">${msg}</div>`;
+  };
+  const load=()=>growthApi('terminalGet').then(r=>{byLoc=r.byLoc||{};draw();watch();}).catch(()=>draw());
+  const watch=()=>{
+    clearTimeout(timer);
+    const waiting=locs.filter(l=>byLoc[l.id]&&byLoc[l.id].code&&!byLoc[l.id].paired);
+    if(!waiting.length||!box.isConnected)return;
+    timer=setTimeout(async()=>{
+      for(const l of waiting){try{const r=await growthApi('terminalCheck',{locationId:l.id});if(r.paired){byLoc[l.id]={paired:true};draw(`<span class="good">Terminal paired at ${esc(l.name)}.</span>`);}}catch(e){}}
+      watch();
+    },4000);
+  };
+  box.onclick=async e=>{
+    const p=e.target.dataset&&e.target.dataset.pair,u=e.target.dataset&&e.target.dataset.unpair;
+    if(p){e.target.disabled=true;try{const r=await growthApi('terminalPair',{locationId:p});byLoc[p]={code:r.code,paired:false};draw();watch();}catch(x){draw(`<span class="bad">${esc(x.message)}</span>`);}}
+    if(u){if(!confirm('Unpair the Terminal? The kiosk will take payment on screen or by QR code until you pair again.'))return;
+      try{await growthApi('terminalUnpair',{locationId:u});delete byLoc[u];draw('<span class="good">Unpaired. Sign out on the Terminal to use it as a normal register.</span>');}catch(x){draw(`<span class="bad">${esc(x.message)}</span>`);}}
+  };
+  draw();load();
 }
