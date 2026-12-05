@@ -157,6 +157,18 @@ async function checkLocation(id) {
   return typeof id === "string" && locs.some((l) => l.id === id);
 }
 
+// Owner calendar subscription feed (.ics) for Apple / Google Calendar. Private link per owner.
+exports.calFeed = onRequest({ cors: false }, async (req, res) => {
+  try {
+    const ics = await require("./calfeed").feed(req.query.t);
+    if (!ics) return res.status(404).send("Not found");
+    res.set("Content-Type", "text/calendar; charset=utf-8");
+    res.set("Content-Disposition", 'inline; filename="bbl.ics"');
+    res.set("Cache-Control", "private, max-age=300");
+    return res.send(ics);
+  } catch (e) { logger.error("calFeed failed", { err: e.message }); return res.status(500).send("Error"); }
+});
+
 exports.kioskMenu = onRequest({ cors: true }, async (req, res) => {
   try {
     const loc = String(req.query.loc || "");
@@ -603,6 +615,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     }
     if (/^ai[A-Z]/.test(String(b.action || "")) && who.role !== "owner") return res.status(403).json({ error: "Only an owner can do this." });
     if (b.action === "aiDecide") { try { return res.json(await require("./aiteam").decide(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
+    if (b.action === "calLink") { if (who.role !== "owner") return res.status(403).json({ error: "Only owners have calendar links." }); return res.json(await require("./calfeed").link(who, !!b.reset)); }
     if (b.action === "aiAsk") { try { return res.json(await require("./aiteam").ask(b, who)); } catch (e) { return res.status(400).json({ error: e.message }); } }
     if (b.action === "aiPolish") { try { return res.json(await require("./aiteam").polish(b)); } catch (e) { return res.status(400).json({ error: e.message }); } }
     if (b.action === "aiDigestNow") return res.json(await require("./aiteam").sendDigest());

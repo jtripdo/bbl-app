@@ -1,7 +1,7 @@
 // Owner calendars: each owner's personal dates (separate from BBL events). Every owner sees every owner's
 // calendar, each person in their own color, and BBL events are checked against them for conflicts.
 // Only owners can read these (database rules); each owner can only add, change or remove their own.
-import {db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc,addDoc,updateDoc,deleteDoc,setDoc,onSnapshot,serverTimestamp} from './core.js';
+import {db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc,addDoc,updateDoc,deleteDoc,setDoc,onSnapshot,serverTimestamp,growthApi} from './core.js';
 
 // Gold is BBL's own color (BBL events), so people get other colors.
 export const PALETTE=['#7BC47F','#5BB5D9','#E07A9A','#B58BE0','#F08A4B','#4FD1C5'];
@@ -64,7 +64,10 @@ export function showOwnerCal(){
   <div class="card" style="padding:12px;margin-top:10px"><div style="display:flex;justify-content:space-between;align-items:center"><button class="link" id="ocPrev" aria-label="Previous month" style="font-size:22px">‹</button><b id="ocMon"></b><button class="link" id="ocNext" aria-label="Next month" style="font-size:22px">›</button></div><div id="ocGrid"></div>
   <p class="mut small" style="margin:8px 0 0">Dots = personal dates · <span style="display:inline-block;width:10px;height:10px;border:2px solid var(--acc,#F4B931);border-radius:3px;vertical-align:-1px"></span> = BBL event · red = conflict. Tap a day to see it.</p></div>
   <div id="ocDay"></div>
-  <h3 style="margin-top:16px">Coming up (next 60 days)</h3><div id="ocList"></div></div>`);
+  <h3 style="margin-top:16px">Coming up (next 60 days)</h3><div id="ocList"></div>
+  <details class="card" id="ocSync" style="margin-top:14px"><summary><b>📲 Show this on my phone's calendar</b></summary>
+    <p class="small mut" style="margin:8px 0">Adds a "BBL" calendar to Apple Calendar or Google Calendar with every BBL event (pop-ups, catering) and both owners' dates. It updates by itself when things change here (Apple about every hour; Google can take up to a day). Add your own dates here in the app, not in the phone calendar.</p>
+    <div id="ocSyncBody"><p class="small mut">Loading…</p></div></details></div>`);
   let editId=null;
   const form=()=>({title:$('#ocT').value.trim(),date:$('#ocD').value,endDate:$('#ocE').value&&$('#ocE').value>$('#ocD').value?$('#ocE').value:'',allDay:$('#ocAll').checked,start:$('#ocAll').checked?'':$('#ocS').value,end:$('#ocAll').checked?'':$('#ocTo').value,note:$('#ocN').value.trim()});
   const bblHits=it=>events.filter(e=>overlap(e,it));
@@ -86,6 +89,18 @@ export function showOwnerCal(){
       reset();$('#ocAdd').open=false;
     }catch(e){$('#ocMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}
   };
+  // Private calendar link for Apple / Google Calendar.
+  const syncDraw=(r,msg='')=>{$('#ocSyncBody').innerHTML=`
+      <a class="btn full" href="${esc(r.webcal)}" style="display:block;text-align:center;margin-bottom:6px">Add to Apple Calendar</a>
+      <a class="btn full ghost" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(r.webcal)}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-bottom:6px">Add to Google Calendar</a>
+      <div style="display:flex;gap:14px;margin-top:4px"><button class="link" id="ocCopy">Copy link</button><button class="link" id="ocReset" style="color:#e07a6a">Reset link</button></div>
+      <p class="small mut" style="margin-top:6px">Keep this link private: anyone with it can see the calendar. Reset it if it gets shared, then add the new one.</p><p class="small">${msg}</p>`;
+    $('#ocCopy').onclick=async()=>{try{await navigator.clipboard.writeText(r.https);syncDraw(r,'<span class="good">Copied.</span>');}catch(e){syncDraw(r,esc(r.https));}};
+    $('#ocReset').onclick=async()=>{if(!confirm('Make a new link? The old one stops working, so remove the old BBL calendar from your phone and add the new one.'))return;
+      try{syncDraw(await growthApi('calLink',{reset:true}),'<span class="good">New link made.</span>');}catch(e){syncDraw(r,`<span class="bad">${esc(e.message)}</span>`);}};
+  };
+  $('#ocSync').addEventListener('toggle',async()=>{if(!$('#ocSync').open||$('#ocSync').dataset.ok)return;
+    try{const r=await growthApi('calLink',{});$('#ocSync').dataset.ok='1';syncDraw(r);}catch(e){$('#ocSyncBody').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;}});
   $('#ocPrev').onclick=()=>{month=shift(month,-1);draw();};
   $('#ocNext').onclick=()=>{month=shift(month,1);draw();};
   const shift=(m,k)=>{const[y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+k,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
