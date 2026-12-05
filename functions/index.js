@@ -140,6 +140,7 @@ exports.kdsBackupSync = onSchedule({ schedule: "every 1 minutes", timeoutSeconds
     logger.warn("SQUARE_ACCESS_TOKEN not set; skipping backup sync");
     return;
   }
+  await terminal.sweep().catch((e) => logger.warn("Terminal sweep failed", { err: e.message }));
   const orders = await sq.searchRecentOrders(15);
   for (const order of orders) {
     try {
@@ -210,7 +211,7 @@ exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
     }
     if (b.action === "status") return res.json(await kiosk.linkStatus(b.orderId));
     if (b.action === "terminalOn") return res.json(await terminal.available(b.locationId));
-    if (b.action === "terminalStart") return res.json(await terminal.start({ locationId: b.locationId, name: b.name, cart: b.cart, key: b.key, rewards: b.rewards }));
+    if (b.action === "terminalStart") return res.json(await terminal.start({ locationId: b.locationId, name: b.name, cart: b.cart, key: b.key, rewards: b.rewards, giftCode: b.giftCode }));
     if (b.action === "terminalStatus") return res.json(await terminal.checkStatus(b.checkoutId));
     if (b.action === "terminalCancel") return res.json(await terminal.cancel(b.checkoutId));
     if (b.action === "cancel") {

@@ -297,7 +297,7 @@ async function goCheckout() {
   try {
     S.quote = await api("kioskCheckout", { action: "quote", locationId: S.location.id, cart: cartPayload(), rewards: rewards.payload() });
     drawTotals();
-    if (S.cardMode || needCardForGift()) await mountCard();
+    if (S.cardMode || (needCardForGift() && !termReady())) await mountCard();
     setPayButton(true);
   } catch (e) {
     $("payError").textContent = e.message;
@@ -331,7 +331,7 @@ const rewards = mountRewards($("rewardsBox"), {
 function tipCents() { return S.quote ? Math.round(S.quote.total * S.tipPct / 100) : 0; }
 
 // Gift cards: the gift card pays first, a card pays any rest.
-import("./giftbox.js").then((m) => { gift = m.mountGift($("giftBox"), { onChange: async () => { if (!S.quote) return; drawTotals(); if (needCardForGift() && !S.card) { await mountCard().catch(() => {}); setPayButton(true); } } }); }).catch(() => {});
+import("./giftbox.js").then((m) => { gift = m.mountGift($("giftBox"), { onChange: async () => { if (!S.quote) return; drawTotals(); if (needCardForGift() && !S.card && !termReady()) { await mountCard().catch((e) => { $("payError").textContent = e.message; }); } setPayButton(true); } }); }).catch(() => {});
 function giftSplit() {
   const typed = gift ? gift.balance() : 0;
   const bal = typed || (rewards && rewards.giftUse ? rewards.giftUse() : 0), due = S.quote ? S.quote.total + tipCents() : 0;
@@ -348,15 +348,19 @@ function drawTotals() {
   $("payBtn").textContent = payLabel();
   const g = giftSplit();
   // Main button: Apple Pay / Google Pay on their phone. Card (or gift card) only when chosen.
-  const cardOn = S.cardMode || g.on;
+  const readerRest = g.on && g.rest > 0 && termReady() && !S.cardMode; // gift card + reader pays the rest
+  const cardOn = S.cardMode || (g.on && !readerRest);
   $("cardBox").style.display = cardOn && !(g.on && g.rest === 0) ? "" : "none";
   $("phonePayBtn").style.display = g.on ? "none" : "";
   $("payBtn").classList.toggle("hide", !cardOn);
   $("payBtn").className = (g.on ? "primary big" : "phonepay big") + (cardOn ? "" : " hide");
   $("cardModeBtn").style.display = cardOn ? "none" : "";
   // Card reader first when it's here; phone pay and card on screen stay as backups.
-  const termOn = termReady() && !g.on && !cardOn;
+  const termOn = (termReady() && !g.on && !cardOn) || readerRest;
   $("termPayBtn").style.display = termOn ? "" : "none";
+  $("termPayBtn").textContent = readerRest ? `Gift card ${ui.fmt(g.use)} + tap your card for ${ui.fmt(g.rest)}` : "Tap or insert your card on the reader";
+  $("cardModeBtn").textContent = readerRest ? "Pay the rest with a card on this screen" : "Pay with a card instead";
+  if (readerRest) $("cardModeBtn").style.display = "";
   if (!g.on) $("phonePayBtn").className = termOn ? "phonepay big" : "primary big";
 }
 
@@ -546,14 +550,19 @@ $("termPayBtn").addEventListener("click", async () => {
   $("termMsg").textContent = "Sending to the card reader…";
   show("term");
   try {
+    const g = giftSplit();
     const r = await api("kioskCheckout", {
       action: "terminalStart", locationId: S.location.id, cart: cartPayload(), name, key: newKey(), rewards: rewards.payload(),
+      giftCode: g.on && gift && gift.balance() ? gift.code() : undefined,
     });
+    if (r.paid) { if (gift) gift.clear(); S.paying = false; return showDone(r); }
+    $("termTotal").textContent = ui.fmt(r.total) + (r.giftPaid ? " left to pay" : "");
     S.term = { checkoutId: r.checkoutId, name: r.name };
     termStarted = Date.now();
     termSeen = false;
     pollTerm();
   } catch (e) {
+    if (/gift/i.test(e.message || "")) return backToCheckout(e.message);
     termFail("The card reader isn't available right now.");
   }
 });
@@ -563,6 +572,7 @@ async function pollTerm() {
   try {
     const st = await api("kioskCheckout", { action: "terminalStatus", locationId: S.location.id, checkoutId: S.term.checkoutId });
     if (st.status === "COMPLETED") {
+      if (gift) gift.clear();
       const name = S.term.name;
       S.term = null;
       S.paying = false;
