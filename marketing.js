@@ -11,6 +11,7 @@ function shrink(file,max=1080,q=0.85){return new Promise((ok,bad)=>{const u=URL.
 
 const owner=()=>S.role==='owner';
 const photos={}; // draft id -> picked photo (data URL)
+const vids={}; // draft id -> {file,url} picked video (Instagram Reel)
 
 export async function showMarketing(){
   setView(topbar('Marketing')+`<p class="mut small">Your marketing team: it learns from sales, Rewards and Instagram, plans the week every Monday, and drafts posts for you. Nothing goes out until you approve it.</p>
@@ -60,18 +61,25 @@ function drawQueue(q){
   if(q.done.length)$('#mkQ').insertAdjacentHTML('beforeend',`<details style="margin-top:8px"><summary class="small mut">Recently handled (${q.done.length})</summary>${q.done.map(x=>`<div class="small" style="margin:6px 0">${x.status==='skipped'?'⏭️ Skipped':'✅ Approved'} · ${KIND[x.kind]||x.kind}: ${esc((x.caption||x.title||x.text||x.subject||x.name||x.reply||x.message||'')).slice(0,70)}${x.credited!=null?` <span class="mut">· ${x.credited} credited</span>`:''}</div>`).join('')}</details>`);
   $('#mkQ').onclick=onQueueClick;
   $('#mkQ').onchange=async e=>{const f=e.target.closest('input[type=file]');if(!f||!f.files[0])return;
+    const file=f.files[0],id=f.dataset.id;
+    if(/^video\//.test(file.type)){
+      if(file.size>60*1024*1024){alert('That video is over 60 MB. Trim it or pick a shorter one (Reels work best under 90 seconds).');return;}
+      if(vids[id])URL.revokeObjectURL(vids[id].url);
+      vids[id]={file,url:URL.createObjectURL(file)};delete photos[id];
+      $(`#mkImg_${id}`).innerHTML=`<video src="${vids[id].url}" controls playsinline muted style="width:100%;max-height:60vh;border-radius:12px;display:block;background:#000"></video><div class="small mut" style="margin-top:4px">Posts as a Reel (also shows in your feed).</div>`;return;}
+    if(vids[id]){URL.revokeObjectURL(vids[id].url);delete vids[id];}
     try{photos[f.dataset.id]=await shrink(f.files[0]);const im=$(`#mkImg_${f.dataset.id}`);im.innerHTML=`<img src="${photos[f.dataset.id]}" alt="" style="width:100%;border-radius:12px;display:block">`;}catch(err){alert(err.message);}};
 }
 const KIND={ig:'📸 Instagram post',special:'📱 App special',gbp:'🗺️ Google post',newsletter:'✉️ Email to subscribers',winback:'💛 Win-back offer',boost:'🚀 Boost a post',outreach:'🤝 Outreach',review:'⭐ Google review reply'};
 const OUT={influencer:'Food creator',press:'Local press',catering:'Catering prospect'};
 const area=(x,f,v,rows,ro)=>`<textarea data-f="${f}" rows="${rows}" ${ro} style="width:100%">${esc(v||'')}</textarea>`;
 const line=(f,v,ro,extra='')=>`<input data-f="${f}" value="${esc(v??'')}" ${ro} ${extra} style="width:100%;margin-top:8px">`;
-const pic=x=>`<div id="mkImg_${x.id}" style="margin:8px 0">${photos[x.id]?`<img src="${photos[x.id]}" alt="" style="width:100%;border-radius:12px;display:block">`:x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" style="width:100%;border-radius:12px;display:block">`:x.kind==='ig'?`<div class="small warn" style="padding:16px;border:1.5px dashed currentColor;border-radius:12px;text-align:center">No menu photo yet. Add one to approve.</div>`:''}</div>`;
+const pic=x=>`<div id="mkImg_${x.id}" style="margin:8px 0">${vids[x.id]?`<video src="${vids[x.id].url}" controls playsinline muted style="width:100%;max-height:60vh;border-radius:12px;display:block;background:#000"></video>`:photos[x.id]?`<img src="${photos[x.id]}" alt="" style="width:100%;border-radius:12px;display:block">`:x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" style="width:100%;border-radius:12px;display:block">`:x.kind==='ig'?`<div class="small warn" style="padding:16px;border:1.5px dashed currentColor;border-radius:12px;text-align:center">No menu photo yet. Add one to approve.</div>`:''}</div>`;
 function card(x){
   const ro=!owner()?'disabled':'';
   let body='',ok='✅ Approve',extra='';
   if(x.kind==='ig'){body=`${pic(x)}${area(x,'caption',x.caption,7,ro)}<label class="small mut">Posts on <input type="datetime-local" data-f="postAt" value="${localInput(x.postAt)}" ${ro}></label>`;
-    extra=`<label class="btn ghost sm" style="cursor:pointer">📷 ${x.imgUrl||photos[x.id]?'Change photo':'Add photo'}<input type="file" accept="image/*" data-id="${x.id}" hidden></label>`;}
+    extra=`<label class="btn ghost sm" style="cursor:pointer">📷 ${x.imgUrl||photos[x.id]||vids[x.id]?'Change photo or video':'Add photo or video'}<input type="file" accept="image/*,video/*" data-id="${x.id}" hidden></label>`;}
   else if(x.kind==='special')body=`<div class="small mut">Shows in the customer app for 2 days and sends app users a phone notification.</div>${line('title',x.title,ro,'maxlength="60" style="font-weight:700"')}${area(x,'body',x.body,3,ro)}<label class="small mut">Starts <input type="datetime-local" data-f="startMs" value="${localInput(x.startMs)}" ${ro}></label>`;
   else if(x.kind==='gbp')body=`<div class="small mut">Posts on your Google Business page with an "Order online" button.</div>${pic(x)}${area(x,'text',x.text,5,ro)}`;
   else if(x.kind==='newsletter'){body=`<div class="small mut">Goes to everyone on your email list (needs customer emails turned on).</div>${line('subject',x.subject,ro,'style="font-weight:700"')}${area(x,'body',x.body,8,ro)}`;ok='✅ Approve & send';}
@@ -89,6 +97,17 @@ function card(x){
     ${x.why?`<div class="small mut" style="margin-top:6px">💡 ${esc(x.why)}</div>`:''}
     ${owner()?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" data-ok="${x.id}">${ok}</button>${extra}<button class="btn ghost sm" data-skip="${x.id}">Skip</button></div>`:''}</div>`;
 }
+// Sends a video to the server in pieces (each under 1 MB) and returns its id, like the pop-up post maker.
+async function uploadVideo(v,progress){
+  if(v.id)return v.id;
+  const PART=570000,n=Math.ceil(v.file.size/PART);let id='';
+  for(let i=0;i<n;i++){
+    progress(Math.round(i/n*100));
+    const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(v.file.slice(i*PART,(i+1)*PART));});
+    let tries=0;for(;;){try{const r=await growthApi('igVideoPart',{id,i,n,b64,type:v.file.type});id=r.id;break;}catch(x){if(++tries>=3)throw x;await new Promise(r=>setTimeout(r,1500));}}
+  }
+  v.id=id;return id;
+}
 async function onQueueClick(e){
   const c=e.target.closest('button[data-copy]');
   if(c){const t=$(`[data-card="${c.dataset.copy}"] [data-f="pitch"]`).value;try{await navigator.clipboard.writeText(t);c.textContent='✓ Copied';}catch(err){alert(t);}return;}
@@ -97,12 +116,16 @@ async function onQueueClick(e){
   const body={id,decision:b.dataset.ok?'approve':'skip'};
   if(b.dataset.ok){
     document.querySelectorAll(`[data-card="${id}"] [data-f]`).forEach(f=>{body[f.dataset.f]=f.type==='datetime-local'?(f.value?new Date(f.value).getTime():0):f.value;});
-    if(photos[id])body.image=photos[id];
+    if(vids[id]){
+      b.disabled=true;
+      try{body.videoId=await uploadVideo(vids[id],p=>{b.textContent=`Uploading video… ${p}%`;});}
+      catch(err){alert('The video didn\u2019t upload: '+err.message);b.disabled=false;b.textContent='✅ Approve';return;}
+    } else if(photos[id])body.image=photos[id];
     const w=document.querySelector(`[data-card="${id}"] [data-f="amount"]`);
     if(w&&!confirm(`Send a $${w.value} credit to these members now?`))return;
   }
   b.disabled=true;const old=b.textContent;b.textContent=b.dataset.ok?'Working…':'Skipping…';
-  try{const q=await growthApi('mktDecide',body);delete photos[id];drawQueue(q);}catch(err){alert(err.message);b.disabled=false;b.textContent=old;}
+  try{const q=await growthApi('mktDecide',body);delete photos[id];if(vids[id]){URL.revokeObjectURL(vids[id].url);delete vids[id];}drawQueue(q);}catch(err){alert(err.message);b.disabled=false;b.textContent=old;}
 }
 
 async function loadInsights(force){
