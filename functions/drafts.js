@@ -10,11 +10,13 @@ const okEmail = (e) => /^[^\s@<>"]{1,64}@[^\s@<>"]+\.[a-z]{2,}$/i.test(String(e 
 
 // From the scheduled lead scan (only from our own mailboxes; checked by the caller like AI Team cards).
 async function inbound(it, fromAllowed) {
-  if (!fromAllowed(it)) return 0;
-  const m = String(it.RawTextBody || "").match(/BBL-LEADS-BEGIN([\s\S]*?)BBL-LEADS-END/);
-  if (!m) return 0;
+  const note = (why) => db().collection("settings").doc("draftsInbound").set({ at: Date.now(), why, from: String((it.From && it.From.Address) || ""), len: String(it.RawTextBody || "").length, htmlLen: String(it.RawHtmlBody || "").length }).catch(() => {});
+  if (!fromAllowed(it)) { await note("sender not allowed"); return 0; }
+  const body = String(it.RawTextBody || "") || String(it.RawHtmlBody || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+  const m = body.match(/BBL-LEADS-BEGIN([\s\S]*?)BBL-LEADS-END/);
+  if (!m) { await note("no BBL-LEADS block"); return 0; }
   let data;
-  try { data = JSON.parse(Buffer.from(m[1].replace(/\s+/g, ""), "base64").toString("utf8")); } catch (e) { try { data = JSON.parse(m[1].trim()); } catch (x) { try { data = JSON.parse(m[1].replace(/\r?\n/g, "").trim()); } catch (y) { return 0; } } }
+  try { data = JSON.parse(Buffer.from(m[1].replace(/\s+/g, ""), "base64").toString("utf8")); } catch (e) { try { data = JSON.parse(m[1].trim()); } catch (x) { try { data = JSON.parse(m[1].replace(/\r?\n/g, "").trim()); } catch (y) { await note("JSON did not parse: " + String(y.message).slice(0, 120)); return 0; } } }
   let n = 0;
   for (const d of (data.drafts || []).slice(0, 30)) {
     if (!d || !okEmail(d.to) || !d.subject) continue;
@@ -27,6 +29,7 @@ async function inbound(it, fromAllowed) {
     });
     n++;
   }
+  await note(`ok: ${n} added`);
   if (n) await require("./push").notify("inbox", `✉️ ${n} new pitch draft${n > 1 ? "s" : ""}`, "Review and tap Send in Inbox → Drafts.", "/app.html?go=inbox").catch(() => {});
   return n;
 }
