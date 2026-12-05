@@ -12,7 +12,6 @@ const sq = require("./square");
 const { syncOrder } = require("./tickets");
 const kiosk = require("./kiosk");
 const terminal = require("./terminal");
-const comp = require("./comp");
 const online = require("./online");
 const backoffice = require("./backoffice");
 const catering = require("./catering");
@@ -211,11 +210,6 @@ exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
       }));
     }
     if (b.action === "status") return res.json(await kiosk.linkStatus(b.orderId));
-    if (b.action === "comp") {
-      if (!(await rl.allow(req, "kiosk.comp"))) return tooMany(res);
-      try { return res.json(await comp.compOrder({ locationId: b.locationId, name: b.name, cart: b.cart, code: b.code, key: b.key })); }
-      catch (e) { if (e instanceof comp.CompError) return res.status(400).json({ error: e.message }); throw e; }
-    }
     if (b.action === "terminalOn") return res.json(await terminal.available(b.locationId));
     if (b.action === "terminalStart") return res.json(await terminal.start({ locationId: b.locationId, name: b.name, cart: b.cart, key: b.key, rewards: b.rewards, giftCode: b.giftCode }));
     if (b.action === "terminalStatus") return res.json(await terminal.checkStatus(b.checkoutId));
@@ -566,11 +560,6 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
     if (b.action === "orderingGet") return res.json(await online.getOrdering());
-    if (b.action === "compStatus" || b.action === "compSet") {
-      if (who.role !== "owner") return res.status(403).json({ error: "Only owners have comp codes." });
-      try { return res.json(b.action === "compSet" ? await comp.setCode(who, b.code) : await comp.status(who)); }
-      catch (e) { if (e instanceof comp.CompError) return res.status(400).json({ error: e.message }); throw e; }
-    }
     if (/^terminal(Get|Pair|Check|Unpair)$/.test(b.action)) {
       if (!mgr) return res.status(403).json({ error: "Only managers can set up the card reader." });
       if (b.action === "terminalGet") return res.json(await terminal.status());
