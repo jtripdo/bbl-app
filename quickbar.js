@@ -18,7 +18,7 @@ export function mountQuickBar(canSee, go){
   const st = document.createElement('style');
   st.textContent = `#qbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:space-around;gap:2px;
       padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(18,17,15,.96);border-top:1px solid #3A3128;backdrop-filter:blur(8px)}
-    #qbar button{flex:1;background:none;border:0;color:#FBF8F2;font:600 11px/1.2 inherit;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:10px;cursor:pointer}
+    #qbar button{flex:1;min-width:0;background:none;border:0;color:#FBF8F2;font:600 11px/1.2 inherit;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:10px;cursor:pointer}
     #qbar button span{font-size:20px;line-height:1}
     #qbar button:active{background:#2A231C}
     body.has-qbar{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
@@ -33,7 +33,7 @@ export function mountQuickBar(canSee, go){
   document.body.appendChild(bar);
   document.body.classList.add('has-qbar');
   function draw(){
-    const b = [[HOME(),'🏠','Today'],['labels','🏷️','Labels'],['training','📖','Recipes'],['prep','🔪','Prep'],['boorder','📦','Order']].filter(x => x[0]===HOME() || canSee(x[0]));
+    const b = [[HOME(),'🏠','Today'],['labels','🏷️','Labels'],['training','📖','Recipes'],['prep','🔪','Prep'],['events','📅','Events'],['boorder','📦','Order']].filter(x => x[0]===HOME() || canSee(x[0]));
     document.getElementById('qbar').innerHTML = b.map(x => `<button data-go="${x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('') + `<button id="qbSearch"><span>🔍</span>Search</button>`;
   }
   draw();
