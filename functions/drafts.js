@@ -22,7 +22,15 @@ async function inbound(it, fromAllowed) {
     if (!d || !okEmail(d.to) || !d.subject) continue;
     const to = String(d.to).trim().toLowerCase();
     const dup = await db().collection("drafts").where("to", "==", to).limit(1).get();
-    if (!dup.empty) continue; // never pitch the same address twice
+    if (!dup.empty) {
+      // A rewrite of a pitch that hasn't been sent yet: swap in the new words, keep everything else.
+      const doc = dup.docs[0];
+      if (data.replace && doc.data().status === "draft") {
+        await doc.ref.update({ subject: clip(d.subject, 200), html: clip(d.html, 30000), text: clip(d.text, 8000), rewrittenAt: Date.now() });
+        n++;
+      }
+      continue; // never pitch the same address twice
+    }
     await db().collection("drafts").add({
       at: Date.now(), runId: clip(data.runId, 40), to, toName: clip(d.toName, 80), org: clip(d.org, 120), category: clip(d.category, 40),
       why: clip(d.why, 400), source: clip(d.source, 300), subject: clip(d.subject, 200), html: clip(d.html, 30000), text: clip(d.text, 8000), status: "draft",
