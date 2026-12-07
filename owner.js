@@ -73,8 +73,10 @@ export function showOwner(canSee){
     const bar = (go, icon, label, s) => s.n ? `<button class="card ow-row" data-go="${go}"><span class="i">${icon}</span><span class="b"><b>${label} <span class="mut small" style="display:inline">${s.d} of ${s.n}</span></b><div class="ow-bar"><i style="width:${Math.round(s.d/s.n*100)}%"></i></div></span></button>` : '';
     const on = D.board && D.board.onNow || [];
     const team = canSee('clock') ? row('clock','👥', on.length ? `${on.length} working now` : 'Nobody clocked in', on.map(p => esc(String(p.name||'').split(' ')[0]) + (p.onBreak?' (break)':'')).join(', ')) : '';
-    const ev = D.events.filter(e => e.date === t || e.date === tomorrow);
-    const evs = ev.length ? row('events','📅', ev.length === 1 ? esc(ev[0].title) : `${ev.length} events today and tomorrow`, ev.map(e => `${e.date===t?'Today':'Tomorrow'}${e.time?' '+t12(e.time):''}${ev.length>1?' '+esc(e.title):''}`).join(' · ')) : '';
+    const wk = new Date(); wk.setDate(wk.getDate()+7); const wkEnd = dstr(wk);
+    const ev = D.events.filter(e => e.date >= t && e.date <= wkEnd).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+    const when = e => e.date === t ? 'Today' : e.date === tomorrow ? 'Tomorrow' : dlabel(e.date);
+    const evs = `<button class="card ow-row" data-go="events" style="align-items:flex-start"><span class="i">📅</span><span class="b"><b>Coming up</b>${ev.length ? ev.slice(0,5).map(e => `<div class="s" style="white-space:normal"><b style="display:inline;font-size:13px">${when(e)}${e.time?' '+t12(e.time):''}</b> · ${esc(e.title)}${e.catering?' (catering)':''}</div>`).join('') + (ev.length>5?`<div class="s">+${ev.length-5} more</div>`:'') : '<div class="s">Nothing in the next 7 days</div>'}</span><span class="sh-go" style="opacity:.6;font-size:20px;align-self:center">›</span></button>`;
     el.innerHTML = team + evs + bar('opening','☀️','Opening', stat('opening')) + bar('prep','🔪','Prep', stat('prep_'+t)) + bar('closing','🌙','Closing', stat('closing'));
   };
   const all = () => { drawMail(); drawIssues(); drawToday(); };
