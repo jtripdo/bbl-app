@@ -4,6 +4,7 @@ const MODES = [
   ["team", "Team app", "app.html?mode=team"],
   ["kds", "Kitchen display", "kds.html"],
   ["kiosk", "Customer kiosk", "kiosk.html"],
+  ["cashier", "Cashier register", "kiosk.html?mode=cashier"],
   ["board", "Menu board (TV)", "board.html"],
 ];
 

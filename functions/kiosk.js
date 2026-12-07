@@ -246,6 +246,16 @@ function orderDraft(locationId, name, lineItems) {
   };
 }
 
+// Cashier mode: tags an order draft with who rang it (Square metadata, source, kitchen ticket note).
+function tagCashier(draft, cashier, extraNote) {
+  if (!cashier) return draft;
+  draft.source = { name: "BBL Register" };
+  draft.metadata = { ...(draft.metadata || {}), cashier: String(cashier.name).slice(0, 60), register: String(cashier.device || "").slice(0, 60) };
+  const pd = draft.fulfillments && draft.fulfillments[0] && draft.fulfillments[0].pickup_details;
+  if (pd) pd.note = [`Rang by ${cashier.name}`, extraNote].filter(Boolean).join(" · ").slice(0, 200);
+  return draft;
+}
+
 // Totals (with tax) without creating anything.
 // Adds rewards (member phone, reward discount) to an order draft.
 function applyRewards(draft, extra) {
@@ -282,7 +292,7 @@ async function rememberKiosk(orderId, locationId, cart, extra) {
   await require("./online").remember(orderId, "", { id: locationId, name }, false, cart, extra).catch(() => {});
 }
 // Creates the order in Square and charges the card.
-async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, giftCode }) {
+async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, giftCode, cashier }) {
   const walletPay = !!(rewards && rewards.useGift && rewards.rewardToken);
   if (!giftCode && !walletPay && (typeof sourceId !== "string" || !sourceId)) throw new UserError("Card details are missing.");
   if (typeof key !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(key)) throw new UserError("Please try again.");
@@ -293,7 +303,7 @@ async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, g
   const extra = await loyalty.forCheckout(rewards && { ...rewards, source: "kiosk" }, menu, cart);
   const created = await square("POST", "/orders", {
     idempotency_key: `${key}-o`,
-    order: applyRewards(orderDraft(locationId, who, lineItems), extra),
+    order: tagCashier(applyRewards(orderDraft(locationId, who, lineItems), extra), cashier),
   });
   const order = created.order;
   const total = money(order.total_money);
@@ -339,7 +349,7 @@ async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, g
 
 // Pay on your phone: a Square-hosted checkout page (Apple Pay, Google Pay,
 // Cash App, card) for the same order. The kiosk shows it as a QR code.
-async function paymentLink({ locationId, name, cart, key, rewards }) {
+async function paymentLink({ locationId, name, cart, key, rewards, cashier }) {
   if (typeof key !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(key)) throw new UserError("Please try again.");
   const menu = await getMenu(locationId);
   const lineItems = buildLineItems(menu, cart);
@@ -357,11 +367,11 @@ async function paymentLink({ locationId, name, cart, key, rewards }) {
   const extra = await loyalty.forCheckout(rewards && { ...rewards, source: "kiosk" }, menu, cart);
   let data;
   try {
-    data = await square("POST", "/online-checkout/payment-links", body(applyRewards(orderDraft(locationId, who, lineItems), extra), "l"));
+    data = await square("POST", "/online-checkout/payment-links", body(tagCashier(applyRewards(orderDraft(locationId, who, lineItems), extra), cashier), "l"));
   } catch (err) {
     // Some accounts don't allow a pickup step on checkout links; fall back to the name as the ticket label.
     if (!/fulfillment/i.test(String(err.message))) throw err;
-    const draft = applyRewards(orderDraft(locationId, who, lineItems), extra);
+    const draft = tagCashier(applyRewards(orderDraft(locationId, who, lineItems), extra), cashier);
     delete draft.fulfillments;
     draft.reference_id = who;
     data = await square("POST", "/online-checkout/payment-links", body(draft, "l2"));
@@ -388,6 +398,6 @@ async function cancelLink(linkId) {
 
 module.exports = {
   applyEightySix,
-  getMenu, popular, quote, checkout, paymentLink, linkStatus, cancelLink, orderDraft, cleanName,
+  getMenu, popular, quote, checkout, paymentLink, linkStatus, cancelLink, orderDraft, cleanName, tagCashier,
   buildMenu, buildLineItems, UserError,
 };

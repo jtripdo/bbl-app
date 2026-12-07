@@ -8,7 +8,10 @@ fetch(`${cfg.functionsBase}/rewards`, { method: "POST", headers: { "Content-Type
   .then((r) => r.json()).then((o) => { const el = document.getElementById("appPromo"); if (el && o.live) el.hidden = false; }).catch(() => {});
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ["setup", "attract", "menu", "checkout", "qr", "term", "done"];
+const SCREENS = ["setup", "signin", "attract", "menu", "checkout", "qr", "term", "done"];
+// Cashier mode (kiosk.html?mode=cashier): staff ring up orders after signing in with their own
+// 4-number cashier PIN. No start screen or idle reset; every order is tagged with the cashier.
+const CASHIER = new URLSearchParams(location.search).get("mode") === "cashier";
 
 const S = {
   location: read("kiosk-location", null),
@@ -26,6 +29,7 @@ const S = {
   terminal: false,  // a Square Terminal is paired for this location
   termDownUntil: 0, // the reader didn't answer: skip it for a while
   term: null,       // { checkoutId, name } while the reader has the payment
+  cashier: null,    // cashier mode: { session, name, at }
 };
 let gift = null; // gift card box (set up below)
 
@@ -39,13 +43,17 @@ function show(name) {
   window.scrollTo(0, 0);
 }
 async function api(path, body) {
+  if (CASHIER && body && path === "kioskCheckout" && S.cashier && !body.cashier) body = { ...body, cashier: S.cashier.session };
   const res = await fetch(`${cfg.functionsBase}/${path}`, body ? {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   } : undefined);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  if (!res.ok) {
+    if (CASHIER && data.signIn) setTimeout(() => signOut(data.error || "Please sign in again."), 50);
+    throw new Error(data.error || "Something went wrong.");
+  }
   return data;
 }
 const cartPayload = () => S.cart.map((l) => ({ variationId: l.variationId, qty: l.qty, modifierIds: l.modifierIds }));
@@ -76,6 +84,12 @@ $("setupStart").addEventListener("click", () => {
   if (!sel.value) return;
   S.location = { id: sel.value, name: sel.options[sel.selectedIndex].textContent };
   store("kiosk-location", S.location);
+  if (CASHIER) {
+    const dn = $("devName").value.trim();
+    if (!dn) { $("devName").focus(); return; }
+    store("register-device", dn.slice(0, 30));
+    signOut("");
+  }
   S.menu = null;
   goAttract();
 });
@@ -99,7 +113,7 @@ const holdStart = (e) => {
   holdTimer = setTimeout(async () => {
     held = true; holdStop();
     const { openDevMenu } = await import("./devmenu.js");
-    openDevMenu({ current: "kiosk", onLocation: () => { loadLocations(); show("setup"); } });
+    openDevMenu({ current: CASHIER ? "cashier" : "kiosk", onLocation: () => { loadLocations(); show("setup"); } });
   }, 2000);
 };
 const holdMove = (e) => { if (!holdTimer) return; const p = pos(e); if (Math.hypot(p.clientX - sx, p.clientY - sy) > 30) holdStop(); };
@@ -114,6 +128,7 @@ logoEl.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // ---------- start screen ----------
 async function goAttract() {
+  if (CASHIER) return goRegister();
   resetOrder();
   show("attract");
   renderSpecial($("kSpecial"), { noButton: true }).catch(() => {});
@@ -619,6 +634,17 @@ $("termCancel").addEventListener("click", async () => {
 // ---------- done ----------
 let doneTimer;
 function showDone(r) {
+  if (CASHIER) {
+    destroyCard();
+    $("doneTitle").textContent = r.comp ? `Comped for ${r.name || "guest"}` : `Paid: ${r.name || "Guest"}`;
+    $("doneOrder").textContent = `Order #${r.orderNumber}`;
+    $("doneSub").textContent = r.comp ? `Comp (VIP) by ${r.by}. It's on the kitchen screen.` : "It's on the kitchen screen.";
+    $("doneBtn").textContent = "Next order";
+    show("done");
+    clearTimeout(doneTimer);
+    doneTimer = setTimeout(goAttract, 4000);
+    return;
+  }
   destroyCard();
   const guest = !r.name || r.name === "Guest";
   $("doneTitle").textContent = guest ? "Thank you!" : `Thank you, ${r.name}!`;
@@ -637,7 +663,7 @@ let idleTimer = null;
 ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, true));
 
 setInterval(() => {
-  const active = ["menu", "checkout"].includes(S.screen);
+  const active = !CASHIER && ["menu", "checkout"].includes(S.screen);
   if (!active || S.paying || idleTimer) return;
   if (Date.now() - lastTouch > cfg.idleSeconds * 1000) startIdleCountdown();
 }, 1000);
@@ -663,11 +689,113 @@ $("idleStay").addEventListener("click", stopIdle);
 // Refresh the menu every 10 minutes while idle on the start screen (prices, sold-outs).
 setInterval(() => { if (S.screen === "attract" && S.location) goAttract(); }, 10 * 60000);
 
+// ---------- cashier mode ----------
+const REG_HOURS = 14;
+function regDevice() { return read("register-device", "") || "Register"; }
+function loadCashier() {
+  const c = read("register-cashier", null);
+  if (c && c.session && Date.now() - (c.at || 0) < REG_HOURS * 3600e3 && c.loc === (S.location && S.location.id)) return c;
+  return null;
+}
+function drawChip() {
+  $("cashierChip").classList.toggle("hide", !(CASHIER && S.cashier));
+  if (S.cashier) $("cashierChip").textContent = `👤 ${S.cashier.name} – Sign out`;
+}
+function signOut(msg) {
+  if (S.cashier) api("kioskCheckout", { action: "regLogout", locationId: S.location && S.location.id, cashier: S.cashier.session }).catch(() => {});
+  S.cashier = null;
+  store("register-cashier", null);
+  drawChip();
+  if (S.location) { resetOrder(); pin = ""; drawPin(); $("signinErr").textContent = msg || ""; $("signinWhere").textContent = `${S.location.name} – ${regDevice()}`; show("signin"); }
+}
+async function goRegister() {
+  resetOrder();
+  if (!S.menu || Date.now() - (S.menuAt || 0) > 10 * 60000) {
+    try {
+      S.menu = await api(`kioskMenu?loc=${encodeURIComponent(S.location.id)}`);
+      S.menuAt = Date.now();
+      api("kioskCheckout", { action: "terminalOn", locationId: S.location.id }).then((r) => { S.terminal = !!r.terminal; }).catch(() => {});
+    } catch (e) { /* keep the last menu if we had one */ }
+  }
+  S.cashier = S.cashier || loadCashier();
+  drawChip();
+  if (!S.cashier) { signOut(""); return; }
+  if (!S.menu) { $("signinErr").textContent = "Menu didn't load. Check the internet and try again."; show("signin"); setTimeout(() => { if (S.screen === "signin") goRegister(); }, 15000); return; }
+  startOrder();
+}
+let pin = "";
+function drawPin() { [...$("pinDots").children].forEach((d, i) => d.classList.toggle("on", i < pin.length)); }
+$("keypad").addEventListener("click", async (e) => {
+  const k = e.target.dataset && e.target.dataset.k;
+  if (!k || $("keypad").dataset.busy) return;
+  $("signinErr").textContent = "";
+  if (k === "c") pin = ""; else if (k === "b") pin = pin.slice(0, -1); else if (pin.length < 4) pin += k;
+  drawPin();
+  if (pin.length < 4) return;
+  $("keypad").dataset.busy = "1";
+  try {
+    const r = await api("kioskCheckout", { action: "regLogin", locationId: S.location.id, locationName: S.location.name, device: regDevice(), pin });
+    S.cashier = { session: r.session, name: r.name, at: Date.now(), loc: S.location.id };
+    store("register-cashier", S.cashier);
+    pin = ""; drawPin();
+    goRegister();
+  } catch (x) {
+    $("signinErr").textContent = x.message;
+    $("pinDots").classList.add("shake"); setTimeout(() => $("pinDots").classList.remove("shake"), 400);
+    pin = ""; drawPin();
+  } finally { delete $("keypad").dataset.busy; }
+});
+$("cashierChip").addEventListener("click", () => {
+  if (S.paying) return;
+  if (confirm(`Sign out ${S.cashier ? S.cashier.name : ""}? Any order in progress will be cleared.`)) signOut("");
+});
+$("regStaff").addEventListener("click", async () => {
+  const { openDevMenu } = await import("./devmenu.js");
+  openDevMenu({ current: "cashier", onLocation: () => { loadLocations(); show("setup"); } });
+});
+// Keep "who's signed in where" fresh for managers while the register is open.
+setInterval(() => { if (CASHIER && S.cashier && S.location) api("kioskCheckout", { action: "regPing", locationId: S.location.id }).catch(() => {}); }, 5 * 60000);
+// Owner comp (VIP): owner types their 6-number code; the check becomes $0 and is logged.
+$("compBtn").addEventListener("click", () => {
+  if (S.paying || !S.quote) return;
+  if (!needName()) return;
+  $("compCode").value = ""; $("compErr").textContent = "";
+  $("compSheet").classList.remove("hide");
+  $("compCode").focus();
+});
+$("compCancel").addEventListener("click", () => $("compSheet").classList.add("hide"));
+$("compGo").addEventListener("click", async () => {
+  const code = $("compCode").value.trim();
+  if (!/^\d{6}$/.test(code)) { $("compErr").textContent = "Owner codes are 6 numbers."; return; }
+  if (S.paying) return;
+  S.paying = true; setPayButton(false);
+  $("compGo").disabled = true; $("compGo").textContent = "Comping…";
+  try {
+    const r = await api("kioskCheckout", { action: "comp", locationId: S.location.id, cart: cartPayload(), name: $("custName").value.trim(), code, reason: "VIP", key: newKey() });
+    $("compSheet").classList.add("hide");
+    if (gift) gift.clear();
+    S.paying = false;
+    showDone(r);
+  } catch (x) {
+    $("compErr").textContent = x.message;
+    S.paying = false; setPayButton(!!S.card);
+  } finally { $("compGo").disabled = false; $("compGo").textContent = "Comp it"; $("compCode").value = ""; }
+});
+if (CASHIER) {
+  document.title = "BBL Register";
+  $("compBtn").classList.remove("hide");
+  document.querySelectorAll(".reg-only").forEach((x) => x.classList.remove("hide"));
+  $("devName").value = read("register-device", "");
+  $("setupStart").textContent = "Start register";
+  document.querySelector("#setup h1").textContent = "Register setup";
+  $("cancelOrder").textContent = "Clear";
+}
+
 // ---------- boot ----------
-["attractLogo", "menuLogo"].forEach((id) => {
+["attractLogo", "menuLogo", "signinLogo"].forEach((id) => {
   const img = $(id);
   img.src = cfg.logoUrl;
   img.onerror = () => { img.style.visibility = "hidden"; };
 });
-if (S.location) goAttract();
+if (S.location && (!CASHIER || read("register-device", ""))) goAttract();
 else { loadLocations(); show("setup"); }

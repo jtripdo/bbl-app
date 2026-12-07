@@ -12,6 +12,7 @@ const sq = require("./square");
 const { syncOrder } = require("./tickets");
 const kiosk = require("./kiosk");
 const terminal = require("./terminal");
+const register = require("./register");
 const online = require("./online");
 const backoffice = require("./backoffice");
 const catering = require("./catering");
@@ -203,6 +204,25 @@ exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
   try {
     if (!(await checkLocation(b.locationId))) throw new kiosk.UserError("This kiosk isn't set up yet.");
     if (b.action === "quote") return res.json(await kiosk.quote(b.locationId, b.cart, b.rewards));
+    // Cashier mode: sign in/out with a cashier PIN; order calls carry the session.
+    if (b.action === "regLogin") {
+      if (!(await rl.allow(req, "register.login"))) return tooMany(res);
+      try { return res.json(await register.login({ pin: b.pin, locationId: b.locationId, locationName: b.locationName, device: b.device })); }
+      catch (e) { if (e instanceof register.RegError) return res.status(400).json({ error: e.message }); throw e; }
+    }
+    if (b.action === "regLogout") return res.json(await register.logout(b.cashier));
+    let cashier = null;
+    if (b.cashier) {
+      try { cashier = await register.session(b.cashier, b.locationId); }
+      catch (e) { if (e instanceof register.RegError) return res.status(401).json({ error: e.message, signIn: true }); throw e; }
+    }
+    if (b.action === "regPing") return res.json({ ok: true, name: cashier && cashier.name });
+    if (b.action === "comp") {
+      if (!cashier) return res.status(401).json({ error: "Please sign in again.", signIn: true });
+      if (!(await rl.allow(req, "register.comp"))) return tooMany(res);
+      try { return res.json(await register.comp({ locationId: b.locationId, name: b.name, cart: b.cart, code: b.code, reason: b.reason, key: b.key, cashier })); }
+      catch (e) { if (e instanceof register.RegError) return res.status(400).json({ error: e.message }); throw e; }
+    }
     if (b.action === "pay") {
       const result = await kiosk.checkout({
         locationId: b.locationId,
@@ -213,17 +233,19 @@ exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
         key: b.key,
         rewards: b.rewards,
         giftCode: b.giftCode,
+        cashier,
       });
+      if (cashier) await register.counted(cashier.id);
       return res.json({ ok: true, ...result });
     }
     if (b.action === "link") {
       return res.json(await kiosk.paymentLink({
-        locationId: b.locationId, name: b.name, cart: b.cart, key: b.key, rewards: b.rewards,
+        locationId: b.locationId, name: b.name, cart: b.cart, key: b.key, rewards: b.rewards, cashier,
       }));
     }
     if (b.action === "status") return res.json(await kiosk.linkStatus(b.orderId));
     if (b.action === "terminalOn") return res.json(await terminal.available(b.locationId));
-    if (b.action === "terminalStart") return res.json(await terminal.start({ locationId: b.locationId, name: b.name, cart: b.cart, key: b.key, rewards: b.rewards, giftCode: b.giftCode }));
+    if (b.action === "terminalStart") return res.json(await terminal.start({ locationId: b.locationId, name: b.name, cart: b.cart, key: b.key, rewards: b.rewards, giftCode: b.giftCode, cashier }));
     if (b.action === "terminalStatus") return res.json(await terminal.checkStatus(b.checkoutId));
     if (b.action === "terminalCancel") return res.json(await terminal.cancel(b.checkoutId));
     if (b.action === "cancel") {
@@ -574,6 +596,19 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());
     if (b.action === "orderingGet") return res.json(await online.getOrdering());
+    // Cashier PINs (everyone sets their own), who's signed in where (managers), owner comp codes (owners).
+    if (/^(regPinStatus|regPinSet|regOverview|regClearPin|compStatus|compSet)$/.test(b.action)) {
+      try {
+        if (b.action === "regPinStatus") return res.json(await register.pinStatus(who));
+        if (b.action === "regPinSet") return res.json(await register.setPin(who, b.pin));
+        if (b.action === "regOverview" || b.action === "regClearPin") {
+          if (!mgr) return res.status(403).json({ error: "Managers only." });
+          return res.json(b.action === "regOverview" ? await register.overview() : await register.clearPin(b.uid));
+        }
+        if (who.role !== "owner") return res.status(403).json({ error: "Only owners have comp codes." });
+        return res.json(b.action === "compSet" ? await register.setCompCode(who, b.code) : await register.compStatus(who));
+      } catch (e) { if (e instanceof register.RegError) return res.status(400).json({ error: e.message }); throw e; }
+    }
     if (/^terminal(Get|Pair|Check|Unpair)$/.test(b.action)) {
       if (!mgr) return res.status(403).json({ error: "Only managers can set up the card reader." });
       if (b.action === "terminalGet") return res.json(await terminal.status());
