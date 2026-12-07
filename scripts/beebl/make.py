@@ -67,11 +67,18 @@ def seed():
             {"id": "b3", "name": "Biscuit flour", "vendor": "Dry Goods Co", "unit": "bag", "par": 6, "lastPrice": 18}],
         "boCounts": [{"id": "k1", "date": ds(t), "by": "Sam", "lines": [{"productId": "b1", "qty": 2}, {"productId": "b2", "qty": 12}, {"productId": "b3", "qty": 5}]}],
         "boVendors": [],
+        "inbox": [{"id": "m1", "status": "new", "name": "Dana R.", "from": "dana@example.com", "subject": "Catering for 30 on Friday?", "at": ms(-45)},
+                  {"id": "m2", "status": "new", "name": "Office manager", "from": "office@example.com", "subject": "Can you do a breakfast order next week", "at": ms(-300)}],
+        "drafts": [{"id": "d1", "status": "draft", "subject": "Biscuits for your team breakfast", "to": "lead@example.com"}],
+        "aiCards": [{"id": "a1", "status": "waiting", "title": "Instagram post: weekend pop-up"}],
+        "needs": [{"id": "n1", "text": "More to-go boxes", "done": False}],
+        "eighty6": [{"id": "x1", "name": "Hot honey chicken", "at": ms(-30)}],
+        "tempLogs": [{"id": "tl1", "unitId": "u1", "unitName": "Walk-in", "temp": 44, "ok": False, "at": ms(-20)}],
     }
 
 def fake_api(url, body):
     a = (body or {}).get("action")
-    if "teamAccount" in url: return {"name": "Sam", "role": "owner", "username": "sam"}
+    if "teamAccount" in url: return {"name": "Sam", "role": os.environ.get("BEEBL_ROLE", "manager"), "username": "sam"}
     if "kdsLocations" in url: return {"locations": [{"id": "L1", "name": "Pop-ups"}]}
     if "kioskMenu" in url: return MENU
     if "kioskCheckout" in url:

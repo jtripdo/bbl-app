@@ -37,6 +37,7 @@ import {showFranchise,showRoadmap,showStores,showStore,showRoyalties,showStandar
 import {mountOrderSwitch} from './orderswitch.js';
 import {mountRegCard} from './regcard.js';
 import {showShift} from './shift.js';
+import {showOwner} from './owner.js';
 import {mountQuickBar,hideQuickBar} from './quickbar.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL,showNumbersHelp} from './backoffice.js';
@@ -92,10 +93,10 @@ function go(v,arg,title){
   if(!S.me){hideQuickBar(true);showLogin();return;}
   if(HUBS[v]){S.home='dash';if(seeTile(v))showHub(v);else showDash();return;}
   if(v!=='dash'&&!canSee(PAGE_OF[v]||v)){showDash();return;}
-  S.home=HUB_OF[v]||(from==='shift'&&v!=='dash'?'shift':'dash');
+  S.home=HUB_OF[v]||((from==='shift'||from==='owner')&&v!=='dash'?from:'dash');
   hideQuickBar(v==='station');
   const views={
-    dash:showDash,shift:()=>showShift(canSee),today:showToday,people:showPeople,par:showPar,parhist:showParHist,
+    dash:showDash,shift:()=>showShift(canSee),owner:()=>showOwner(canSee),today:showToday,people:showPeople,par:showPar,parhist:showParHist,
     mealprep:showMealPrep,mpmenu:showMenu,mprecipes:showRecipes,mppar:showMpPar,mpparhist:showMpParHist,
     opening:()=>showList('opening','Opening Checklist',{note:'This list resets every day.'}),
     closing:()=>showList('closing','Closing Checklist',{note:'This list resets every day.'}),
@@ -141,6 +142,6 @@ onAuthStateChanged(auth,async user=>{
   if(jump==='station'||mode==='clock'){try{localStorage.setItem('bblMode','clock');history.replaceState(null,'',location.pathname);}catch(e){}go('station');return;}
   if(jump==='marketing'&&canSee('marketing')){try{history.replaceState(null,'',location.pathname);}catch(e){}go('marketing');return;}
   mountQuickBar(canSee,go);
-  go((qs.get('gbp')||qs.get('ig'))?'website':'shift');
+  go((qs.get('gbp')||qs.get('ig'))?'website':S.role==='owner'?'owner':'shift');
 });
 // END

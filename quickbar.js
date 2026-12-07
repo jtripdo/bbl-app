@@ -3,9 +3,10 @@
 // Search looks across app pages, recipes and how-to cards, checklist and prep items,
 // label items, events and (managers) order-guide products.
 import {db,S,esc,dlabel,t12,collection,getDocs} from './core.js';
+const HOME = () => S.role === 'owner' ? 'owner' : 'shift';
 
 const PAGES = [
-  ['shift','My shift / Today'],['clock','Time clock'],['opening','Opening checklist'],['closing','Closing checklist'],['cleaning','Cleaning list'],
+  ['owner','Owner home'],['shift','My shift / Today'],['clock','Time clock'],['opening','Opening checklist'],['closing','Closing checklist'],['cleaning','Cleaning list'],
   ['prep','Prep sheet'],['par','Par sheets'],['labels','Labels'],['training','Recipes and training'],['temps','Temp log'],['eightysix','86 board'],
   ['handoff','Shift handoff notes'],['chat','Team chat'],['needs','Needs and wants'],['events','Events and pop-ups'],['ownercal','Our calendars'],
   ['boorder','Order guide'],['inbox','Inbox'],['marketing','Marketing'],['loyalty','Rewards'],['gifts','Gift cards'],['backoffice','Back office'],
@@ -32,7 +33,7 @@ export function mountQuickBar(canSee, go){
   document.body.appendChild(bar);
   document.body.classList.add('has-qbar');
   function draw(){
-    const b = [['shift','🏠','Today'],['labels','🏷️','Labels'],['training','📖','Recipes'],['prep','🔪','Prep'],['boorder','📦','Order']].filter(x => x[0]==='shift' || canSee(x[0]));
+    const b = [[HOME(),'🏠','Today'],['labels','🏷️','Labels'],['training','📖','Recipes'],['prep','🔪','Prep'],['boorder','📦','Order']].filter(x => x[0]===HOME() || canSee(x[0]));
     document.getElementById('qbar').innerHTML = b.map(x => `<button data-go="${x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('') + `<button id="qbSearch"><span>🔍</span>Search</button>`;
   }
   draw();
@@ -46,7 +47,7 @@ export function hideQuickBar(hide){
 let INDEX = null, indexAt = 0;
 async function buildIndex(canSee){
   if (INDEX && Date.now() - indexAt < 5*60000) return INDEX;
-  const out = PAGES.filter(p => canSee(p[0]) || p[0]==='shift').map(p => ({kind:'Page', title:p[1], go:p[0], text:p[1]}));
+  const out = PAGES.filter(p => p[0]==='owner' ? S.role==='owner' : canSee(p[0]) || p[0]==='shift').map(p => ({kind:'Page', title:p[1], go:p[0], text:p[1]}));
   const grab = async (name, fn) => { try { (await getDocs(collection(db, name))).docs.forEach(d => { const r = fn({id:d.id, ...d.data()}); if (r) out.push(r); }); } catch(e) {} };
   const jobs = [];
   if (canSee('training')) jobs.push(grab('training', c => c.active === false ? null : {kind: c.type === 'recipe' ? 'Recipe' : 'How-to', title: c.title, go:'training', card:c.id, text:[c.title,c.category,c.ingredients,c.steps].join(' ')}));

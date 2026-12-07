@@ -10,9 +10,9 @@ import {icon} from './icons.js';
 import {mountBrief} from './brief.js';
 
 const TAMPA = {lat: 27.95, lng: -82.46};
-const WX = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',61:'Rain',63:'Rain',65:'Heavy rain',80:'Showers',81:'Showers',82:'Heavy showers',95:'Storms',96:'Storms',99:'Storms'};
+export const WX = {0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',61:'Rain',63:'Rain',65:'Heavy rain',80:'Showers',81:'Showers',82:'Heavy showers',95:'Storms',96:'Storms',99:'Storms'};
 let wxCache = null;
-async function weather(){
+export async function weather(){
   if (wxCache && Date.now() - wxCache.at < 30*60000) return wxCache;
   const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${TAMPA.lat}&longitude=${TAMPA.lng}&current=temperature_2m,weather_code&daily=temperature_2m_max,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=2`).then(r=>r.json());
   wxCache = {at: Date.now(), now: Math.round(r.current.temperature_2m), code: r.current.weather_code,
