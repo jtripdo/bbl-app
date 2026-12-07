@@ -1,0 +1,113 @@
+// Prep plan (managers): this week's projected prep from past sales, the daily routine with amounts,
+// what's on hand, ingredients vs the order guide, and how last week's plan compared with sales.
+import {S,$,esc,dlabel,setView,topbar,growthApi,today} from './core.js';
+
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const mondayOf = k => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0,10); };
+const plusDays = (k, n) => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0,10); };
+const short = k => new Date(k + 'T12:00:00').toLocaleDateString([], {weekday:'short', month:'short', day:'numeric'});
+
+export function showPrepPlan(){
+  let week = mondayOf(today()), p = null, cfg = null;
+  setView(topbar('Prep Plan','prep') + `<style>
+    .pp-w{display:flex;gap:8px;margin:4px 0 12px}.pp-w button{flex:1}
+    .pp-c{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+    .pp-big{font-size:26px;font-weight:800;line-height:1}
+    .pp-day{margin-bottom:8px}.pp-day h4{margin:0 0 6px;font-size:15px}
+    .pp-day li{margin:3px 0}.pp-src{font-size:13px;opacity:.8}
+    .pp-t{width:100%;border-collapse:collapse;font-size:14px}.pp-t td,.pp-t th{padding:6px 4px;border-top:1px solid var(--line,#3A3128);text-align:left}.pp-t th{font-size:12px;opacity:.7;font-weight:600}
+    .pp-t td.n{text-align:right;white-space:nowrap}
+  </style>
+  <div class="pp-w"><button class="btn ghost sm" id="ppThis">This week</button><button class="btn ghost sm" id="ppNext">Next week</button></div>
+  <div id="ppBody"><p class="mut">Working it out from past sales… this can take a few seconds.</p></div>`);
+  const body = () => $('#ppBody');
+
+  async function load(refresh){
+    const el = body(); if (!el) return;
+    if (refresh || !p) el.innerHTML = '<p class="mut">Working it out from past sales… this can take a few seconds.</p>';
+    $('#ppThis').classList.toggle('on', week === mondayOf(today())); $('#ppNext').classList.toggle('on', week !== mondayOf(today()));
+    try {
+      [p, cfg] = await Promise.all([growthApi('prepPlan', {week, refresh: !!refresh}), cfg ? Promise.resolve(cfg) : growthApi('prepSettings')]);
+      draw();
+    } catch(e) { el.innerHTML = `<p class="bad">${esc(e.message || 'Could not load the plan.')}</p>`; }
+  }
+
+  function draw(){
+    const el = body(); if (!el || !p) return;
+    const comp = Object.fromEntries(p.comps.map(c => [c.id, c]));
+    const any = p.comps.some(c => c.make > 0);
+    // 1) What to make
+    const make = `<div class="sec">What to make for ${short(p.weekStart)} – ${short(plusDays(p.weekStart, 6))}</div>
+      ${p.comps.map(c => `<div class="card pp-c"><div><b>${esc(c.name)}</b><div class="small mut">${c.sold ? `${c.sold} expected to sell + ${p.cushion}% cushion${c.extra?` + ${c.extra} extra`:''}${c.onHand?` − ${c.onHand} on hand`:''}` : c.extra ? `${c.extra} extra` : 'Nothing expected this week'}</div>${c.onHandNote?`<div class="small mut">${esc(c.onHandNote)}</div>`:''}</div>
+        <div style="text-align:right"><div class="pp-big">${c.make}</div><div class="small mut">${esc(c.unit)}${c.batches?` · ${c.batches} ${esc(c.batchName)}${c.batches>1?(/(ch|sh|s|x)$/.test(c.batchName)?'es':'s'):''}`:''}</div></div></div>`).join('')}
+      <p class="small mut">Already have some made? Type it under On hand below and the amounts drop.</p>`;
+    // 2) The week's routine with amounts
+    const sched = cfg.week || {};
+    const line = t => { const c = t.c && comp[t.c]; const n = c ? c.make : 0;
+      if (t.c && t.ifNeeded && !n) return '';
+      if (t.any && !any) return '';
+      return `<li>${esc(t.text)}${n ? ` <b>${n} ${esc(c.unit)}</b>${c.batches?` <span class="mut">(${c.batches} ${esc(c.batchName)}${c.batches>1?(/(ch|sh|s|x)$/.test(c.batchName)?'es':'s'):''})</span>`:''}` : ''}${t.go?` <button class="link" data-go="${t.go}">open</button>`:''}</li>`; };
+    const payroll = d => { const a = new Date((cfg.payrollAnchor||'2026-12-08') + 'T12:00:00'), x = new Date(d + 'T12:00:00'); return Math.round((x - a) / 86400000) % 14 === 0; };
+    const days = p.days.map(d => {
+      const w = new Date(d + 'T12:00:00').getDay();
+      const ev = p.sources.filter(s => s.date === d);
+      const tasks = (sched[w] || []).map(line).filter(Boolean);
+      if (w === 2 && payroll(d) && S.role === 'owner') tasks.unshift(`<li><b>Payroll day</b> <button class="link" data-go="bopay">open payroll</button></li>`);
+      const evs = ev.map(s => `<div class="pp-src">📍 ${esc(s.title)}${s.kind==='counter'?'':''} · ${esc(s.basis)}</div>`).join('');
+      return `<div class="card pp-day"><h4>${DOW[w]} ${short(d).replace(/^\w+,? /,'')}${d===today()?' · Today':''}</h4>${evs}${tasks.length?`<ul style="margin:6px 0 0;padding-left:18px">${tasks.join('')}</ul>`:`<div class="small mut">${ev.length?'Event day':'Nothing scheduled'}</div>`}</div>`;
+    }).join('');
+    // 3) Where the numbers come from
+    const src = p.sources.filter(s => s.items.length).map(s => `<details class="card"><summary><b>${esc(s.title)}</b> <span class="mut small">${short(s.date)}</span><div class="small mut">${esc(s.basis)}</div></summary>
+      <table class="pp-t"><tr><th>Item</th><th class="n">Avg sold</th></tr>${s.items.map(i => `<tr><td>${esc(i.name)}</td><td class="n">${i.qty}</td></tr>`).join('')}</table></details>`).join('');
+    const cat = p.sources.filter(s => s.kind === 'catering');
+    // 4) Extra (catering, special orders)
+    const extra = `<div class="sec">What you have, and extra to add</div><p class="small mut">The plan starts as if you have nothing. Type what's already made (On hand), and anything extra on top, like catering or special orders.</p>
+      ${cat.length ? `<p class="small mut">Catering this week: ${cat.map(s => esc(s.title) + ' (' + short(s.date) + ')').join(', ')}. Add what they need under Extra.</p>` : ''}
+      <div class="card"><table class="pp-t"><tr><th></th><th class="n">On hand</th><th class="n">Extra</th></tr>${p.comps.map(c => `<tr><td>${esc(c.name)}<div class="small mut">${esc(c.unit)}</div></td><td class="n"><input type="number" inputmode="numeric" min="0" data-h="${c.id}" value="${c.onHand||''}" placeholder="0" style="width:76px"></td><td class="n"><input type="number" inputmode="numeric" min="0" data-x="${c.id}" value="${c.extra||''}" placeholder="0" style="width:76px"></td></tr>`).join('')}</table>
+      <button class="btn sm full" id="ppX" style="margin-top:8px">Save and update the plan</button></div>`;
+    // 5) Ingredients vs order guide
+    const ing = p.ingredients && p.ingredients.length ? `<div class="sec">Ingredients for this prep</div><div class="card"><table class="pp-t"><tr><th>Ingredient</th><th class="n">Need</th><th class="n">Have</th><th class="n">Short</th></tr>
+      ${p.ingredients.map(g => `<tr><td>${esc(g.product)}${g.linked?'':' <span class="small bad">(not in order guide)</span>'}</td><td class="n">${g.qty} ${esc(g.unit)}</td><td class="n">${g.have==null?'–':g.have}</td><td class="n ${g.short?'bad':''}">${g.short?g.short:'✓'}</td></tr>`).join('')}</table>
+      ${S.role!=='staff'?'<button class="btn ghost sm full" data-go="boorder" style="margin-top:8px">Open order guide</button>':''}</div>`
+      : `<div class="sec">Ingredients</div><p class="small mut">Add what goes into each prep item (in How it's figured, below) and the plan checks it against your last inventory count in the order guide.</p>`;
+    // 6) Week over week
+    const lw = p.lastWeek && p.lastWeek.rows.length ? `<div class="sec">Last week: plan vs. what sold</div><div class="card"><table class="pp-t"><tr><th></th><th class="n">Planned</th><th class="n">Sold</th></tr>
+      ${p.lastWeek.rows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.planned}</td><td class="n">${r.sold} <span class="small ${r.sold>r.planned?'bad':'mut'}">${r.sold>r.planned?'ran short':r.planned?Math.round((r.planned-r.sold)/r.planned*100)+'% left':''}</span></td></tr>`).join('')}</table></div>` : '';
+    // 7) Settings
+    const set = `<details class="card" style="margin-top:14px"><summary><b>How it's figured</b> <span class="small mut">(batch sizes, ingredients, menu items)</span></summary>
+      <p class="small mut">Each menu item counts as 1 biscuit, plus 1 egg, sausage, or bacon when its name says so. Dozens count 12. Fix any item below.</p>
+      ${cfg.components.map(c => `<div style="border-top:1px solid var(--line,#3A3128);padding:8px 0"><b>${esc(c.name)}</b>
+        <div class="small" style="display:flex;gap:6px;align-items:center;margin:4px 0">Batch size <input type="number" data-cb="${c.id}" value="${c.batch||''}" placeholder="none" style="width:70px"> ${esc(c.unit)}</div>
+        <div class="small mut">Ingredients per ${esc(c.unit.replace(/s$/,''))}: one per line, like "Buttermilk, 0.02, gal" (use the order guide name)</div>
+        <textarea data-ci="${c.id}" rows="2" style="width:100%">${esc((c.ingredients||[]).map(g => `${g.product}, ${g.qty}, ${g.unit}`).join('\n'))}</textarea>
+        <button class="btn ghost sm" data-cs="${c.id}">Save ${esc(c.name.toLowerCase())}</button></div>`).join('')}
+      <div style="border-top:1px solid var(--line,#3A3128);padding:8px 0"><b>Menu items</b><div class="small mut">Change what a menu item uses (for example, The BBL Dozen).</div>
+        <input id="ppIn" placeholder="Menu item name, exactly as in Square" style="width:100%;margin:6px 0">
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${cfg.components.map(c => `<label class="small">${esc(c.name)} <input type="number" data-iu="${c.id}" min="0" style="width:56px"></label>`).join('')}</div>
+        <button class="btn ghost sm" id="ppIs" style="margin-top:6px">Save menu item</button>
+        ${Object.keys(cfg.items||{}).length?`<div class="small mut" style="margin-top:6px">Set by hand: ${Object.entries(cfg.items).map(([k,v]) => esc(k) + ' (' + Object.entries(v).map(([a,b]) => b + ' ' + a).join(', ') + ')').join('; ')}</div>`:''}</div>
+      </details>`;
+    el.innerHTML = make + `<div class="sec">This week, day by day</div>` + days
+      + `<button class="btn full" id="ppFill" style="margin:6px 0 4px">Put these on the prep lists</button><p class="small mut" style="margin:0 0 10px">This happens by itself every morning at 4:30 for today and tomorrow. Anything already checked off stays.</p>`
+      + (src ? `<div class="sec">Where the numbers come from</div>${src}<p class="small mut">Use the same event name every time (for example "Armature Works Market") so the app matches it to past sales.</p>` : '<p class="mut small">No pop-ups or counter days with past sales this week yet.</p>')
+      + extra + ing + lw + set + `<button class="btn ghost sm full" id="ppR" style="margin-top:12px">Recalculate now</button>`;
+  }
+
+  document.getElementById('view').addEventListener('click', async e => {
+    const t = e.target;
+    if (t.id === 'ppThis') { week = mondayOf(today()); p = null; load(); }
+    else if (t.id === 'ppNext') { week = plusDays(mondayOf(today()), 7); p = null; load(); }
+    else if (t.id === 'ppR') load(true);
+    else if (t.id === 'ppX') { t.disabled = true; const extra = {}, onHand = {}; document.querySelectorAll('[data-x]').forEach(i => extra[i.dataset.x] = Number(i.value) || 0); document.querySelectorAll('[data-h]').forEach(i => onHand[i.dataset.h] = Number(i.value) || 0);
+      try { p = await growthApi('prepExtra', {week, extra, onHand}); draw(); } catch(x) { alert(x.message); t.disabled = false; } }
+    else if (t.id === 'ppFill') { t.disabled = true; t.textContent = 'Updating…';
+      try { await growthApi('prepFill', {}); t.textContent = '✓ Prep lists updated'; } catch(x) { alert(x.message); t.disabled = false; t.textContent = 'Put these on the prep lists'; } }
+    else if (t.dataset.cs) { const id = t.dataset.cs; t.disabled = true;
+      const ingredients = $(`[data-ci="${id}"]`).value.split('\n').map(l => l.split(',').map(x => x.trim())).filter(a => a[0] && a[1]).map(a => ({product: a[0], qty: Number(a[1]) || 0, unit: a[2] || ''}));
+      try { await growthApi('prepCompSet', {id, batch: Number($(`[data-cb="${id}"]`).value) || 0, ingredients}); cfg = null; await load(true); } catch(x) { alert(x.message); t.disabled = false; } }
+    else if (t.id === 'ppIs') { const name = $('#ppIn').value.trim(); if (!name) return alert('Type the menu item name.');
+      const use = {}; document.querySelectorAll('[data-iu]').forEach(i => { if (Number(i.value)) use[i.dataset.iu] = Number(i.value); });
+      t.disabled = true; try { await growthApi('prepItemSet', {name, use}); cfg = null; await load(true); } catch(x) { alert(x.message); t.disabled = false; } }
+  });
+  load();
+}

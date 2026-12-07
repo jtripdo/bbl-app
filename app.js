@@ -38,6 +38,7 @@ import {mountOrderSwitch} from './orderswitch.js';
 import {mountRegCard} from './regcard.js';
 import {showShift} from './shift.js';
 import {showOwner} from './owner.js';
+import {showPrepPlan} from './prepplan.js';
 import {mountQuickBar,hideQuickBar} from './quickbar.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL,showNumbersHelp} from './backoffice.js';
@@ -50,7 +51,7 @@ function renderBar(){
 
 // Page access by role (set by owners on the Team screen). Owners see everything.
 const PAGE_OF={frroad:'franchise',frstores:'franchise',frstore:'franchise',frroy:'franchise',frstd:'franchise',frvisit:'franchise',fropen:'franchise',frleads:'franchise',frlead:'franchise',frman:'franchise',frcal:'franchise',station:'clock',parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealprep',mpparhist:'mealprep',load:'events',popload:'events',poptemplate:'events',bo:'backoffice',boinv:'backoffice',boinvnew:'backoffice',boprod:'backoffice',bodefs:'backoffice',bopay:'backoffice',bobills:'backoffice',bosales:'backoffice',bostmt:'backoffice',borec:'backoffice',borecedit:'backoffice',bocount:'backoffice',bopl:'backoffice',boforecast:'backoffice',boorder:'backoffice',bocater:'backoffice',boquote:'backoffice',bopop:'backoffice',bofb:'backoffice',boardset:'website',prepitems:'labels'};
-const MANAGER_ONLY=['people','backoffice','website','appspecials','marketing','inbox'];
+const MANAGER_ONLY=['prepplan','people','backoffice','website','appspecials','marketing','inbox'];
 const OWNER_ONLY=['franchise','ownercal','aiteam','mycard'];
 export const canSee=p=>S.role==='owner'||!OWNER_ONLY.includes(p)&&((S.access&&S.access[p])||(MANAGER_ONLY.includes(p)?['manager']:['manager','staff'])).includes(S.role);
 
@@ -101,7 +102,9 @@ function go(v,arg,title){
     opening:()=>showList('opening','Opening Checklist',{note:'This list resets every day.'}),
     closing:()=>showList('closing','Closing Checklist',{note:'This list resets every day.'}),
     cleaning:()=>showList('cleaning','Cleaning List',{note:'This list resets every day.'}),
-    prep:()=>showList('prep_'+today(),'Prep Sheet',{ph:'Add a prep task (e.g. 4 lb butter, cubed)',note:'This list is just for today. Tomorrow starts fresh.'}),
+    prep:()=>{showList('prep_'+today(),'Prep Sheet',{ph:'Add a prep task (e.g. 4 lb butter, cubed)',note:'This list is just for today. Tomorrow starts fresh.'});
+      if(canSee('prepplan')){const top=document.querySelector('#view .top');if(top)top.insertAdjacentHTML('afterend','<button class="btn ghost full" data-go="prepplan" style="margin:4px 0 10px">📊 Prep plan: this week from past sales</button>');}},
+    prepplan:showPrepPlan,
     chat:showChat,needs:showNeeds,events:showEvents,mode:showMode,
     backoffice:showBO,bo:showBO,boinv:showInvoices,boinvnew:()=>showInvoiceForm(arg),boprod:showProducts,borec:showRecipeCosts,bopay:showPayroll,bobills:showBills,bosales:showOtherSales,bostmt:showStatement,bodefs:showNumbersHelp,borecedit:()=>showRecipeForm(arg),bocount:showCount,bopl:showPL,boorder:showOrderGuide,bocater:showCateringCustomers,boquote:showQuotes,bopop:showPopupProfit,bofb:showFeedback,boforecast:showForecast,labels:showLabels,prepitems:showPrepItems,loyalty:showLoyalty,eightysix:showEightySix,temps:showTemps,handoff:showHandoff,website:showWebsite,boardset:showBoardSettings,gifts:showGifts,training:showTraining,alerts:showPhoneAlerts,
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),

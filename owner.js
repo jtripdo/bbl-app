@@ -52,6 +52,9 @@ export function showOwner(canSee){
     const el = $('#owIss'); if (!el) return;
     const now = Date.now(), r = [];
     const waiting = D.ai.filter(c => ['waiting','final'].includes(c.status));
+    const wd = new Date().getDay(), days = Math.round((new Date(t + 'T12:00:00') - new Date('2026-12-08T12:00:00')) / 86400000);
+    if (wd === 2 && ((days % 14) + 14) % 14 === 0) r.push(row('bopay','💵','Payroll is due today','Every other Tuesday',0,true));
+    else if (wd === 1 && (((days + 1) % 14) + 14) % 14 === 0) r.push(row('bopay','💵','Payroll is tomorrow','Every other Tuesday'));
     if (D.drafts.length) r.push(row('inbox','✉️','Email drafts to approve', D.drafts.slice(0,2).map(d=>esc(d.subject||d.to||'')).join(' · '), D.drafts.length));
     if (waiting.length && canSee('aiteam')) r.push(row('aiteam','🤖','AI Team is waiting on you', waiting.slice(0,2).map(c=>esc(c.title||'')).join(' · '), waiting.length));
     const badT = D.temps.filter(l => l.ok === false);
@@ -77,7 +80,8 @@ export function showOwner(canSee){
     const ev = D.events.filter(e => e.date >= t && e.date <= wkEnd).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
     const when = e => e.date === t ? 'Today' : e.date === tomorrow ? 'Tomorrow' : dlabel(e.date);
     const evs = `<button class="card ow-row" data-go="events" style="align-items:flex-start"><span class="i">📅</span><span class="b"><b>Coming up</b>${ev.length ? ev.slice(0,5).map(e => `<div class="s" style="white-space:normal"><b style="display:inline;font-size:13px">${when(e)}${e.time?' '+t12(e.time):''}</b> · ${esc(e.title)}${e.catering?' (catering)':''}</div>`).join('') + (ev.length>5?`<div class="s">+${ev.length-5} more</div>`:'') : '<div class="s">Nothing in the next 7 days</div>'}</span><span class="sh-go" style="opacity:.6;font-size:20px;align-self:center">›</span></button>`;
-    el.innerHTML = team + evs + bar('opening','☀️','Opening', stat('opening')) + bar('prep','🔪','Prep', stat('prep_'+t)) + bar('closing','🌙','Closing', stat('closing'));
+    const plan = row('prepplan','📊','Prep plan','This week\'s prep, from past sales');
+    el.innerHTML = team + evs + plan + bar('opening','☀️','Opening', stat('opening')) + bar('prep','🔪','Prep', stat('prep_'+t)) + bar('closing','🌙','Closing', stat('closing'));
   };
   const all = () => { drawMail(); drawIssues(); drawToday(); };
   const watch = (q, k, f = x => x) => sub(onSnapshot(q, s => { D[k] = f(s.docs.map(dd)); all(); }, () => {}));
