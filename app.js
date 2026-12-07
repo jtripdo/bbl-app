@@ -36,6 +36,8 @@ import {mountBrief} from './brief.js';
 import {showFranchise,showRoadmap,showStores,showStore,showRoyalties,showStandards,showVisit,showOpening,showLeads,showLead,showManual,showCompliance} from './franchise.js';
 import {mountOrderSwitch} from './orderswitch.js';
 import {mountRegCard} from './regcard.js';
+import {showShift} from './shift.js';
+import {mountQuickBar,hideQuickBar} from './quickbar.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL,showNumbersHelp} from './backoffice.js';
 
@@ -84,14 +86,16 @@ function showHub(id){
 
 function go(v,arg,title){
   clearSubs();
+  const from=cur.v;
   cur.v=v;
   renderBar();
-  if(!S.me){showLogin();return;}
+  if(!S.me){hideQuickBar(true);showLogin();return;}
   if(HUBS[v]){S.home='dash';if(seeTile(v))showHub(v);else showDash();return;}
   if(v!=='dash'&&!canSee(PAGE_OF[v]||v)){showDash();return;}
-  S.home=HUB_OF[v]||'dash';
+  S.home=HUB_OF[v]||(from==='shift'&&v!=='dash'?'shift':'dash');
+  hideQuickBar(v==='station');
   const views={
-    dash:showDash,today:showToday,people:showPeople,par:showPar,parhist:showParHist,
+    dash:showDash,shift:()=>showShift(canSee),today:showToday,people:showPeople,par:showPar,parhist:showParHist,
     mealprep:showMealPrep,mpmenu:showMenu,mprecipes:showRecipes,mppar:showMpPar,mpparhist:showMpParHist,
     opening:()=>showList('opening','Opening Checklist',{note:'This list resets every day.'}),
     closing:()=>showList('closing','Closing Checklist',{note:'This list resets every day.'}),
@@ -136,6 +140,7 @@ onAuthStateChanged(auth,async user=>{
   let mode='team';try{mode=localStorage.getItem('bblMode')||'team';}catch(e){}
   if(jump==='station'||mode==='clock'){try{localStorage.setItem('bblMode','clock');history.replaceState(null,'',location.pathname);}catch(e){}go('station');return;}
   if(jump==='marketing'&&canSee('marketing')){try{history.replaceState(null,'',location.pathname);}catch(e){}go('marketing');return;}
-  go((qs.get('gbp')||qs.get('ig'))?'website':'dash');
+  mountQuickBar(canSee,go);
+  go((qs.get('gbp')||qs.get('ig'))?'website':'shift');
 });
 // END
