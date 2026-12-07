@@ -149,3 +149,4 @@ function editCard(c,type,existing=[]){
   };
 }
 // END
+export const openCard=id=>showCard(id);
