@@ -72,7 +72,9 @@ export function showPrepPlan(){
       <table class="pp-t"><tr><th>Ingredient</th><th class="n">Need</th><th class="n">Have</th><th class="n">Order</th></tr>
       ${p.ingredients.map(g => `<tr><td>${esc(g.product)}${g.vendor?`<div class="small mut">${esc(g.vendor)}</div>`:''}${g.bad?'<div class="small bad">Unit doesn\'t match the product. Check the recipe.</div>':''}</td><td class="n">${g.qty} ${esc(g.unit)}</td><td class="n">${g.have==null?'0':g.have}</td><td class="n ${g.short?'bad':''}"><b>${g.short?g.short:'✓'}</b></td></tr>`).join('')}</table>
       ${short.length&&S.role!=='staff'?`<button class="btn sm full" data-go="boorder" style="margin-top:8px">Open order guide (${short.length} to order)</button>`:''}`
-      : '<p class="small mut" style="margin:0">No recipes matched yet. In Back Office → Recipes &amp; Costing, link each menu item to its Square item and the plan works out the ingredients.</p>'}
+      : !p.soldAny ? '<p class="small mut" style="margin:0">Nothing to work out yet: no past sales for this week\'s counter days or pop-ups. Add this week\'s pop-ups in Events (same name as before) and the ingredients show up here.</p>'
+      : !p.recipeCount ? '<p class="small mut" style="margin:0">No menu item recipes yet. Add them in Back Office → Recipes &amp; Costing.</p>'
+      : '<p class="small mut" style="margin:0">Your recipes didn\'t match the items that sold. Check each recipe\'s Square item.</p>'}
       ${(p.uncosted||[]).length ? `<p class="small mut">No recipe yet (left out of ingredients): ${p.uncosted.map(esc).join(', ')}. <button class="link" data-go="borec">Add recipes</button></p>` : ''}</div>`;
     // 6) Week over week
     const lw = p.lastWeek && p.lastWeek.rows.length ? `<div class="sec">Last week: plan vs. what sold</div><div class="card"><table class="pp-t"><tr><th></th><th class="n">Planned</th><th class="n">Sold</th></tr>
