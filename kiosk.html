@@ -23,9 +23,30 @@
       <h1>Kiosk setup</h1>
       <label for="locSelect">Which location is this kiosk at?</label>
       <select id="locSelect"><option value="">Loading locations…</option></select>
+      <label for="devName" class="reg-only hide">Name this device</label>
+      <input id="devName" class="reg-only hide" maxlength="30" autocomplete="off" placeholder="e.g. iPad 1 or Joe's phone">
       <button id="setupStart" class="primary big">Start kiosk</button>
       <a class="ghost" href="app.html?mode=team" style="text-align:center">Switch to team app</a>
       <p class="muted">Staff: press and hold the logo on the start screen for 2 seconds to open the staff menu.</p>
+    </div>
+  </section>
+
+  <!-- Cashier mode: sign in with your own 4-number cashier PIN -->
+  <section id="signin" class="screen center hide">
+    <div class="box" style="align-items:center;text-align:center;gap:10px">
+      <img id="signinLogo" class="logo" alt="" style="height:64px">
+      <h1>cashier sign in</h1>
+      <p class="muted" id="signinWhere"></p>
+      <div id="pinDots" class="pin-dots" aria-live="polite"><i></i><i></i><i></i><i></i></div>
+      <div class="keypad" id="keypad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="c" class="kp-sm">Clear</button><button data-k="0">0</button><button data-k="b" class="kp-sm">⌫</button>
+      </div>
+      <p id="signinErr" class="error"></p>
+      <p class="muted" style="font-size:15px">No PIN yet? Set one in the team app: home screen → Cashier register.</p>
+      <button id="regStaff" class="ghost">Staff menu</button>
     </div>
   </section>
 
@@ -44,6 +65,7 @@
     <header class="top">
       <img class="logo" id="menuLogo" alt="">
       <nav id="cats" class="cats"></nav>
+      <button id="cashierChip" class="ghost cashier-chip hide"></button>
       <button id="cancelOrder" class="ghost">Start over</button>
     </header>
     <main id="items" class="items"></main>
@@ -84,7 +106,18 @@
       <button id="phonePayBtn" class="primary big">Pay on your phone · Apple Pay, Google Pay</button>
       <button id="payBtn" class="phonepay big hide">Pay</button>
       <button id="cardModeBtn" class="ghost cardlink">Pay with a card instead</button>
+      <button id="compBtn" class="ghost cardlink hide" style="font-size:15px">Comp (owner)</button>
     </footer>
+    <div id="compSheet" class="overlay hide">
+      <div class="sheet" style="max-width:420px;margin:auto;text-align:center;padding:24px">
+        <h2 style="margin:0 0 6px">comp this check</h2>
+        <p class="muted">Owner only. Reason: <b>VIP</b>. Logged with the owner's name.</p>
+        <input id="compCode" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6-number owner code" style="font-size:26px;text-align:center;letter-spacing:.25em">
+        <p id="compErr" class="error"></p>
+        <button id="compGo" class="primary big" style="width:100%">Comp it</button>
+        <button id="compCancel" class="ghost" style="width:100%;margin-top:6px">Cancel</button>
+      </div>
+    </div>
     </div>
   </section>
 

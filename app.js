@@ -35,6 +35,7 @@ import {showMyCard} from './mycard.js';
 import {mountBrief} from './brief.js';
 import {showFranchise,showRoadmap,showStores,showStore,showRoyalties,showStandards,showVisit,showOpening,showLeads,showLead,showManual,showCompliance} from './franchise.js';
 import {mountOrderSwitch} from './orderswitch.js';
+import {mountRegCard} from './regcard.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL,showNumbersHelp} from './backoffice.js';
 
@@ -68,9 +69,10 @@ const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);
 function showDash(){
   const secs=SECTIONS.map(([name,tiles])=>{const t=tiles.filter(x=>seeTile(x[0]));return t.length?`<div class="sec">${name.toUpperCase()}</div><div class="grid">${t.map(x=>`<button class="tile" data-go="${x[0]}"><span>${ic(x[1],26)}</span>${x[2]}</button>`).join('')}</div>`:'';}).join('');
   const card=canSee('mycard')?`<button class="tile wide" data-go="mycard" style="width:100%;min-height:64px;flex-direction:row;gap:12px;margin-bottom:12px"><span>${ic('idcard',24)}</span>My Card</button>`:'';
-  setView(`${card}<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div><div id="brief"></div><div id="orderSwitch"></div>${secs}`);
+  setView(`${card}<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div><div id="brief"></div><div id="orderSwitch"></div><div id="regCard"></div>${secs}`);
   mountBrief(document.getElementById('brief'),canSee);
   if(S.role==='owner'||S.role==='manager')mountOrderSwitch(document.getElementById('orderSwitch'));
+  mountRegCard(document.getElementById('regCard'));
   if(canSee('today'))watchAlerts(list=>{const el=document.getElementById('dashAlert');if(!el)return;const bad=list.some(a=>a.level==='bad');
     el.innerHTML=list.length?`<button class="card" data-go="today" style="width:100%;text-align:left;border:0;color:inherit;box-shadow:inset 4px 0 0 ${bad?'#ef8a6f':'var(--acc)'},var(--shadow);margin-bottom:12px"><b>${bad?'⚠️':'👀'} ${list.length} thing${list.length>1?'s':''} need${list.length>1?'':'s'} attention</b><div class="mut small">${list.slice(0,2).map(a=>a.text).join(' · ')}</div></button>`:'';});
 }

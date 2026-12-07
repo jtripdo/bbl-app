@@ -169,3 +169,16 @@ body.on-attract::before { height: 100vh; opacity: .22; -webkit-mask-image: linea
 .item.added { border-color: var(--text); box-shadow: 0 0 0 3px var(--accent); }
 .cardlink { display: block; width: 100%; text-align: center; font-size: 17px; text-decoration: underline; margin-top: 6px; }
 #reviewLines .totals { display: none; }
+
+/* ---------- cashier mode ---------- */
+.pin-dots { display: flex; gap: 16px; justify-content: center; margin: 8px 0 4px; }
+.pin-dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--text); display: block; }
+.pin-dots i.on { background: var(--text); }
+.pin-dots.shake { animation: pinShake .35s; }
+@keyframes pinShake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.keypad { display: grid; grid-template-columns: repeat(3, 84px); gap: 12px; justify-content: center; }
+.keypad button { height: 76px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+  font: 700 30px var(--body); }
+.keypad button:active { background: var(--accent); }
+.keypad .kp-sm { font-size: 17px; font-weight: 600; }
+.cashier-chip { white-space: nowrap; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: var(--soft); }

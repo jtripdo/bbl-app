@@ -72,7 +72,7 @@ async function available(locationId) {
 }
 
 // Creates the order, then sends its total to the Terminal.
-async function start({ locationId, name, cart, key, rewards, giftCode }) {
+async function start({ locationId, name, cart, key, rewards, giftCode, cashier }) {
   if (typeof key !== "string" || !/^[A-Za-z0-9-]{8,40}$/.test(key)) throw new kiosk.UserError("Please try again.");
   const deviceId = await deviceFor(locationId);
   if (!deviceId) throw new kiosk.UserError("The card reader isn't set up here.");
@@ -83,6 +83,7 @@ async function start({ locationId, name, cart, key, rewards, giftCode }) {
   const draft = kiosk.orderDraft(locationId, who, lineItems);
   if (extra.metadata) draft.metadata = { ...(draft.metadata || {}), ...extra.metadata };
   if (extra.discounts) draft.discounts = extra.discounts;
+  kiosk.tagCashier(draft, cashier);
   const order = (await square("POST", "/orders", { idempotency_key: `${key}-to`, order: draft })).order;
   // Gift card first (typed code or the member's wallet); the reader takes the rest.
   let hold = null;
