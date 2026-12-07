@@ -80,6 +80,7 @@ export function showShift(canSee){
     const ph = phase || (openStat.n && !openStat.left.length ? 'closing' : 'opening');
     document.querySelectorAll('.sh-seg button').forEach(b => b.classList.toggle('on', b.dataset.ph === ph));
     const o = clock && clock.open;
+    const outToday = !o && ((clock && clock.recent) || []).some(r => r.out && dstr(new Date(r.out)) === t);
     const clockIn = clock == null ? step(1, '', 'clock', 'Clock in', 'Checking…')
       : o ? step(1, 'ok', 'clock', 'Clocked in', `Since ${new Date(o.in).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}${o.onBreak?' · on break':''}`)
       : step(1, 'now', 'clock', 'Clock in', 'Tap to start your shift');
@@ -103,7 +104,8 @@ export function showShift(canSee){
         + listStep(3, 'closing', 'closing', 'Closing checklist', 'No closing items yet')
         + step(4, '', 'handoff', 'Leave a note for the next shift', 'Anything the next person should know')
         + (clock == null ? step(5, '', 'clock', 'Clock out', 'Checking…')
-           : o ? step(5, 'now', 'clock', 'Clock out', 'Tap when you’re done') : step(5, 'ok', 'clock', 'Clocked out', 'See you next shift'));
+           : o ? step(5, 'now', 'clock', 'Clock out', 'Tap when you’re done')
+           : outToday ? step(5, 'ok', 'clock', 'Clocked out', 'See you next shift') : step(5, '', 'clock', 'Clock out', 'Tap when you’re done'));
     }
     $('#shSteps').innerHTML = html;
   };
@@ -124,7 +126,7 @@ export function showShift(canSee){
   sub(onSnapshot(collection(db,'events'), s => { events = s.docs.map(dd).filter(e => e.active !== false && e.date && e.date >= t).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||''))); draw(); }));
   sub(onSnapshot(query(collection(db,'handoffs'), orderBy('at','desc'), limit(10)), s => {
     const since = Date.now() - 2*864e5;
-    notes = s.docs.map(dd).filter(n => (n.at && n.at.toMillis ? n.at.toMillis() : 0) > since); draw();
+    notes = s.docs.map(dd).filter(n => (typeof n.at === "number" ? n.at : n.at && n.at.toMillis ? n.at.toMillis() : 0) > since); draw();
   }, () => {}));
   draw();
 }

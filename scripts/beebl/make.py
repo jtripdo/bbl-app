@@ -27,114 +27,169 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 # ---------- demo data (made up) ----------
-def stub_core():
+def seed():
     t = DEMO_DAY; ds = lambda d: d.isoformat()
-    data = {
-        "listItems": [
-            {"id": "o1", "scope": "opening", "text": "Ovens on to 400"},
-            {"id": "o2", "scope": "opening", "text": "Set up the line"},
-            {"id": "o3", "scope": "opening", "text": "Log fridge temps"},
-            {"id": "o4", "scope": "opening", "text": "Fill the butter wells"},
-            {"id": "p1", "scope": "prep_" + ds(t), "text": "Biscuit dough, 3 batches"},
-            {"id": "p2", "scope": "prep_" + ds(t), "text": "Slice tomatoes"},
-            {"id": "p3", "scope": "prep_" + ds(t), "text": "Hot honey"},
-            {"id": "c1", "scope": "closing", "text": "Wipe down the flat top"},
-            {"id": "c2", "scope": "closing", "text": "Label and date everything"},
-            {"id": "k1", "scope": "cleaning", "text": "Sweep and mop"},
-            {"id": "k2", "scope": "cleaning", "text": "Clean the fryer"}],
-        "checks": [{"id": "x1", "key": "opening|" + ds(t), "itemId": "o1"}],
+    base = datetime(t.year, t.month, t.day, 8, 0).timestamp()
+    at = lambda mins=0: {"seconds": int(base + mins * 60), "nanoseconds": 0}
+    ms = lambda mins=0: int((base + mins * 60) * 1000)
+    tm = t + timedelta(days=1)
+    L = lambda scope, items: [{"id": f"{scope.replace('-', '')}{i}", "scope": scope, "text": x, "at": at(i)} for i, x in enumerate(items)]
+    return {
+        "listItems": L("opening", ["Ovens on to 400", "Set up the line", "Log fridge temps", "Fill the butter wells"])
+            + L("closing", ["Wipe down the flat top", "Label and date everything", "Take out trash and recycling"])
+            + L("cleaning", ["Sweep and mop", "Clean the fryer", "Wipe the reach-ins"])
+            + L("prep_" + ds(t), ["Biscuit dough, 3 batches", "Slice tomatoes", "Hot honey", "Shred cheddar"])
+            + L("prep_" + ds(tm), ["Biscuit dough, 4 batches", "Pickle onions"]),
+        "checks": [{"id": "x1", "key": "opening|" + ds(t), "itemId": "opening0", "by": "Sam", "at": at(1)}],
         "events": [
-            {"id": "e1", "title": "Holiday market pop-up", "date": ds(t + timedelta(days=2)), "time": "10:00", "popup": True},
-            {"id": "e2", "title": "Office breakfast catering, 4 dozen", "date": ds(t + timedelta(days=4)), "time": "08:30", "catering": True}],
-        "handoffs": [{"id": "h1", "by": "Alex", "text": "Low on hot honey. Catering pickup at 10:30.", "atMs": 1, "seenBy": []}],
+            {"id": "e1", "title": "Holiday market pop-up", "date": ds(t + timedelta(days=2)), "time": "10:00", "end": "14:00", "location": "Downtown market", "popup": True, "active": True},
+            {"id": "e2", "title": "Office breakfast, 4 dozen", "date": ds(t + timedelta(days=4)), "time": "08:30", "location": "Pickup", "catering": True, "active": True},
+            {"id": "e3", "title": "Brewery pop-up", "date": ds(t + timedelta(days=6)), "time": "17:00", "end": "21:00", "location": "Local brewery", "popup": True, "active": True}],
+        "handoffs": [{"id": "h1", "by": "Alex", "text": "Low on hot honey. Catering pickup at 10:30.", "at": ms(-600), "seenBy": []}],
         "training": [
-            {"id": "t1", "type": "recipe", "title": "Buttermilk biscuit dough", "category": "Biscuits"},
-            {"id": "t2", "type": "recipe", "title": "Hot honey", "category": "Sauces"},
-            {"id": "t3", "type": "sop", "title": "Biscuit bake-off: cutting and baking", "category": "Biscuits"}],
-        "prepItems": [{"id": "l1", "name": "Biscuit dough"}, {"id": "l2", "name": "Sliced tomatoes"}],
-        "boProducts": [{"id": "b1", "name": "Buttermilk", "vendor": "Dairy"}, {"id": "b2", "name": "Biscuit flour", "vendor": "Dry goods"}],
+            {"id": "t1", "type": "recipe", "title": "Buttermilk biscuit dough", "category": "Biscuits", "yield": "24 biscuits", "ingredients": "2 lb flour\n1 lb cold butter, cubed\n3 cups buttermilk\n2 tbsp baking powder\n1 tbsp salt", "steps": "Cut the butter into the flour.\nAdd buttermilk and fold until just combined.\nPat out, fold 3 times, cut.\nBake at 400 for 16 to 18 minutes.", "active": True},
+            {"id": "t2", "type": "recipe", "title": "Hot honey", "category": "Sauces", "yield": "1 quart", "ingredients": "1 quart honey\n2 tbsp chili flakes\n1 tbsp vinegar", "steps": "Warm the honey with the chili.\nSteep 20 minutes, strain, add vinegar.", "active": True},
+            {"id": "t3", "type": "sop", "title": "Opening the line", "category": "Every shift", "steps": "Ovens on to 400.\nSet up the line.\nLog fridge temps.", "active": True}],
+        "trainingDone": [],
+        "prepItems": [
+            {"id": "l1", "name": "Biscuit dough", "shelf": 2, "shelfUnit": "days", "storage": "Walk-in", "active": True},
+            {"id": "l2", "name": "Sliced tomatoes", "shelf": 1, "shelfUnit": "days", "storage": "Reach-in", "active": True},
+            {"id": "l3", "name": "Hot honey", "shelf": 14, "shelfUnit": "days", "storage": "Dry storage", "active": True},
+            {"id": "l4", "name": "Shredded cheddar", "shelf": 5, "shelfUnit": "days", "storage": "Walk-in", "active": True}],
+        "prepLabels": [{"id": "pl1", "name": "Biscuit dough", "amount": "2 batches", "status": "on", "madeAt": ms(-120), "useBy": ms(60 * 40), "by": "Alex"}],
+        "parItems": [
+            {"id": "p1", "section": "Walk-in", "item": "Biscuit dough", "unit": "batch", "par": 6, "active": True, "at": at(0)},
+            {"id": "p2", "section": "Walk-in", "item": "Buttermilk", "unit": "gal", "par": 4, "active": True, "at": at(1)},
+            {"id": "p3", "section": "Dry storage", "item": "Flour", "unit": "bag", "par": 5, "active": True, "at": at(2)}],
+        "boProducts": [
+            {"id": "b1", "name": "Buttermilk", "vendor": "Dairy Co", "unit": "gal", "par": 6, "lastPrice": 5.2},
+            {"id": "b2", "name": "Butter", "vendor": "Dairy Co", "unit": "lb", "par": 30, "lastPrice": 4.1},
+            {"id": "b3", "name": "Biscuit flour", "vendor": "Dry Goods Co", "unit": "bag", "par": 6, "lastPrice": 18}],
+        "boCounts": [{"id": "k1", "date": ds(t), "by": "Sam", "lines": [{"productId": "b1", "qty": 2}, {"productId": "b2", "qty": 12}, {"productId": "b3", "qty": 5}]}],
+        "boVendors": [],
     }
-    return """
-export const S={me:"Sam",uid:"demo",role:"owner",subs:[]};
-export const $=s=>document.querySelector(s);
-export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-export const sub=u=>{};
-export const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-export const today=()=>dstr(new Date());
-export const dd=d=>({id:d.id,...d.data()});
-export const dlabel=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});};
-export const t12=t=>{if(!t)return '';const [h,m]=t.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h>=12?'PM':'AM');};
-export const setView=h=>{document.querySelector('#view').innerHTML=h;};
-export const growthApi=async()=>({});
-export const collection=(db,n)=>n; export const query=(c)=>c; export const where=()=>0; export const orderBy=()=>0; export const limit=()=>0; export const db={};
-const RAW=""" + json.dumps(data) + """;
-RAW.handoffs.forEach(h=>{h.at={toMillis:()=>Date.now()-3600e3}});
-const docs=n=>(RAW[n]||[]).map(x=>({id:x.id,data:()=>x}));
-export const onSnapshot=(q,cb)=>{setTimeout(()=>cb({docs:docs(q)}),30);return ()=>{};};
-export const getDocs=async n=>({docs:docs(n)});
-"""
 
+def fake_api(url, body):
+    a = (body or {}).get("action")
+    if "teamAccount" in url: return {"name": "Sam", "role": "owner", "username": "sam"}
+    if "kdsLocations" in url: return {"locations": [{"id": "L1", "name": "Pop-ups"}]}
+    if "kioskMenu" in url: return MENU
+    if "kioskCheckout" in url:
+        if a == "regLogin": return {"session": "demo-session", "name": "Sam"}
+        if a == "quote": return {"subtotal": 900, "tax": 68, "discount": 0, "total": 968}
+        if a in ("pay", "checkout"): return {"ok": True, "orderId": "demo"}
+        return {"ok": True, "terminal": False}
+    if a in ("clockIn", "clockOut", "clockStatus"):
+        if a == "clockIn": CLOCK["open"] = {"in": FIXED_MS + 60000, "place": "counter", "breaks": []}
+        if a == "clockOut": CLOCK["open"] = None
+        return {"now": FIXED_MS + 120000, "open": CLOCK["open"], "periodHours": 22.5, "period": {"from": DEMO_DAY.isoformat(), "to": (DEMO_DAY + timedelta(days=13)).isoformat()},
+                "recent": [{"in": FIXED_MS - 86400000, "out": FIXED_MS - 86400000 + 6.5 * 3600000, "hours": 6.5}]}
+    if a == "clockBoard": return {"now": FIXED_MS, "period": {"from": DEMO_DAY.isoformat(), "to": DEMO_DAY.isoformat()}, "punches": [], "onNow": [], "team": []}
+    return {}
+
+MENU = {"categories": [{"id": "c1", "name": "Biscuits"}, {"id": "c2", "name": "Sides"}],
+        "items": [{"id": "i1", "name": "Bacon, egg and cheese", "categoryId": "c1", "price": 900, "variations": [{"id": "v1", "name": "Regular", "price": 900}], "modifierLists": []},
+                  {"id": "i2", "name": "Hot honey chicken", "categoryId": "c1", "price": 1100, "variations": [{"id": "v2", "name": "Regular", "price": 1100}], "modifierLists": []},
+                  {"id": "i3", "name": "Butter and jam", "categoryId": "c1", "price": 500, "variations": [{"id": "v3", "name": "Regular", "price": 500}], "modifierLists": []},
+                  {"id": "i4", "name": "French toast sticks", "categoryId": "c2", "price": 700, "variations": [{"id": "v4", "name": "Regular", "price": 700}], "modifierLists": []}],
+        "popular": []}
 WEATHER = {"current": {"temperature_2m": 72, "weather_code": 1}, "daily": {"temperature_2m_max": [79, 81], "precipitation_probability_max": [10, 20], "weather_code": [1, 2]}}
-HARNESS = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/dark.css"></head><body><div id="view"></div>
-<script type="module">
-import {showShift} from "/shift.js"; import {mountQuickBar} from "/quickbar.js";
-const go=v=>{ if(v==='shift') showShift(()=>true); };
-showShift(()=>true); mountQuickBar(()=>true, go); window.__ready=true;
-</script></body></html>"""
+SITE = os.path.join(OUT, "_site")
+FIXED_MS = int(datetime(DEMO_DAY.year, DEMO_DAY.month, DEMO_DAY.day, 8, 0).timestamp() * 1000)
+CLOCK = {"open": None}
 
-# ---------- capture ----------
+def build_site():
+    import shutil
+    if os.path.isdir(SITE): shutil.rmtree(SITE)
+    os.makedirs(SITE)
+    for f in os.listdir(ROOT):
+        p = os.path.join(ROOT, f)
+        if os.path.isfile(p) and not f.startswith("."): shutil.copy(p, SITE)
+    subprocess.run(["node", os.path.join(ROOT, ".github", "scripts", "stamp.js"), SITE, "beebl"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    for dname in ("fonts",):
+        if os.path.isdir(os.path.join(ROOT, dname)): shutil.copytree(os.path.join(ROOT, dname), os.path.join(SITE, dname))
+
 def serve():
-    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
+    build_site()
+    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=SITE)
     http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
     socketserver.TCPServer.allow_reuse_address = True
     srv = socketserver.TCPServer(("127.0.0.1", PORT), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
+DEVICES = {"phone": (390, 844), "ipad": (820, 1180)}
+JS_GO = "v=>{const [a,b]=v.split(':');const x=document.createElement('button');x.dataset.go=a;if(b)x.dataset.arg=b;x.style.display='none';document.body.appendChild(x);x.click();x.remove();}"
+
+async def act(pg, a):
+    if "go" in a: await pg.evaluate(JS_GO, a["go"]); await pg.wait_for_timeout(900)
+    if "click" in a: await pg.locator(a["click"]).first.evaluate("e=>e.click()"); await pg.wait_for_timeout(a.get("wait", 600))
+    if "fill" in a: await pg.locator(a["fill"][0]).first.fill(a["fill"][1]); await pg.wait_for_timeout(500)
+    if "keys" in a:
+        for k in a["keys"]: await pg.click(f'{a.get("pad", "#keypad")} [data-k="{k}"]'); await pg.wait_for_timeout(120)
+        await pg.wait_for_timeout(900)
+    if "eval" in a: await pg.evaluate(a["eval"]); await pg.wait_for_timeout(400)
+    if "wait" in a and len(a) == 1: await pg.wait_for_timeout(a["wait"])
+
+async def open_page(p, video):
+    vw, vh = DEVICES[video.get("device", "phone")]
+    b = await p.chromium.launch()
+    pg = await b.new_page(viewport={"width": vw, "height": vh}, device_scale_factor=2)
+    await pg.add_init_script("window.alert=()=>{};window.confirm=()=>true;window.prompt=()=>null;window.print=()=>{};window.__BEEBL_SEED=" + json.dumps(seed()) + ";"
+        "try{localStorage.setItem('kiosk-location',JSON.stringify({id:'L1',name:'Pop-ups'}));localStorage.setItem('register-device','\"Register 1\"');localStorage.setItem('bblMode','team')}catch(e){}")
+    fake = open(os.path.join(HERE, "fakefb.js")).read()
+    async def route(r):
+        u = r.request.url
+        if "gstatic.com/firebasejs" in u: return await r.fulfill(content_type="text/javascript", body=fake)
+        if "cloudfunctions.net" in u or "/kioskMenu" in u or "/kdsLocations" in u or "/kioskCheckout" in u:
+            try: body = json.loads(r.request.post_data or "{}")
+            except Exception: body = {}
+            return await r.fulfill(json=fake_api(u, body))
+        if "open-meteo" in u: return await r.fulfill(json=WEATHER)
+        if u.startswith(f"http://127.0.0.1:{PORT}"): return await r.continue_()
+        return await r.fulfill(status=404, body="")
+    await pg.route("**/*", route)
+    await pg.clock.set_fixed_time(datetime(DEMO_DAY.year, DEMO_DAY.month, DEMO_DAY.day, 8, 0))
+    await pg.goto(f"http://127.0.0.1:{PORT}/{video.get('url', 'app.html')}")
+    await pg.wait_for_timeout(1800)
+    return b, pg
+
 async def capture(video):
     from playwright.async_api import async_playwright
-    core = stub_core(); shots = []
+    shots = []; errs = []; CLOCK["open"] = video.get("clockedIn") and {"in": FIXED_MS - 3600000, "place": "counter", "breaks": []} or None
     async with async_playwright() as p:
-        b = await p.chromium.launch()
-        pg = await b.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
-        await pg.add_init_script("window.alert=()=>{};")  # never block
-        async def route(r):
-            u = r.request.url
-            if re.search(r"/core\.js(\?|$)", u): return await r.fulfill(content_type="text/javascript", body=core)
-            if "/brief.js" in u: return await r.fulfill(content_type="text/javascript", body="export function mountBrief(el){el.innerHTML='';}")
-            if "/__harness" in u: return await r.fulfill(content_type="text/html", body=HARNESS)
-            if "open-meteo" in u: return await r.fulfill(json=WEATHER)
-            if u.startswith(f"http://127.0.0.1:{PORT}"): return await r.continue_()
-            return await r.fulfill(status=404, body="")
-        await pg.route("**/*", route)
-        await pg.clock.set_fixed_time(datetime(DEMO_DAY.year, DEMO_DAY.month, DEMO_DAY.day, 8, 0))
-        errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
-        await pg.goto(f"http://127.0.0.1:{PORT}/__harness")
-        await pg.wait_for_timeout(1200)
+        b, pg = await open_page(p, video)
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        for a in video.get("before", []): await act(pg, a)
         for i, st in enumerate(video["steps"]):
-            if st.get("close"): await pg.evaluate("document.getElementById('qsearch')?.remove()")
-            tgt = st.get("target")
-            sel, idx = (tgt.split("@") + ["0"])[:2] if tgt else (None, 0)
-            box = None
-            if sel:
+            for a in st.get("do", []): await act(pg, a)
+            tgt = st.get("target"); box = None
+            if tgt:
+                sel, idx = (tgt.split("@") + ["0"])[:2]
                 h = pg.locator(sel).nth(int(idx))
-                if st.get("type"):
-                    await pg.fill("#qsIn", st["type"]); await pg.wait_for_timeout(500)
-                    h = pg.locator(sel).nth(int(idx))
                 if await h.count():
                     await h.evaluate("e=>e.scrollIntoView({block:'center'})"); await pg.wait_for_timeout(250)
-                    box = await h.bounding_box()
-                else:
-                    errs.append(f"target not found: {tgt}")
+                    box = await h.evaluate("e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}}")
+                else: errs.append(f"target not found: {tgt}")
             f = os.path.join(OUT, f"_{video['id']}_{i}.jpg")
             await pg.screenshot(path=f, type="jpeg", quality=92)
             shots.append((f, box, bool(st.get("tap"))))
-            if sel and st.get("tap"):  # film the tap first, then the next step shows what it opened
-                await pg.locator(sel).nth(int(idx)).click(); await pg.wait_for_timeout(700)
+            if tgt and st.get("tap") and box:  # film the tap first, then the next step shows what it opened
+                await h.evaluate("e=>e.click()"); await pg.wait_for_timeout(800)
+            for a in st.get("after", []): await act(pg, a)
         await b.close()
-    if errs: print("  page notes:", errs)
+    if errs: print("  page notes:", errs[:6])
     return shots
+
+async def peek(views, device="phone"):
+    from playwright.async_api import async_playwright
+    async with async_playwright() as p:
+        b, pg = await open_page(p, {"device": device, "url": "kiosk.html?mode=cashier" if views == ["cashier"] else "app.html"})
+        errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+        for v in views:
+            if v != "cashier": await act(pg, {"go": v})
+            await pg.screenshot(path=os.path.join(OUT, f"peek_{v}.jpg"), type="jpeg", quality=80, full_page=True)
+        print("errors:", errs); await b.close()
 
 # ---------- voice ----------
 _voice = None
@@ -170,7 +225,11 @@ def read_wav(path):
     return sr, vals
 
 # ---------- drawing ----------
-PHONE_W = 640; PHONE_H = int(844 * PHONE_W / 390); PX, PY = 60, 250
+PX, PY = 60, 250
+def fit(device):
+    vw, vh = DEVICES[device]; k = min(640 / vw, 1385 / vh)
+    return int(vw * k), int(vh * k)
+PHONE_W, PHONE_H = fit("phone"); DEVW = 390
 def wrap(d, text, f, width):
     words, lines, cur = text.split(), [], ""
     for w in words:
@@ -200,10 +259,11 @@ def base_frame(title, shot, caption):
 
 def ring(im, box, t, tap):
     if not box: return im
-    d = ImageDraw.Draw(im, "RGBA"); k = PHONE_W / 390
+    d = ImageDraw.Draw(im, "RGBA"); k = PHONE_W / DEVW
     x0, y0 = PX + box["x"] * k, PY + box["y"] * k
     x1, y1 = x0 + box["width"] * k, y0 + box["height"] * k
     x0, y0, x1, y1 = max(x0, PX), max(y0, PY), min(x1, PX + PHONE_W), min(y1, PY + PHONE_H)
+    if x1 - x0 < 4 or y1 - y0 < 4: return im
     pulse = 0.5 + 0.5 * math.sin(t * 6)
     g = 6 + 6 * pulse
     d.rounded_rectangle([x0 - g, y0 - g, x1 + g, y1 + g], 26, outline=(226, 160, 76, int(150 + 100 * pulse)), width=7)
@@ -214,7 +274,9 @@ def ring(im, box, t, tap):
     return im
 
 def render(video):
+    global PHONE_W, PHONE_H, DEVW
     print("•", video["id"])
+    DEVW = DEVICES[video.get('device', 'phone')][0]; PHONE_W, PHONE_H = fit(video.get('device', 'phone'))
     shots = asyncio.run(capture(video))
     tmp = os.path.join(OUT, f"_{video['id']}.tmp.mp4"); final = os.path.join(OUT, video["id"] + ".mp4")
     wavs, plan = [], []
@@ -262,7 +324,18 @@ def render(video):
 
 if __name__ == "__main__":
     srv = serve()
+    if sys.argv[1:2] == ["peek"]:
+        asyncio.run(peek(sys.argv[2:])); srv.shutdown(); sys.exit()
     want = sys.argv[1:]
+    if want[:1] == ["frames"]:
+        for v in CFG["videos"]:
+            if len(want) == 1 or v["id"] in want[1:]:
+                shots = asyncio.run(capture(v)); print(v["id"], len(shots))
+                for i, (f, box, tap) in enumerate(shots):
+                    im = Image.open(f); d = ImageDraw.Draw(im)
+                    if box: d.rectangle([box["x"]*2, box["y"]*2, (box["x"]+box["width"])*2, (box["y"]+box["height"])*2], outline=(255,0,0), width=6)
+                    im.save(os.path.join(OUT, f"f_{v['id']}_{i}.jpg"))
+        srv.shutdown(); sys.exit()
     for v in CFG["videos"]:
         if not want or v["id"] in want: render(v)
     srv.shutdown()
