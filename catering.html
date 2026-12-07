@@ -50,6 +50,39 @@
   </header>
 
   <main>
+    <!-- Holiday office breakfast banner: shows Dec 6–31, 2026 only (hides itself from Jan 1, 2027). -->
+    <section class="wrap c-section holiday-band" id="holidayBand" hidden style="padding-top:16px;padding-bottom:32px">
+      <style>
+        .holiday-band .hb{display:flex;align-items:center;gap:20px;background:#1F1A14;color:#FBF8F2;border-radius:24px;overflow:hidden}
+        .holiday-band .hb img{width:220px;height:220px;object-fit:cover;object-position:top;flex:none;display:block}
+        .holiday-band .hb-text{padding:18px 22px 18px 0;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+        .holiday-band .hb-kicker{font-family:Antonio,sans-serif;color:#F4B931;letter-spacing:.12em;font-size:15px;text-transform:uppercase}
+        .holiday-band .hb-line{font-size:18px;line-height:1.4;margin:0}
+        .holiday-band .hb-line b{font-size:22px;display:block;margin-bottom:4px}
+        .holiday-band .hb-btn{background:#F4B931;color:#1F1A14;border-radius:999px;padding:12px 22px;font-weight:700;text-decoration:none}
+        @media (max-width:640px){
+          .holiday-band .hb{flex-direction:column;align-items:stretch;gap:0}
+          .holiday-band .hb img{width:100%;height:auto;aspect-ratio:1/1;object-position:top}
+          .holiday-band .hb-text{padding:18px 20px 22px}
+          .holiday-band .hb-text .btn{align-self:stretch;text-align:center}
+        }
+      </style>
+      <div class="hb">
+        <img src="catering-email.jpg" alt="The BBL Dozen: b.e.c., s.e.c., s.b.e.c. and e.c. biscuit sandwiches" width="1040" height="1190" decoding="async">
+        <div class="hb-text">
+          <div class="hb-kicker">Holiday office breakfast</div>
+          <p class="hb-line"><b>Office holiday breakfast, handled.</b>The BBL Dozen feeds 8–12, delivered around Tampa. Order 24 hours ahead.</p>
+          <a class="btn butter big-cta hb-btn" href="cater.html">Order The BBL Dozen</a>
+        </div>
+      </div>
+      <script>
+        (function () {
+          var now = new Date();
+          var start = new Date(2026, 11, 6), end = new Date(2027, 0, 1); // local time: Dec 6, 2026 up to (not including) Jan 1, 2027
+          if (now >= start && now < end) document.getElementById("holidayBand").hidden = false;
+        })();
+      </script>
+    </section>
     <section class="wrap c-hero">
       <div class="c-hero-text">
         <div class="pill-label">Catering · Tampa Bay</div>
