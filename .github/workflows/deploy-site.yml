@@ -27,6 +27,8 @@ jobs:
           if [ -d .well-known ]; then cp -r .well-known _site/; fi
           # BBL Lab font files (bbl-font.css loads fonts/BBLLab-Regular.*)
           if [ -d fonts ]; then cp -r fonts _site/; fi
+          # bee•bl training videos (made by the bee•bl workflow)
+          if [ -d videos ]; then cp -r videos _site/; fi
       - name: Check every script for typos (stops a broken site from going live)
         run: |
           bad=0
