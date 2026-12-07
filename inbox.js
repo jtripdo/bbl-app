@@ -35,9 +35,9 @@ export function showInbox(){
   };
   const openDraft=d=>{
     const w=document.createElement('div');
-    w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:16px';
+    w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 16px';
     w.innerHTML=`<div style="max-width:560px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">Draft pitch</b><button class="link" data-x>Close</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">Draft pitch</b><button data-x aria-label="Close" style="background:none;border:0;color:#B9AE9C;font-size:28px;line-height:1;width:44px;height:44px;margin:-8px -8px -8px 0;cursor:pointer">×</button></div>
       <h2 style="margin:8px 0 2px">${esc(d.org||d.toName||'')}</h2>
       <div class="small mut">To: ${esc([d.toName,d.to].filter(Boolean).join(' · '))}</div>
       ${d.why?`<div class="small" style="margin-top:6px">${esc(d.why)}</div>`:''}
@@ -72,9 +72,9 @@ export function showInbox(){
   };
   const openSent=e=>{
     const w=document.createElement('div');
-    w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:16px';
+    w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 16px';
     w.innerHTML=`<div style="max-width:560px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">${new Date(e.at).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</b><button class="link" data-x>Close</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">${new Date(e.at).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</b><button data-x aria-label="Close" style="background:none;border:0;color:#B9AE9C;font-size:28px;line-height:1;width:44px;height:44px;margin:-8px -8px -8px 0;cursor:pointer">×</button></div>
       <h2 style="margin:8px 0 4px">${esc(e.subject)}</h2>
       <div class="small mut">To: ${esc(e.kind==='broadcast'?`${e.count} people (email blast)`:[e.toName,...(e.to||[])].filter(Boolean).join(' · '))}</div>
       ${(e.files||[]).length?`<div class="small" style="margin-top:6px">📎 ${e.files.map(esc).join(', ')}</div>`:''}
@@ -95,11 +95,11 @@ export function showInbox(){
 
 function openMail(e,list){
   const w=document.createElement('div');
-  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:16px';
+  w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 16px';
   const earlier=list.filter(z=>z.from===e.from&&z.id!==e.id).sort((a,b)=>b.at-a.at).slice(0,5);
   const catering=!e.quoteId&&CATER.test(e.subject+' '+e.text);
   w.innerHTML=`<div style="max-width:560px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">${new Date(e.at).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</b><button class="link" data-x>Close</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b class="small mut">${new Date(e.at).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</b><button data-x aria-label="Close" style="background:none;border:0;color:#B9AE9C;font-size:28px;line-height:1;width:44px;height:44px;margin:-8px -8px -8px 0;cursor:pointer">×</button></div>
     <h2 style="margin:8px 0 4px">${esc(e.subject)}</h2>
     <div class="small"><b>${esc(e.name||'')}</b> <span class="mut">&lt;${esc(e.from)}&gt;</span></div>
     ${e.status==='spam'?'<p class="small bad">Marked as possible spam. Be careful with links.</p>':''}

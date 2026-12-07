@@ -74,11 +74,11 @@ export function showEvents(){
   const mgr=S.role==='owner'||S.role==='manager';
   function openEvent(ev){
     const w=document.createElement('div');
-    w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:16px';
+    w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:60;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 16px';
     const series=ev.seriesId?evList.filter(x=>x.seriesId===ev.seriesId&&x.active!==false&&x.id!==ev.id&&x.date>ev.date):[];
     const kdsVal=ev.kds==='counter'?'counter':ev.kds==='popups'?'popups':'';
     w.innerHTML=`<div style="max-width:460px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Event</h2><button class="link" data-x>Close</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Event</h2><button data-x aria-label="Close" style="background:none;border:0;color:#B9AE9C;font-size:28px;line-height:1;width:44px;height:44px;margin:-8px -8px -8px 0;cursor:pointer">×</button></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn sm" data-go="${ev.popup?'popload':'load'}" data-arg="${ev.id}" data-title="${esc(ev.title)}">Load Out Sheet</button>${!ev.catering?'<button class="btn ghost sm" data-igp>📸 Instagram post</button>':''}</div>
       ${(c=>c.length?`<div class="card" style="border:2px solid #e0604a;padding:8px 10px;margin:8px 0"><b class="bad small">⚠️ Conflicts with an owner's calendar</b><div class="small">${c.map(x=>esc(conflictLine(x))).join('<br>')}</div></div>`:'')(confOf(ev))}
       <label class="small mut">Event name</label><input id="xt" maxlength="120" value="${esc(ev.title||'')}">
