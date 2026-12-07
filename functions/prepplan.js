@@ -25,11 +25,11 @@ const DEFAULTS = {
   counterDays: [6, 0],         // Pasta Packs counter: Sat, Sun
   payrollAnchor: "2026-12-08", // a payroll Tuesday; every other week from here
   components: [
-    { id: "biscuit", name: "Biscuits", unit: "biscuits", batch: 24, batchName: "batch", ingredients: [] },
+    { id: "biscuit", name: "Biscuits", unit: "biscuits", batch: 0, ingredients: [] },
     { id: "egg", name: "Eggs", unit: "portions", batch: 0, ingredients: [] },
     { id: "sausage", name: "Sausage", unit: "patties", batch: 0, ingredients: [] },
     { id: "bacon", name: "Bacon", unit: "portions", batch: 0, ingredients: [] },
-    { id: "breadpudding", name: "Bread pudding", unit: "portions", batch: 12, batchName: "pan", ingredients: [] },
+    { id: "breadpudding", name: "Bread pudding", unit: "portions", batch: 0, ingredients: [] },
   ],
   // Joe's week. c = which prep amount goes with it; ifNeeded = only when there's something to make.
   week: {
@@ -65,8 +65,14 @@ async function settings() {
 
 // What one sold item uses. Dozens count 12, half dozens 6.
 const NOT_BISCUIT = /bread pudding|french toast|coffee|tea\b|juice|water|soda|lemonade|milk|cold brew|drink|gift|tip|delivery|fee|tray|box|chips|cookie/i;
+// Menu shorthand: s.e.c. = sausage, egg, cheese; b.e.c. = bacon, egg, cheese; s.b.e.c.; e.c.
+const ABBR = { s: "sausage", b: "bacon", e: "egg" };
+// Mixed dozens (catering page): what's inside.
+const MIXED = { "the bbl dozen": { biscuit: 12, sausage: 6, bacon: 6, egg: 12 }, "bbl dozen": { biscuit: 12, sausage: 6, bacon: 6, egg: 12 } };
 function guess(name) {
   const n = String(name).toLowerCase(), u = {};
+  const ab = n.match(/(?:^|[\s(])((?:[a-z]\.){2,})/);
+  if (ab) for (const ch of ab[1].replace(/\./g, "")) if (ABBR[ch]) u[ABBR[ch]] = 1;
   if (/bread pudding/.test(n)) u.breadpudding = 1;
   if (/\begg/.test(n)) u.egg = 1;
   if (/sausage/.test(n)) u.sausage = 1;
@@ -76,10 +82,30 @@ function guess(name) {
 }
 const mult = (name, size) => { const s = (name + " " + (size || "")).toLowerCase(); return /half[ -]?dozen|1\/2 ?doz/.test(s) ? 6 : /dozen|\bdoz\b/.test(s) ? 12 : 1; };
 const build = (cfg, name, size) => {
-  const o = cfg.items[(name || "").toLowerCase()];
+  const key = (name || "").toLowerCase().trim();
+  if (!cfg.items[key] && MIXED[key]) return { ...MIXED[key] };
+  const o = cfg.items[key];
   const u = o || guess(name), m = o ? 1 : mult(name, size);
   return Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v * m]));
 };
+
+// ---------- Recipes & Costing: sold items -> products, for the order guide ----------
+const UNITS = { each: ["n", 1], slice: ["n", 1], dozen: ["n", 12], g: ["w", 1], kg: ["w", 1000], oz: ["w", 28.3495], lb: ["w", 453.592], ml: ["v", 1], l: ["v", 1000], tsp: ["v", 4.92892], tbsp: ["v", 14.7868], cup: ["v", 236.588], floz: ["v", 29.5735], pt: ["v", 473.176], qt: ["v", 946.353], gal: ["v", 3785.41] };
+const ALIAS = { slices: "slice", ct: "each", count: "each", "#": "lb", ea: "each", pc: "each", pcs: "each", piece: "each", pieces: "each", doz: "dozen", dz: "dozen", gram: "g", grams: "g", ounce: "oz", ounces: "oz", lbs: "lb", pound: "lb", pounds: "lb", milliliter: "ml", milliliters: "ml", liter: "l", liters: "l", quart: "qt", quarts: "qt", gallon: "gal", gallons: "gal", cups: "cup", "fl oz": "floz" };
+const normU = (u) => { const x = String(u || "").trim().toLowerCase().replace(/\.$/, ""); return ALIAS[x] || x; };
+const convU = (q, from, to) => { const f = normU(from), t = normU(to); if (!f || !t || f === t) return q; const a = UNITS[f], b = UNITS[t]; return a && b && a[0] === b[0] ? q * a[1] / b[1] : null; };
+const wasteOf = (r) => Math.min(0.9, Math.max(0, (Number(r && r.waste) || 0) / 100));
+const batQty = (i, b) => { const q = Number(i.qty) || 0, u = normU(i.unit), g = Number(b && b.eachG) || 0; return u && g > 0 && UNITS[u] && UNITS[u][0] === "w" ? convU(q, u, "g") / g : q; };
+function explode(r, make, recs, prods, out, depth = 0) {
+  const f = make / Math.max(1e-9, (Number(r.portions) || 1) * (1 - wasteOf(r)));
+  for (const i of r.ingredients || []) {
+    if (i.recipeId) { const b = recs[i.recipeId]; if (b && b.id !== r.id && depth < 6) explode(b, batQty(i, b) * f, recs, prods, out, depth + 1); continue; }
+    const p = prods[i.productId]; if (!p) continue;
+    const q = convU((Number(i.qty) || 0) * f, i.unit, p.unit);
+    const o = (out[p.id] = out[p.id] || { productId: p.id, product: p.name, unit: p.unit || i.unit || "", vendor: p.vendor || "", qty: 0, bad: false });
+    if (q === null) o.bad = true; else o.qty += q;
+  }
+}
 
 // Same event = same repeating series, or the same name once dates, numbers and filler words are taken out.
 const seriesKey = (e) => String(e.seriesName || e.title || "").toLowerCase()
@@ -136,34 +162,55 @@ async function plan(week, force) {
     s.use = {};
     for (const it of s.items) for (const [c, n] of Object.entries(build(cfg, it.name, it.size))) s.use[c] = (s.use[c] || 0) + n * it.qty;
     for (const [c, n] of Object.entries(s.use)) { need[c] = (need[c] || 0) + n; (why[c] = why[c] || []).push({ title: s.title, date: s.date, n: Math.round(n) }); }
+    s.raw = s.items;
     s.items = s.items.sort((a, b) => b.qty - a.qty).slice(0, 12).map((x) => ({ name: x.name + (x.size ? " · " + x.size : ""), qty: Math.round(x.qty * 10) / 10 }));
   }
+  const sourcesFull = sources;
   const saved = (await ref.get()).data() || {};
   const extra = saved.extra || {}, have = saved.onHand || {};
   // On hand starts at zero. Managers type what they have; the latest par sheet count is shown as a hint.
   const ps = await db().collection("parSheets").orderBy("at", "desc").limit(1).get();
   const par = ps.empty ? null : { by: ps.docs[0].data().by, at: ps.docs[0].data().at ? ps.docs[0].data().at.toMillis() : 0, entries: ps.docs[0].data().entries || [] };
+  // Batch sizes come from the batch recipes in Recipes & Costing (e.g. Biscuit dough makes 100 biscuits).
+  const [recSnap, prodSnap, counts] = await Promise.all([db().collection("boRecipes").get(), db().collection("boProducts").get(), db().collection("boCounts").orderBy("date", "desc").limit(1).get()]);
+  const recs = Object.fromEntries(recSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() }]).filter(([, r]) => r.active !== false));
+  const prods = Object.fromEntries(prodSnap.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+  const KEY = { biscuit: /biscuit/, egg: /\beggs?\b/, sausage: /sausage/, bacon: /bacon/, breadpudding: /bread pudding/ };
+  const batchFor = (c) => {
+    const re = KEY[c.id] || new RegExp(c.name.toLowerCase().replace(/s$/, ""));
+    const hits = Object.values(recs).filter((r) => r.type === "batch" && re.test(String(r.name || "").toLowerCase()) && !(c.id === "biscuit" && /pudding|gravy/.test(String(r.name).toLowerCase())));
+    hits.sort((a, b) => (re.test(String(b.yieldUnit || "").toLowerCase()) - re.test(String(a.yieldUnit || "").toLowerCase())) || String(a.name).length - String(b.name).length);
+    return hits[0] || null;
+  };
   const comps = cfg.components.map((c) => {
+    const br = batchFor(c);
+    if (br) c = { ...c, batch: Math.max(0, (Number(br.portions) || 0) * (1 - wasteOf(br))), batchName: "batch", recipe: br.name, recipeUnit: br.yieldUnit || "" };
     const sold = Math.round(need[c.id] || 0), plus = Math.max(0, Number(extra[c.id]) || 0);
     const want = Math.ceil((sold * (1 + cfg.cushion / 100)) + plus);
     const words = c.name.toLowerCase().replace(/s$/, "");
     const pe = par && par.entries.find((x) => x.onHand !== null && String(x.item || "").toLowerCase().includes(words));
     const onHand = Math.max(0, Number(have[c.id]) || 0);
     const make = Math.max(0, want - onHand);
-    const batches = c.batch ? Math.ceil(make / c.batch) : 0;
-    return { id: c.id, name: c.name, unit: c.unit, sold, extra: plus, want, onHand, onHandNote: pe ? `Last par sheet count: ${pe.onHand} ${pe.unit}` : "", make, batches, batchName: c.batchName || "batch", batch: c.batch || 0, why: why[c.id] || [] };
+    const batches = c.batch ? Math.ceil(make / c.batch - 1e-9) : 0;
+    return { id: c.id, name: c.name, unit: c.unit, sold, extra: plus, want, onHand, onHandNote: pe ? `Last par sheet count: ${pe.onHand} ${pe.unit}` : "", make, batches, batchName: c.batchName || "batch", batch: Math.round((c.batch || 0) * 10) / 10, recipe: c.recipe || "", recipeUnit: c.recipeUnit || "", why: why[c.id] || [] };
   });
-  // Ingredients for what we're making, against the last inventory count in the order guide.
-  const ingr = {};
-  for (const c of cfg.components) { const m = comps.find((x) => x.id === c.id).make; for (const g of c.ingredients || []) { const k = g.product; (ingr[k] = ingr[k] || { product: k, unit: g.unit || "", qty: 0 }).qty += (Number(g.qty) || 0) * m; } }
-  let ingredients = Object.values(ingr);
-  if (ingredients.length) {
-    const [prods, counts] = await Promise.all([db().collection("boProducts").get(), db().collection("boCounts").orderBy("date", "desc").limit(1).get()]);
-    const byName = Object.fromEntries(prods.docs.map((d) => [String(d.data().name || "").toLowerCase(), { id: d.id, ...d.data() }]));
-    const lines = counts.empty ? [] : counts.docs[0].data().lines || [];
-    ingredients = ingredients.map((g) => { const p = byName[g.product.toLowerCase()]; const have = p ? (lines.find((l) => l.productId === p.id) || {}).qty : undefined;
-      return { ...g, qty: Math.round(g.qty * 100) / 100, have: have ?? null, short: have != null ? Math.max(0, Math.round((g.qty - have) * 100) / 100) : null, vendor: p ? p.vendor || "" : "", linked: !!p }; });
+  // Ingredients: every forecast sale run through its menu recipe (Recipes & Costing), down to products,
+  // plus the cushion, against the last inventory count in the order guide.
+  const menuBy = {};
+  for (const r of Object.values(recs)) if (r.type !== "batch" && r.squareName) menuBy[String(r.squareName).toLowerCase().trim()] = r;
+  const need2 = {}, noRecipe = {};
+  for (const s of sourcesFull) for (const it of s.raw) {
+    const k1 = (it.name + (it.size ? " · " + it.size : "")).toLowerCase(), r = menuBy[k1] || menuBy[it.name.toLowerCase()];
+    if (r) explode(r, it.qty * (1 + cfg.cushion / 100), recs, prods, need2);
+    else if (Object.keys(build(cfg, it.name, it.size)).length) noRecipe[it.name] = (noRecipe[it.name] || 0) + it.qty;
   }
+  const lines = counts.empty ? [] : counts.docs[0].data().lines || [];
+  const countDate = counts.empty ? "" : counts.docs[0].data().date || "";
+  const ingredients = Object.values(need2).filter((g) => g.qty > 0 || g.bad).map((g) => {
+    const l = lines.find((x) => x.productId === g.productId), have = l ? Number(l.qty) || 0 : null;
+    return { ...g, qty: Math.round(g.qty * 100) / 100, have, short: have == null ? Math.round(g.qty * 100) / 100 : Math.max(0, Math.round((g.qty - have) * 100) / 100) };
+  }).sort((a, b) => (b.short || 0) - (a.short || 0) || a.product.localeCompare(b.product));
+  const uncosted = Object.entries(noRecipe).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([n]) => n);
   // Week over week: how did last week's plan compare with what really sold?
   let lastWeek = null;
   const prevStart = addDays(weekStart, -7);
@@ -177,7 +224,8 @@ async function plan(week, force) {
       lastWeek = { week: prevStart, rows: (p.comps || []).filter((c) => c.sold || actual[c.id]).map((c) => ({ name: c.name, unit: c.unit, planned: c.want, sold: Math.round(actual[c.id] || 0) })) };
     }
   }
-  const out = { weekStart, days, sources, comps, ingredients, lastWeek, par: par ? { by: par.by, at: par.at } : null, extra, onHand: have, cushion: cfg.cushion, atMs: Date.now() };
+  sources.forEach((s) => delete s.raw);
+  const out = { weekStart, days, sources, comps, ingredients, uncosted, countDate, lastWeek, par: par ? { by: par.by, at: par.at } : null, extra, onHand: have, cushion: cfg.cushion, atMs: Date.now() };
   await ref.set(out, { merge: false });
   return out;
 }
