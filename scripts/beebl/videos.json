@@ -1,45 +1,378 @@
 {
-  "voice": "en_US-ryan-medium",
-  "videos": [
+ "voice": "en_US-ryan-medium",
+ "videos": [
+  {
+   "id": "start-shift",
+   "title": "Start your shift",
+   "page": "shift",
+   "steps": [
     {
-      "id": "start-shift",
-      "title": "Start your shift",
-      "page": "shift",
-      "steps": [
-        {"say": "Hey! I'm bee-bul, your biscuit buddy. Let's start your shift. When you open the app, it lands right here, on My Shift."},
-        {"target": ".sh-seg", "say": "Make sure Opening is lit up. Each card below is one step, in order, top to bottom."},
-        {"target": ".sh-step@0", "say": "Step one. Tap here to clock in. It turns green when you're on the clock."},
-        {"target": ".sh-step@1", "say": "Step two. Read the shift notes. Anything the last person left for you shows up here."},
-        {"target": ".sh-step@2", "say": "Step three. The opening checklist. It shows what's left, so tap in and check things off."},
-        {"target": ".sh-step@3", "say": "Step four. Today's prep. This is what needs to get made before we open."},
-        {"target": ".sh-step@4", "say": "Step five. This week. Events and caterings coming up, so nothing sneaks up on you."},
-        {"say": "Every green check means that step is done. That's it. Let's make some biscuits!"}
-      ]
+     "say": "Hey! I'm bee-bul, your biscuit buddy. Let's start your shift. When you open the app, it lands right here, on My Shift."
     },
     {
-      "id": "close-shift",
-      "title": "Close your shift",
-      "page": "shift",
-      "steps": [
-        {"target": "[data-ph=closing]", "tap": true, "say": "Time to close up. Tap Closing at the top. It also flips over by itself once opening is all done."},
-        {"target": ".sh-step@0", "say": "Step one. Prep for tomorrow. Count your pars, and check for tomorrow's events."},
-        {"target": ".sh-step@1", "say": "Step two. Cleaning. Work down the list."},
-        {"target": ".sh-step@2", "say": "Step three. The closing checklist."},
-        {"target": ".sh-step@3", "say": "Step four. Leave a note for the next shift. Running low on something? Say it here."},
-        {"target": ".sh-step@4", "say": "And last, clock out. Great work today!"}
-      ]
+     "target": ".sh-seg",
+     "say": "Make sure Opening is lit up. Each card below is one step, in order, top to bottom."
     },
     {
-      "id": "find-anything",
-      "title": "Find anything fast",
-      "page": "shift",
-      "steps": [
-        {"target": "#qbar", "say": "This bar at the bottom is on every screen. Labels, recipes, prep, and more, always one tap away."},
-        {"target": "#qbar [data-go=shift]", "say": "Lost? Tap Today to come right back to your shift."},
-        {"target": "#qbSearch", "tap": true, "say": "Can't find something? Tap Search."},
-        {"type": "biscuit", "target": "#qsOut", "say": "Type what you need, like biscuit. Recipes, checklists, prep, and events all show up. Tap one to jump right to it."},
-        {"target": "[data-go=dash]", "close": true, "say": "And if you ever want the full home screen with every tool, tap All tools up top."}
-      ]
+     "target": ".sh-step@0",
+     "say": "Step one. Tap here to clock in. It turns green when you're on the clock."
+    },
+    {
+     "target": ".sh-step@1",
+     "say": "Step two. Read the shift notes. Anything the last person left for you shows up here."
+    },
+    {
+     "target": ".sh-step@2",
+     "say": "Step three. The opening checklist. It shows what's left, so tap in and check things off."
+    },
+    {
+     "target": ".sh-step@3",
+     "say": "Step four. Today's prep. This is what needs to get made before we open."
+    },
+    {
+     "target": ".sh-step@4",
+     "say": "Step five. This week. Events and caterings coming up, so nothing sneaks up on you."
+    },
+    {
+     "say": "Every green check means that step is done. That's it. Let's make some biscuits!"
     }
-  ]
+   ]
+  },
+  {
+   "id": "close-shift",
+   "title": "Close your shift",
+   "page": "shift",
+   "steps": [
+    {
+     "target": "[data-ph=closing]",
+     "tap": true,
+     "say": "Time to close up. Tap Closing at the top. It also flips over by itself once opening is all done."
+    },
+    {
+     "target": ".sh-step@0",
+     "say": "Step one. Prep for tomorrow. Count your pars, and check for tomorrow's events."
+    },
+    {
+     "target": ".sh-step@1",
+     "say": "Step two. Cleaning. Work down the list."
+    },
+    {
+     "target": ".sh-step@2",
+     "say": "Step three. The closing checklist."
+    },
+    {
+     "target": ".sh-step@3",
+     "say": "Step four. Leave a note for the next shift. Running low on something? Say it here."
+    },
+    {
+     "target": ".sh-step@4",
+     "say": "And last, clock out. Great work today!"
+    }
+   ]
+  },
+  {
+   "id": "find-anything",
+   "title": "Find anything fast",
+   "page": "shift",
+   "steps": [
+    {
+     "target": "#qbar",
+     "say": "This bar at the bottom is on every screen. Labels, recipes, prep, and more, always one tap away."
+    },
+    {
+     "target": "#qbar [data-go=shift]",
+     "say": "Lost? Tap Today to come right back to your shift."
+    },
+    {
+     "target": "#qbSearch",
+     "tap": true,
+     "say": "Can't find something? Tap Search."
+    },
+    {
+     "do": [
+      {
+       "fill": [
+        "#qsIn",
+        "biscuit"
+       ]
+      }
+     ],
+     "target": "#qsOut",
+     "say": "Type what you need, like biscuit. Recipes, checklists, prep, and events all show up. Tap one to jump right to it."
+    },
+    {
+     "do": [
+      {
+       "eval": "document.getElementById('qsearch')?.remove()"
+      }
+     ],
+     "target": "[data-go=dash]",
+     "say": "And if you ever want the full home screen with every tool, tap All tools up top."
+    }
+   ]
+  },
+  {
+   "id": "clock-in",
+   "title": "Clock in and out",
+   "before": [
+    {
+     "go": "clock"
+    }
+   ],
+   "steps": [
+    {
+     "say": "This is the time clock. Get here from step one on My Shift."
+    },
+    {
+     "target": "#tcIn",
+     "tap": true,
+     "say": "When you get here, tap Clock in. Pick Pop-up first if you're working a pop-up."
+    },
+    {
+     "target": "#tcOut",
+     "say": "You're on the clock! The timer keeps running. Tap Start break for your break, and Clock out when you leave."
+    },
+    {
+     "target": "#tcMe .card@1",
+     "say": "Down here you can see your hours for this pay period."
+    }
+   ]
+  },
+  {
+   "id": "prep-sheet",
+   "title": "Today's prep sheet",
+   "before": [
+    {
+     "go": "prep"
+    }
+   ],
+   "steps": [
+    {
+     "target": "#items",
+     "say": "This is today's prep sheet. Everything that needs to get made today."
+    },
+    {
+     "target": "#items .row@0",
+     "tap": true,
+     "say": "When you finish something, tap it to check it off."
+    },
+    {
+     "target": "#items .row@0",
+     "say": "Done! Your name gets stamped on it so the team knows who made it."
+    },
+    {
+     "target": ".addrow",
+     "say": "Need to add something? Type it here and tap Add. The list starts fresh every day."
+    }
+   ]
+  },
+  {
+   "id": "labels",
+   "title": "Print prep labels",
+   "before": [
+    {
+     "go": "labels"
+    }
+   ],
+   "steps": [
+    {
+     "target": "#li",
+     "say": "Labels lives in the bottom bar. Every prep item already knows how long it's good for."
+    },
+    {
+     "target": ".pl-item@0",
+     "tap": true,
+     "say": "Tap the item you just made."
+    },
+    {
+     "target": ".pl-step",
+     "say": "Pick how many labels. One for each container."
+    },
+    {
+     "target": "#pgo",
+     "say": "Then tap Print. The use-by date is figured out for you."
+    },
+    {
+     "do": [
+      {
+       "click": "#px"
+      }
+     ],
+     "target": ".pl-on@0",
+     "say": "Everything labeled shows up under On hand. When it's used, tap Used. If it gets thrown out, tap Tossed."
+    }
+   ]
+  },
+  {
+   "id": "par-sheet",
+   "title": "Fill out the par sheet",
+   "before": [
+    {
+     "go": "par"
+    }
+   ],
+   "steps": [
+    {
+     "target": "#pb .card@0",
+     "say": "The par sheet. Each item shows its par, which is how much we want on hand."
+    },
+    {
+     "do": [
+      {
+       "fill": [
+        "#pb [data-in]",
+        "2"
+       ]
+      }
+     ],
+     "target": "#pb .card@0",
+     "say": "Count what you have and type it in. The app tells you how much you need to make."
+    },
+    {
+     "target": "#pSub",
+     "say": "When every item is counted, tap Submit Par Sheet."
+    }
+   ]
+  },
+  {
+   "id": "shift-notes",
+   "title": "Leave a shift note",
+   "before": [
+    {
+     "go": "handoff"
+    }
+   ],
+   "steps": [
+    {
+     "target": "#hs",
+     "say": "Leaving for the day? Pick which shift you're handing off to."
+    },
+    {
+     "do": [
+      {
+       "fill": [
+        "#ht",
+        "Out of hot honey. Walk-in door sticks, push hard."
+       ]
+      }
+     ],
+     "target": "#ht",
+     "say": "Write what the next person needs to know. Running low, anything broken, special orders."
+    },
+    {
+     "target": "#hgo",
+     "say": "Tap Post note. It shows up on everyone's My Shift screen until they read it."
+    }
+   ]
+  },
+  {
+   "id": "recipes",
+   "title": "Find a recipe",
+   "before": [
+    {
+     "go": "training"
+    }
+   ],
+   "steps": [
+    {
+     "target": ".tr-c@0",
+     "tap": true,
+     "say": "Recipes are one tap away in the bottom bar. Tap the one you need."
+    },
+    {
+     "target": ".tr-x",
+     "say": "Making a big batch? Tap two times or three times and every amount changes for you."
+    },
+    {
+     "target": ".tr-steps",
+     "say": "Then just follow the steps, top to bottom."
+    }
+   ]
+  },
+  {
+   "id": "events",
+   "title": "Events and pop-ups",
+   "before": [
+    {
+     "go": "events"
+    }
+   ],
+   "steps": [
+    {
+     "target": ".ev-card@0",
+     "say": "Events shows every pop-up and catering coming up, in order."
+    },
+    {
+     "target": ".ev-card@0",
+     "tap": true,
+     "say": "Tap one to see the details."
+    },
+    {
+     "say": "Here's the date, time and place. Tap Load Out Sheet to see what to bring."
+    }
+   ]
+  },
+  {
+   "id": "order-guide",
+   "title": "Order guide",
+   "before": [
+    {
+     "go": "boorder"
+    }
+   ],
+   "steps": [
+    {
+     "target": ".bo-t@0",
+     "say": "For managers. The order guide shows what we have and what to order from each vendor."
+    },
+    {
+     "target": ".bo-t@0",
+     "say": "The order column is figured out from the last inventory count and each item's par."
+    },
+    {
+     "target": "[data-send]@0",
+     "say": "Tap Email order to send it straight to the vendor, or Copy to text it."
+    }
+   ]
+  },
+  {
+   "id": "cashier",
+   "title": "Ring up an order",
+   "device": "ipad",
+   "url": "kiosk.html?mode=cashier",
+   "steps": [
+    {
+     "target": "#keypad",
+     "say": "This is the register. Sign in with your own four number PIN, so every order shows who rang it up."
+    },
+    {
+     "do": [
+      {
+       "keys": "1234"
+      }
+     ],
+     "target": "#items",
+     "say": "Now tap what the customer wants."
+    },
+    {
+     "target": "[data-item]@0",
+     "tap": true,
+     "say": "Tap an item to add it. Tap it again for two."
+    },
+    {
+     "target": "#openCart",
+     "tap": true,
+     "say": "When the order's done, tap the cart."
+    },
+    {
+     "target": "#custName",
+     "say": "Type the customer's name. Add their phone and we'll text them when it's ready, and they join rewards."
+    },
+    {
+     "target": "#phonePayBtn",
+     "say": "Then take payment. Use the Square terminal, or the customer can pay with Apple Pay or Google Pay. That's it!"
+    }
+   ]
+  }
+ ]
 }
