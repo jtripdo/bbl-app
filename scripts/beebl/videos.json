@@ -1,0 +1,45 @@
+{
+  "voice": "en_US-lessac-medium",
+  "videos": [
+    {
+      "id": "start-shift",
+      "title": "Start your shift",
+      "page": "shift",
+      "steps": [
+        {"say": "Hey! I'm bee-bul, your biscuit buddy. Let's start your shift. When you open the app, it lands right here, on My Shift."},
+        {"target": ".sh-seg", "say": "Make sure Opening is lit up. Each card below is one step, in order, top to bottom."},
+        {"target": ".sh-step@0", "say": "Step one. Tap here to clock in. It turns green when you're on the clock."},
+        {"target": ".sh-step@1", "say": "Step two. Read the shift notes. Anything the last person left for you shows up here."},
+        {"target": ".sh-step@2", "say": "Step three. The opening checklist. It shows what's left, so tap in and check things off."},
+        {"target": ".sh-step@3", "say": "Step four. Today's prep. This is what needs to get made before we open."},
+        {"target": ".sh-step@4", "say": "Step five. This week. Events and caterings coming up, so nothing sneaks up on you."},
+        {"say": "Every green check means that step is done. That's it. Let's make some biscuits!"}
+      ]
+    },
+    {
+      "id": "close-shift",
+      "title": "Close your shift",
+      "page": "shift",
+      "steps": [
+        {"target": "[data-ph=closing]", "tap": true, "say": "Time to close up. Tap Closing at the top. It also flips over by itself once opening is all done."},
+        {"target": ".sh-step@0", "say": "Step one. Prep for tomorrow. Count your pars, and check for tomorrow's events."},
+        {"target": ".sh-step@1", "say": "Step two. Cleaning. Work down the list."},
+        {"target": ".sh-step@2", "say": "Step three. The closing checklist."},
+        {"target": ".sh-step@3", "say": "Step four. Leave a note for the next shift. Running low on something? Say it here."},
+        {"target": ".sh-step@4", "say": "And last, clock out. Great work today!"}
+      ]
+    },
+    {
+      "id": "find-anything",
+      "title": "Find anything fast",
+      "page": "shift",
+      "steps": [
+        {"target": "#qbar", "say": "This bar at the bottom is on every screen. Labels, recipes, prep, and more, always one tap away."},
+        {"target": "#qbar [data-go=shift]", "say": "Lost? Tap Today to come right back to your shift."},
+        {"target": "#qbSearch", "tap": true, "say": "Can't find something? Tap Search."},
+        {"type": "biscuit", "target": "#qsOut", "say": "Type what you need, like biscuit. Recipes, checklists, prep, and events all show up. Tap one to jump right to it."},
+        {"target": "[data-go=dash]", "close": true, "say": "And if you ever want the full home screen with every tool, tap All tools up top."}
+      ]
+    }
+  ]
+}

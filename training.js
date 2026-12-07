@@ -86,7 +86,8 @@ async function showCard(id){
   if(!s.exists()){$('#card').innerHTML='<p class="mut">This card was removed.</p>';return;}
   const c={id,...s.data()};let k=1;
   const photos=[];for(let i=0;i<(c.photoCount||0);i++){const p=await getDoc(doc(db,'trainingPhotos',`${id}_${i}`));if(p.exists())photos.push(p.data().img);}
-  const vid=c.video?`<a class="btn ghost full" href="${esc(c.video)}" target="_blank" rel="noopener">▶ Watch the video</a>`:'';
+  const vid=!c.video?'':/\.mp4(\?|$)|firebasestorage/.test(c.video)?`<video src="${esc(c.video)}" controls playsinline preload="metadata" style="width:100%;max-height:70vh;border-radius:14px;background:#000;margin:8px 0"></video>`
+    :`<a class="btn ghost full" href="${esc(c.video)}" target="_blank" rel="noopener">▶ Watch the video</a>`;
   const branded=()=>recipeCardHtml(c,photos,k);
   const draw=()=>{
     if(c.type==='recipe'){$('#card').innerHTML=branded()+`
