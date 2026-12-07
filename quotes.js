@@ -178,7 +178,7 @@ function openQuote(q0,latest){
       :d&&d.later?`<p class="small mut">Next follow-up reminder: <b>${when(d.at)}</b>. You'll get a phone alert with a drafted message.</p>`
       :'<p class="small mut">No more follow-ups planned for this quote (3 max, or the event date has passed).</p>';
     inner.innerHTML=`<div style="max-width:560px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><b class="small mut">Catering quote</b><button class="link" data-x>Close</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><b class="small mut">Catering quote</b><button data-x aria-label="Close" style="background:none;border:0;color:#B9AE9C;font-size:28px;line-height:1;width:44px;height:44px;margin:-8px -8px -8px 0;cursor:pointer">×</button></div>
       <h2 style="margin:6px 0 2px">${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</h2>
       <div class="mut small">${esc(q.date||'')} ${esc(q.time||'')} · ${q.people||'?'} people · ${q.method==='delivery'?'Delivery':'Pickup'} · <b>${money(q.total||0)}</b></div>
       <div class="sec">What happened</div>
