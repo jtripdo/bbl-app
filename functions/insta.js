@@ -175,10 +175,10 @@ async function save(b, who) {
   const cur = b.id ? await ref.get() : null;
   // Auto-posts are created once per pop-up; never bring back one you canceled or that already posted.
   if (b.auto && cur && cur.exists) {
-    // A newer auto-post design: swap in the new image on posts that haven't gone out yet.
+    // A newer auto-post design: swap in the new image (and caption) on posts that haven't gone out yet.
     const d = cur.data(), design = Math.floor(Number(b.design)) || 1;
     if (d.status === "scheduled" && d.auto && !d.videoId && (d.design || 1) < design && b.image) {
-      await ref.update({ imageId: await saveImage(b.image), design });
+      await ref.update({ imageId: await saveImage(b.image), design, ...(caption ? { caption } : {}) });
       return { id: ref.id, status: "scheduled", updated: true };
     }
     return { id: ref.id, status: d.status, skipped: true };
