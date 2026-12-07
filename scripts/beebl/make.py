@@ -3,7 +3,8 @@
 # Runs in GitHub Actions after every app change, so the videos always match the app.
 #   python3 scripts/beebl/make.py [video-id ...]
 import json, os, re, sys, wave, struct, math, subprocess, threading, asyncio, functools, http.server, socketserver
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+DEMO_DAY = date(2026, 12, 7)  # fixed, so a video only changes when the app does
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(__file__))
 from character import biscuit as _biscuit
@@ -27,7 +28,7 @@ def font(size, bold=False):
 
 # ---------- demo data (made up) ----------
 def stub_core():
-    t = date.today(); ds = lambda d: d.isoformat()
+    t = DEMO_DAY; ds = lambda d: d.isoformat()
     data = {
         "listItems": [
             {"id": "o1", "scope": "opening", "text": "Ovens on to 400"},
@@ -107,6 +108,7 @@ async def capture(video):
             if u.startswith(f"http://127.0.0.1:{PORT}"): return await r.continue_()
             return await r.fulfill(status=404, body="")
         await pg.route("**/*", route)
+        await pg.clock.set_fixed_time(datetime(DEMO_DAY.year, DEMO_DAY.month, DEMO_DAY.day, 8, 0))
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto(f"http://127.0.0.1:{PORT}/__harness")
         await pg.wait_for_timeout(1200)
