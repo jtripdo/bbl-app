@@ -19,6 +19,7 @@ const dow = (k) => new Date(k + "T12:00:00Z").getUTCDay(); // 0 Sun … 6 Sat
 const mondayOf = (k) => addDays(k, -((dow(k) + 6) % 7));
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, n);
 class PrepError extends Error {}
+const PLAN_V = 3; // bump when the plan changes, so saved plans are worked out again
 
 const DEFAULTS = {
   cushion: 15,                 // % extra
@@ -129,7 +130,7 @@ const avgItems = (runs) => {
 async function plan(week, force) {
   const weekStart = mondayOf(/^\d{4}-\d{2}-\d{2}$/.test(week || "") ? week : todayKey());
   const ref = db().collection("prepPlans").doc(weekStart);
-  if (!force) { const s = await ref.get(); if (s.exists && Date.now() - (s.data().atMs || 0) < 6 * 3600000) return s.data(); }
+  if (!force) { const s = await ref.get(); if (s.exists && s.data().v === PLAN_V && Date.now() - (s.data().atMs || 0) < 6 * 3600000) return s.data(); }
   const cfg = await settings();
   const today = todayKey(), days = [...Array(7)].map((_, i) => addDays(weekStart, i));
   const evSnap = await db().collection("events").get();
@@ -197,7 +198,7 @@ async function plan(week, force) {
   // Ingredients: every forecast sale run through its menu recipe (Recipes & Costing), down to products,
   // plus the cushion, against the last inventory count in the order guide.
   const menuBy = {};
-  for (const r of Object.values(recs)) if (r.type !== "batch" && r.squareName) menuBy[String(r.squareName).toLowerCase().trim()] = r;
+  for (const r of Object.values(recs)) if (r.type !== "batch") { if (r.squareName) menuBy[String(r.squareName).toLowerCase().trim()] = r; const n = String(r.name || "").toLowerCase().trim(); if (n && !menuBy[n]) menuBy[n] = r; }
   const need2 = {}, noRecipe = {};
   for (const s of sourcesFull) for (const it of s.raw) {
     const k1 = (it.name + (it.size ? " · " + it.size : "")).toLowerCase(), r = menuBy[k1] || menuBy[it.name.toLowerCase()];
@@ -224,8 +225,9 @@ async function plan(week, force) {
       lastWeek = { week: prevStart, rows: (p.comps || []).filter((c) => c.sold || actual[c.id]).map((c) => ({ name: c.name, unit: c.unit, planned: c.want, sold: Math.round(actual[c.id] || 0) })) };
     }
   }
+  const soldAny = sourcesFull.some((x) => (x.raw || []).length), recipeCount = Object.values(recs).filter((r) => r.type !== "batch").length;
   sources.forEach((s) => delete s.raw);
-  const out = { weekStart, days, sources, comps, ingredients, uncosted, countDate, lastWeek, par: par ? { by: par.by, at: par.at } : null, extra, onHand: have, cushion: cfg.cushion, atMs: Date.now() };
+  const out = { v: PLAN_V, soldAny, recipeCount, weekStart, days, sources, comps, ingredients, uncosted, countDate, lastWeek, par: par ? { by: par.by, at: par.at } : null, extra, onHand: have, cushion: cfg.cushion, atMs: Date.now() };
   await ref.set(out, { merge: false });
   return out;
 }
