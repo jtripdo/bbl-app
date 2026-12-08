@@ -7,53 +7,76 @@ const t12=hm=>{const [h,m]=String(hm||'').split(':').map(Number);return isNaN(h)
 const img=src=>new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=src;});
 const W=1080,H=1350,F='"BBL Lab","Arial Narrow",sans-serif';
 const isMgr=()=>S.role==='owner'||S.role==='manager';
-const KHAKI='#EDE3CC';
-export const DESIGN=2; // bump when the auto-post look changes, so scheduled auto-posts get the new image
-// The website's backdrop: khaki with the biscuit photo faded in, fading out toward the bottom.
-async function backdrop(x,top,h){
-  x.fillStyle=KHAKI;x.fillRect(0,top,W,h);
-  try{const p=await img('hero-bg.jpg');const t=document.createElement('canvas');t.width=W;t.height=h;const tx=t.getContext('2d');
-    cover(tx,p,0,0,W,h);tx.globalCompositeOperation='destination-in';const g=tx.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.55,'rgba(0,0,0,.8)');g.addColorStop(1,'rgba(0,0,0,0)');tx.fillStyle=g;tx.fillRect(0,0,W,h);
-    x.save();x.globalAlpha=.2;x.drawImage(t,0,top);x.restore();}catch(_){}
-}
+const KHAKI='#EDE3CC',INK='#1F1A14',BUTTER='#F4B931',CREAM='#FBF8F2';
+export const DESIGN=3; // bump when the auto-post look changes, so scheduled auto-posts get the new image
+// Real BBL sandwich photos from the site. Each pop-up always gets the same one (picked from its id/date).
+const FOOD=['wholesale-bec.jpg','wholesale-sec.jpg','wholesale-sbec.jpg','wholesale-ec.jpg','wholesale-hero.jpg'];
+const pickFood=e=>{const k=String(e.id||e.date||'');let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return FOOD[h%FOOD.length];};
+const dayShort=k=>new Date(k+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+// Font size that fits one line in max width (from big down to small).
+function fit(x,text,max,big,small,weight=800){let s=big;for(;s>small;s-=2){x.font=`${weight} ${s}px ${F}`;if(x.measureText(text).width<=max)break;}x.font=`${weight} ${s}px ${F}`;return s;}
+function rrect(x,X,Y,w,h,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();}
 
 function wrap(ctx,text,max){const words=String(text).split(/\s+/);const lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>max&&cur){lines.push(cur);cur=w;}else cur=t;}if(cur)lines.push(cur);return lines;}
 function cover(x,im,dx,dy,dw,dh){const s=Math.max(dw/im.width,dh/im.height),sw=dw/s,sh=dh/s;x.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,dx,dy,dw,dh);}
-const hours=e=>e.time?`${t12(e.time)}${e.endTime?' – '+t12(e.endTime):''}`:'';
+// Plain hyphen: the BBL Lab font can't draw '·', en dashes or the pin emoji.
+const hours=e=>e.time?`${t12(e.time)}${e.endTime?'-'+t12(e.endTime):''}`:'';
+const ellip=(x,t,max)=>{if(x.measureText(t).width<=max)return t;while(t.length>1&&x.measureText(t+'...').width>max)t=t.slice(0,-1);return t.trim()+'...';};
 
-// style: 'card' (BBL design) | 'photo' (your photo + details) | 'plain' (just your photo)
+// style: 'card' (BBL design: food photo on top, details on ink) | 'photo' (your photo + details) | 'plain' (just your photo)
+// In 'card', your own photo replaces the site's sandwich photo when you pick one.
 export async function drawPost(e,{style='card',photo=null}={}){
   try{await document.fonts.load('64px "BBL Lab"');}catch(_){}
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.textAlign='center';
   if(photo&&style==='plain'){cover(x,photo,0,0,W,H);return c;}
   if(photo&&style==='photo'){
     cover(x,photo,0,0,W,H-420);
-    x.fillStyle='#F4B931';x.fillRect(0,0,W,110);x.fillStyle='#1F1A14';x.font=`800 54px ${F}`;x.fillText("WE'RE POPPING UP",W/2,75);
-    x.fillStyle=KHAKI;x.fillRect(0,H-420,W,420);x.fillStyle='#1F1A14';
-    x.font=`800 64px ${F}`;let y=H-330;for(const ln of wrap(x,e.title||'BBL Pop-up',960).slice(0,1)){x.fillText(ln,W/2,y);}
-    x.font=`700 44px ${F}`;x.fillText(dayLong(e.date)+(hours(e)?' · '+hours(e):''),W/2,y+66);
-    if(e.location){x.font=`600 38px ${F}`;x.fillText(wrap(x,'📍 '+e.location,980)[0],W/2,y+124);}
-    x.fillStyle='#1F1A14';x.fillRect(0,H-150,W,150);x.fillStyle='#F4B931';x.font=`800 50px ${F}`;x.fillText('#{{brand.tagline}}',W/2,H-82);
-    x.fillStyle='#FBF8F2';x.font=`600 30px ${F}`;x.fillText(e.preorder!==false?'Pre-order at {{brand.site}}':'{{brand.site}}',W/2,H-36);
+    x.fillStyle=BUTTER;x.fillRect(0,0,W,110);x.fillStyle=INK;x.font=`800 54px ${F}`;x.fillText("WE'RE POPPING UP",W/2,75);
+    x.fillStyle=KHAKI;x.fillRect(0,H-420,W,420);x.fillStyle=INK;
+    fit(x,e.title||'BBL Pop-up',960,64,40);let y=H-330;x.fillText(ellip(x,e.title||'BBL Pop-up',960),W/2,y);
+    const when=dayLong(e.date)+(hours(e)?' / '+hours(e):'');fit(x,when,980,44,30,700);x.fillText(when,W/2,y+66);
+    if(e.location){x.font=`600 38px ${F}`;x.fillText(ellip(x,e.location,980),W/2,y+124);}
+    x.fillStyle=INK;x.fillRect(0,H-150,W,150);x.fillStyle=BUTTER;x.font=`800 50px ${F}`;x.fillText('#{{brand.tagline}}',W/2,H-82);
+    x.fillStyle=CREAM;x.font=`600 30px ${F}`;x.fillText(e.preorder!==false?'Pre-order at {{brand.site}}':'{{brand.site}}',W/2,H-36);
     return c;
   }
-  await backdrop(x,250,H-250-170);x.fillStyle='#F4B931';x.fillRect(0,0,W,250);
-  try{const l=await img('logo-ink.png');const s=Math.min(360/l.width,330/l.height);x.drawImage(l,(W-l.width*s)/2,280,l.width*s,l.height*s);}catch(_){}
-  x.fillStyle='#1F1A14';x.font=`800 64px ${F}`;x.fillText("WE'RE POPPING UP",W/2,150);
-  x.font=`800 78px ${F}`;let y=740;for(const ln of wrap(x,e.title||'BBL Pop-up',940).slice(0,2)){x.fillText(ln,W/2,y);y+=88;}
-  x.font=`700 50px ${F}`;x.fillText(dayLong(e.date),W/2,y+20);
-  if(hours(e)){x.font=`600 46px ${F}`;x.fillText(hours(e),W/2,y+86);}
-  if(e.location){x.font=`600 40px ${F}`;let yy=y+160;for(const ln of wrap(x,'📍 '+e.location,960).slice(0,2)){x.fillText(ln,W/2,yy);yy+=52;}}
-  x.fillStyle='#1F1A14';x.fillRect(0,H-170,W,170);x.fillStyle='#F4B931';x.font=`800 54px ${F}`;x.fillText('#{{brand.tagline}}',W/2,H-95);
-  x.fillStyle='#FBF8F2';x.font=`600 32px ${F}`;x.fillText(e.preorder!==false?'Pre-order at {{brand.site}}':'{{brand.site}}',W/2,H-45);
+  // BBL design: real food photo fills the top two-thirds, details on an ink panel below.
+  const PH=900;x.fillStyle=INK;x.fillRect(0,0,W,H);
+  let food=photo;if(!food){try{food=await img(pickFood(e));}catch(_){try{food=await img('hero-bg.jpg');}catch(__){}}}
+  if(food)cover(x,food,0,0,W,PH);else{x.fillStyle=KHAKI;x.fillRect(0,0,W,PH);}
+  const g=x.createLinearGradient(0,PH-160,0,PH);g.addColorStop(0,'rgba(31,26,20,0)');g.addColorStop(1,'rgba(31,26,20,.85)');x.fillStyle=g;x.fillRect(0,PH-160,W,160);
+  // Butter tag on the photo.
+  x.textAlign='left';x.font=`800 50px ${F}`;const tag="WE'RE POPPING UP",tw=x.measureText(tag).width;
+  x.fillStyle=BUTTER;rrect(x,48,48,tw+56,86,18);x.fill();x.fillStyle=INK;x.fillText(tag,76,110);
+  // Small logo on a cream chip.
+  try{const l=await img('logo-ink.png');const s=Math.min(150/l.width,110/l.height),lw=l.width*s,lh=l.height*s;
+    x.fillStyle=CREAM;rrect(x,W-48-lw-36,48,lw+36,lh+28,18);x.fill();x.drawImage(l,W-48-lw-18,62,lw,lh);}catch(_){}
+  x.textAlign='center';
+  // Ink panel: date biggest in butter, then pop-up name in cream, then hours / place.
+  const date=dayShort(e.date);x.fillStyle=BUTTER;fit(x,date,980,112,64);x.fillText(date,W/2,1020);
+  const title=e.title||'BBL Pop-up';x.fillStyle=CREAM;fit(x,title,980,64,44);x.fillText(ellip(x,title,980),W/2,1105);
+  const where=[hours(e),e.location].filter(Boolean).join(' / ');
+  if(where){x.fillStyle='rgba(251,248,242,.78)';fit(x,where,980,40,30,600);x.fillText(ellip(x,where,980),W/2,1170);}
+  x.fillStyle=BUTTER;x.fillRect(W/2-60,1225,120,4);
+  x.fillStyle='rgba(251,248,242,.7)';x.font=`600 30px ${F}`;x.fillText(e.preorder!==false?'Pre-order at {{brand.site}}':'{{brand.site}}',W/2,1295);
   return c;
 }
 // JPEG under Instagram's and our size limits.
 export function toJpeg(c){let q=0.9,u=c.toDataURL('image/jpeg',q);while(u.length>900000&&q>0.5){q-=0.1;u=c.toDataURL('image/jpeg',q);}return u;}
 
 export function caption(e){
+  // Hook / 2-4 short lines / one ask / place / 3 hashtags. No prices.
+  const wd=new Date(e.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'});
   const hrs=e.time?` from ${t12(e.time)}${e.endTime?' to '+t12(e.endTime):''}`:'';
-  return `We're popping up! 🧈🍳\n\n📅 ${dayLong(e.date)}${hrs}\n${e.location?'📍 '+e.location+'\n':''}\n${e.preorder!==false?'Skip the line and pre-order at the link in our bio ({{brand.site}}). ':''}BBL Rewards members earn double points at pop-ups.\n\n#{{brand.tagline}} #buttermilkbiscuitlab #tampa #tampafood #tampaeats #biscuits #popup #tampabay`;
+  const lines=[`Biscuit pop-up this ${wd}! 🧈`,'',
+    `We're at ${e.title||'our pop-up'} on ${dayLong(e.date)}${hrs}.`,
+    'Scratch buttermilk biscuits, built into breakfast sandwiches.',
+    e.preorder!==false?'Skip the line: pre-order at the link in our bio.':'Come early, they go fast.',
+    'BBL Rewards members earn double points at pop-ups.','',
+    "Tag who you're bringing 👇",''];
+  if(e.location)lines.push('📍 '+e.location,'');
+  lines.push('#{{brand.tagline}} #tampaeats #tampafood');
+  return lines.join('\n');
 }
 
 // When an auto-post goes out, based on the owner's setting.
