@@ -19,14 +19,14 @@ export function showQuotes(){
   let all=[];
   sub(onSnapshot(collection(db,'quotes'),s=>{
     all=s.docs.map(dd);const list=all.filter(q=>!q.archived).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,50);
-    const st=q=>q.status==='paid'?['paid',q.completedAt?'Complete ✓':q.paidBy==='check'?'PAID · check':'PAID']:q.payBy==='check'&&(q.payByAt||0)>=Math.max(q.replyAt||0,q.changeAt||0)?['ok','Paying by check · not paid']:(q.replyAt||0)>Math.max(q.approvedAt||0,q.changeAt||0)?['chg','Replied']:(q.changes||[]).length&&(q.changeAt||0)>(q.approvedAt||0)?['chg','Changes asked']:q.approvedAt?['ok','Approved · not paid']:q.viewedAt?['','Viewed']:['','Sent'];
+    const st=q=>q.status==='paid'?['paid',q.completedAt||q.thanksAt?'Complete ✓':q.paidBy==='check'?'PAID · check':'PAID']:q.payBy==='check'&&(q.payByAt||0)>=Math.max(q.replyAt||0,q.changeAt||0)?['ok','Paying by check · not paid']:(q.replyAt||0)>Math.max(q.approvedAt||0,q.changeAt||0)?['chg','Replied']:(q.changes||[]).length&&(q.changeAt||0)>(q.approvedAt||0)?['chg','Changes asked']:q.approvedAt?['ok','Approved · not paid']:q.viewedAt?['','Viewed']:['','Sent'];
     $('#qList').innerHTML=list.length?list.map(q=>`<div class="card">${q.fuDue&&q.status!=='paid'?`<button class="btn sm" data-open="${q.id}" style="width:100%;margin-bottom:8px;background:${q.fuDue.waiting?'#ef8a6f':'var(--acc,#F4B931)'}">${q.fuDue.waiting?'✉️ They wrote back. Answer them ›':'⏰ Follow-up due. Tap to send ›'}</button>`:''}<div class="ih" data-open="${q.id}" style="cursor:pointer"><b>${esc(q.name)}${q.company?` <span class="mut small">· ${esc(q.company)}</span>`:''}</b><span class="q-st ${st(q)[0]}">${st(q)[1]}</span></div>
       <div class="mut small">${esc(q.date)} ${esc(q.time)} · ${q.people} people · ${q.method==='delivery'?'Delivery':'Pickup'} · <b>${money(q.total)}</b></div>
       <div class="mut small">${(q.lines||[]).map(l=>`${l.qty}× ${esc(l.name)}`).join(', ')}</div>
       ${convo(q)}
       <button class="btn ghost sm" data-open="${q.id}" style="margin-top:8px">Open: history, follow-ups &amp; message ›</button>
       ${q.status!=='paid'?`<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.view?`<a class="btn sm" href="${esc(q.view)}&preview=1" target="_blank" rel="noopener">View menu</a>`:''}<button class="btn ghost sm" data-edit="${q.id}">Edit &amp; resend</button>${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(`Hi ${q.name.split(' ')[0]}, here's your {{brand.name}} catering quote (${money(q.total)}). Review & pay here: ${q.url}`)}">Text link</a>`:''}<button class="btn ghost sm" data-copy="${esc(q.url)}">Copy link</button><button class="btn sm" data-chk="${q.id}">Mark paid by check</button></div>`
-        :q.completedAt?`<p class="small good" style="margin:8px 0 0">Complete. Thank-you email sent${q.thanksCode?` with team code <b>${esc(q.thanksCode)}</b> (15% off, once per person)`:''}.</p>`
+        :q.completedAt||q.thanksAt?`<p class="small good" style="margin:8px 0 0">${q.completedAt?'Complete. Thank-you email sent':'Thank-you email sent automatically the day after'}${q.thanksCode?` with team code <b>${esc(q.thanksCode)}</b> (15% off, once per person)`:''}.</p>`
         :`<p class="small mut" style="margin:8px 0 4px">${q.paidBy==='check'?`Paid by check${q.checkNo?' #'+esc(q.checkNo):''}. It's on the Events calendar and in Back Office → Other sales. `:''}When the catering is done:</p><button class="btn sm" data-done="${q.id}">Mark complete &amp; send thank-you</button>`}
       <p style="margin:8px 0 0"><button class="link" data-del="${q.id}" style="color:#ef8a6f">Delete quote</button></p>
       ${q.emailError?`<div class="small bad">Email didn't send: ${esc(q.emailError)}</div>`:''}</div>`).join(''):'<p class="mut small">No quotes yet.</p>';
@@ -177,6 +177,7 @@ function openQuote(q0,latest){
     (q.followups||[]).forEach(f=>ev.push({at:f.at,t:`${f.auto?'🤖 Auto follow-up sent':`📨 ${esc(f.by||'We')} sent a ${f.key==='msg'?'message':'follow-up'}`}`,body:f.text}));
     if(q.payBy==='check'&&q.payByAt)ev.push({at:q.payByAt,t:'✉️ Customer chose to pay by check'});
     if(q.paidAt||q.status==='paid')ev.push({at:q.paidAt||Date.now(),t:`💰 PAID${q.paidBy==='check'?` by check${q.checkNo?' #'+esc(q.checkNo):''}${q.paidMarkedBy?' · marked by '+esc(q.paidMarkedBy):''}`:''}`});
+    if(q.thanksAt&&!q.completedAt)ev.push({at:q.thanksAt,t:`🤖 Thank-you email sent automatically${q.thanksCode?' · team code '+esc(q.thanksCode):''}`});
     if(q.completedAt)ev.push({at:q.completedAt,t:`🎉 Marked complete${q.completedBy?' by '+esc(q.completedBy):''} · thank-you sent${q.thanksCode?' · team code '+esc(q.thanksCode):''}`});
     ev.sort((a,b)=>a.at-b.at);
     const d=info&&info.due,paid=q.status==='paid';
