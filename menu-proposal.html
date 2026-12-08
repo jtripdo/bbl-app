@@ -63,7 +63,7 @@ function draw(p) {
     ? `<div class="card" style="text-align:center"><p class="intro">This menu was updated or closed. Check your email for the newest version, or call us.</p></div>`
     : p.payBy === "check"
     ? `<div class="card"><h2>Paying by check</h2>
-        <p style="margin:0;color:var(--mut)">Thank you! Make your check out to <b>{{brand.name}}</b> for <b>${money(p.total)}</b>. We'll reach out to arrange getting it from you. Your date is locked in once we have your check.</p>
+        <p style="margin:0;color:var(--mut)">Thank you! Make your check out to <b>{{brand.name}} LLC</b> for <b>${money(p.total)}</b>. We'll reach out to arrange getting it from you. Your date is locked in once we have your check.</p>
         <button class="btn ghost" id="ap">Pay by card instead · ${money(p.total)}</button>
         <button class="btn ghost" id="ch">Request changes</button>
         <div id="chBox" hidden><textarea id="chT" rows="4" maxlength="800" placeholder="e.g. We now have 30 people."></textarea><button class="btn" id="chGo">Send to {{brand.name}}</button></div>
