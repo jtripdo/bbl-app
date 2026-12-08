@@ -264,21 +264,27 @@ function applyRewards(draft, extra) {
   return draft;
 }
 
-async function quote(locationId, cart, rewards) {
+async function quote(locationId, cart, rewards, thanksCode) {
   const menu = await getMenu(locationId);
   const draft = orderDraft(locationId, "Kiosk", buildLineItems(menu, cart));
   delete draft.fulfillments;
   applyRewards(draft, await loyalty.forCheckout(rewards, menu, cart, true));
+  // "Come see us again" team code from a catering thank-you email.
+  const thanksError = thanksCode ? await require("./thanks").apply(draft, thanksCode, rewards && rewards.phone, menu, cart, true) : "";
   delete draft.metadata;
   const data = await square("POST", "/orders/calculate", { order: draft });
   const o = data.order;
+  const thD = (o.discounts || []).find((d) => d.uid === "bbl-thanks");
+  const thanksOff = thD ? money(thD.applied_money) || 0 : 0;
   const appD = (o.discounts || []).find((d) => d.uid === "bbl-app");
   const appOff = appD ? money(appD.applied_money) || 0 : 0;
   return {
     subtotal: money(o.total_money) - (money(o.total_tax_money) || 0) + (money(o.total_discount_money) || 0),
     tax: money(o.total_tax_money) || 0,
-    discount: (money(o.total_discount_money) || 0) - appOff,
+    discount: (money(o.total_discount_money) || 0) - appOff - thanksOff,
     appOff,
+    thanksOff,
+    thanksError,
     appLabel: appD ? String(appD.name || "").replace(/^BBL App(: | deal: )?/, "") : "",
     total: money(o.total_money),
   };

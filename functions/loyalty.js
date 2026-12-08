@@ -294,6 +294,20 @@ async function cateringCredit(order) {
   });
 }
 
+// Catering quote paid outside Square (by check): the same credit a card-paid order earns.
+async function creditForQuote(x) {
+  const p = phone10(x.phone), food = Math.round(Number(x.food) || 0);
+  if (!p || food < CREDIT_MIN) return;
+  const rate = CREDIT_TIER_MIN && food >= CREDIT_TIER_MIN ? CREDIT_TIER_RATE : CREDIT_RATE;
+  const amount = Math.round(food * rate);
+  if (!(await getMember(p)) && emailOk(x.email)) await join({ phone: p, name: x.name, email: x.email, source: "catering" }).catch(() => {});
+  const ref = db().collection("loyaltyCredits").doc(`cat_${x.id}`);
+  await db().runTransaction(async (t) => {
+    if ((await t.get(ref)).exists) return;
+    t.set(ref, { phone: p, amount, remaining: amount, status: "pending", releaseAfter: x.eventDay, orderId: String(x.id), offSquare: true, food, rate, at: FieldValue.serverTimestamp() });
+  });
+}
+
 // Daily: release credits for events that have happened (unless the order was canceled/refunded),
 // and remind people about credit expiring within 30 days.
 async function releaseCredits() {
@@ -303,7 +317,8 @@ async function releaseCredits() {
   for (const d of s.docs) {
     const c = d.data();
     if (c.releaseAfter >= today) continue;
-    const o = (await square("GET", `/orders/${encodeURIComponent(c.orderId)}`).catch(() => ({}))).order || {};
+    // Paid by check: there's no Square payment to look up.
+    const o = c.offSquare ? {} : (await square("GET", `/orders/${encodeURIComponent(c.orderId)}`).catch(() => ({}))).order || {};
     const refunded = (o.refunds || []).length > 0 || (o.return_amounts && (o.return_amounts.total_money || {}).amount > 0);
     if (o.state === "CANCELED" || refunded) { await d.ref.update({ status: "void", voidReason: o.state === "CANCELED" ? "canceled" : "refunded" }); continue; }
     const expiresAt = Date.now() + CREDIT_MONTHS * 30.44 * 86400000;
@@ -756,5 +771,5 @@ module.exports = { setNear, testNear,
   RewardsError, phone10, join, peek, sendCode, verifyCode, tokenPhone, tokenInfo, appPhone, signOutToken, account, subscribe, unsubscribe,
   orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
   adminSearch, adminMember, adminAdjust, adminSale, adminRedeem, adminStats, adminBroadcast, withBirthMonth,
-  REWARD_POINTS, REWARD_NAME, JOIN_BONUS,
+  REWARD_POINTS, REWARD_NAME, JOIN_BONUS, hasCatering, creditForQuote,
 };

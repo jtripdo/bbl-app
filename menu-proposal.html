@@ -61,9 +61,17 @@ function draw(p) {
     ? `<div class="card" style="text-align:center"><div class="stamp ok">PAID</div><p class="intro">You're all set. See you ${esc(p.when)}!</p></div>`
     : p.status === "closed"
     ? `<div class="card" style="text-align:center"><p class="intro">This menu was updated or closed. Check your email for the newest version, or call us.</p></div>`
+    : p.payBy === "check"
+    ? `<div class="card"><h2>Paying by check</h2>
+        <p style="margin:0;color:var(--mut)">Thank you! Make your check out to <b>{{brand.name}}</b> for <b>${money(p.total)}</b>. We'll reach out to arrange getting it from you. Your date is locked in once we have your check.</p>
+        <button class="btn ghost" id="ap">Pay by card instead · ${money(p.total)}</button>
+        <button class="btn ghost" id="ch">Request changes</button>
+        <div id="chBox" hidden><textarea id="chT" rows="4" maxlength="800" placeholder="e.g. We now have 30 people."></textarea><button class="btn" id="chGo">Send to {{brand.name}}</button></div>
+        <p class="msg" id="msg"></p>${preview ? '<p class="note">Preview: you are viewing this as the team, so buttons are turned off.</p>' : ""}</div>`
     : `<div class="card"><h2>${p.status === "approved" ? "Approved, thank you!" : "Look good?"}</h2>
         <p style="margin:0;color:var(--mut)">${p.status === "approved" ? "Finish by paying below. Paying locks in your date." : "Approve the menu, then pay with Square's secure checkout to lock in your date."}</p>
         <button class="btn" id="ap">${p.status === "approved" ? "Pay now" : "Approve &amp; pay"} · ${money(p.total)}</button>
+        <button class="btn ghost" id="ck">Pay by check instead</button>
         <button class="btn ghost" id="ch">Request changes</button>
         <div id="chBox" hidden><textarea id="chT" rows="4" maxlength="800" placeholder="e.g. Can we swap the sausage gravy for a second tray of biscuits? We now have 30 people."></textarea><button class="btn" id="chGo">Send to {{brand.name}}</button></div>
         <p class="msg" id="msg"></p>${preview ? '<p class="note">Preview: you are viewing this as the team, so buttons are turned off.</p>' : ""}</div>`;
@@ -74,7 +82,9 @@ function draw(p) {
       <table class="tot">${sub ? `<tr><td>Food</td><td class="r">${money(sub)}</td></tr>` : ""}${p.deliveryFee ? `<tr><td>Delivery</td><td class="r">${money(p.deliveryFee)}</td></tr>` : ""}${p.discount ? `<tr><td>Discount</td><td class="r">−${money(p.discount)}</td></tr>` : ""}${p.tax ? `<tr><td>Tax</td><td class="r">${money(p.tax)}</td></tr>` : ""}<tr class="g"><td>Total</td><td class="r">${money(p.total)}</td></tr></table>
       <p class="note">Tip is optional at checkout.</p></div>${actions}`;
   const ap = $("#ap"), ch = $("#ch");
-  if (preview) { if (ap) ap.disabled = true; if (ch) ch.disabled = true; return; }
+  const ck = $("#ck");
+  if (preview) { if (ap) ap.disabled = true; if (ch) ch.disabled = true; if (ck) ck.disabled = true; return; }
+  if (ck) ck.onclick = async () => { ck.disabled = true; $("#msg").textContent = "One sec…"; try { await api("proposalCheck"); draw(await api("proposal")); } catch (e) { $("#msg").innerHTML = `<span class="bad">${esc(e.message)}</span>`; ck.disabled = false; } };
   if (ap) ap.onclick = async () => { ap.disabled = true; $("#msg").textContent = "Opening secure checkout…"; try { const r = await api("proposalApprove"); if (r.paid) return location.reload(); location.href = r.url; } catch (e) { $("#msg").innerHTML = `<span class="bad">${esc(e.message)}</span>`; ap.disabled = false; } };
   if (ch) ch.onclick = () => { $("#chBox").hidden = false; $("#chT").focus(); };
   const go = $("#chGo");

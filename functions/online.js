@@ -397,6 +397,7 @@ async function checkout(b) {
   if (atCounter) order.metadata = { ...(order.metadata || {}), popup: "1" }; // still a pop-up order: double points, pickup-time limits
   const back = fromApp ? APP_RETURN : `${SITE}?paid=1`;
   if (extra.discounts) order.discounts = extra.discounts;
+  if (b.thanksCode) await require("./thanks").apply(order, b.thanksCode, digits, menu, b.cart);
   order.fulfillments[0].pickup_details = {
     recipient: { display_name: name, phone_number: phone },
     ...pickup,

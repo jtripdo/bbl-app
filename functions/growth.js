@@ -108,13 +108,8 @@ async function cateringThanks() {
   for (const d of s.docs) {
     const e = d.data();
     if (!e.catering || e.active === false || e.thanksSent || !emailOk(e.contactEmail)) continue;
-    const first = (e.contactName || "there").split(" ")[0];
-    const credit = Number(e.total) >= 150;
     try {
-      await mail.send({ email: e.contactEmail, name: e.contactName }, "Thanks for having us!",
-        mail.layout("thanks for having us", `<p>Hi ${mail.esc(first)}, thank you for letting {{brand.name}} feed your crew${e.company ? " at " + mail.esc(e.company) : ""}. We hope everyone went back for seconds.</p>
-        ${ratingBlock(e.squareOrderId || d.id, "catering")}
-        ${credit ? `<p style="margin-top:18px">Your <b>15% catering credit</b> is now ready to use in store or at our pop-ups.</p>${mail.button(`${mail.SITE}/rewards.html`, "See my credit")}` : ""}`));
+      await require("./thanks").sendThanks({ email: e.contactEmail, name: e.contactName, company: e.company, key: `event:${d.id}` }, "auto");
       await d.ref.update({ thanksSent: true });
       sent++;
     } catch (err) {
