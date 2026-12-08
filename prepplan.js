@@ -38,7 +38,7 @@ export function showPrepPlan(){
     const any = p.comps.some(c => c.make > 0);
     // 1) What to make
     const make = `<div class="sec">What to make for ${short_(p.weekStart)} – ${short_(plusDays(p.weekStart, 6))}</div>
-      ${p.comps.map(c => `<div class="card pp-c"><div><b>${esc(c.name)}</b><div class="small mut">${c.sold ? `${c.sold} expected to sell + ${p.cushion}% cushion${c.extra?` + ${c.extra} extra`:''}${c.onHand?` − ${c.onHand} on hand`:''}` : c.extra ? `${c.extra} extra` : 'Nothing expected this week'}</div>${c.onHandNote?`<div class="small mut">${esc(c.onHandNote)}</div>`:''}</div>
+      ${p.comps.map(c => `<div class="card pp-c"><div><b>${esc(c.name)}</b><div class="small mut">${c.sold||c.catering ? [c.sold?`${c.sold} expected to sell + ${p.cushion}% cushion`:'', c.catering?`${c.catering} for catering`:'', c.extra?`${c.extra} extra`:'', c.onHand?`− ${c.onHand} on hand`:''].filter(Boolean).join(' + ').replace('+ −','−') : c.extra ? `${c.extra} extra` : 'Nothing expected this week'}</div>${c.learn&&c.learn!==1?`<div class="small mut">Past weeks ran ${c.learn>1?'short':'over'}, so the forecast is ${c.learn>1?'up':'down'} ${Math.abs(Math.round((c.learn-1)*100))}%</div>`:''}</div>
         <div style="text-align:right"><div class="pp-big">${c.make}</div><div class="small mut">${esc(c.unit)}${c.batches?` · ${c.batches} ${esc(c.batchName)}${c.batches>1?(/(ch|sh|s|x)$/.test(c.batchName)?'es':'s'):''}`:''}</div></div></div>`).join('')}
       <p class="small mut">Already have some made? Type it under On hand below and the amounts drop.</p>`;
     // 2) The week's routine with amounts
@@ -53,16 +53,17 @@ export function showPrepPlan(){
       const ev = p.sources.filter(s => s.date === d);
       const tasks = (sched[w] || []).map(line).filter(Boolean);
       if (w === 2 && payroll(d) && S.role === 'owner') tasks.unshift(`<li><b>Payroll day</b> <button class="link" data-go="bopay">open payroll</button></li>`);
-      const evs = ev.map(s => `<div class="pp-src">📍 ${esc(s.title)}${s.kind==='counter'?'':''} · ${esc(s.basis)}</div>`).join('');
+      const evs = ev.map(s => `<div class="pp-src">📍 ${esc(s.title)} · ${esc(s.basis)}${s.weather?` · 🌧️ ${esc(s.weather)}`:''}${s.boost?` · 🔥 busy +${s.boost}%`:''}</div>`).join('');
       return `<div class="card pp-day"><h4>${DOW[w]} ${short_(d).replace(/^\w+,? /,'')}${d===today()?' · Today':''}</h4>${evs}${tasks.length?`<ul style="margin:6px 0 0;padding-left:18px">${tasks.join('')}</ul>`:`<div class="small mut">${ev.length?'Event day':'Nothing scheduled'}</div>`}</div>`;
     }).join('');
     // 3) Where the numbers come from
-    const src = p.sources.filter(s => s.items.length).map(s => `<details class="card"><summary><b>${esc(s.title)}</b> <span class="mut small">${short_(s.date)}</span><div class="small mut">${esc(s.basis)}</div></summary>
-      <table class="pp-t"><tr><th>Item</th><th class="n">Avg sold</th></tr>${s.items.map(i => `<tr><td>${esc(i.name)}</td><td class="n">${i.qty}</td></tr>`).join('')}</table></details>`).join('');
+    const src = p.sources.filter(s => s.items.length || s.kind !== 'catering').map(s => `<details class="card"><summary><b>${esc(s.title)}</b> <span class="mut small">${short_(s.date)}</span><div class="small mut">${esc(s.basis)}${s.weather?' · '+esc(s.weather):''}</div></summary>
+      ${s.kind!=='catering'?`<div class="small" style="display:flex;align-items:center;gap:6px;margin:6px 0">Busy day (big local event)? Add <input type="number" inputmode="numeric" data-bk="${esc(s.key)}" value="${s.boost||''}" placeholder="0" style="width:64px">% <button class="btn ghost sm" data-bs="${esc(s.key)}">Save</button></div>`:''}
+      <table class="pp-t"><tr><th>Item</th><th class="n">${s.kind==='catering'?'Ordered':'Avg sold'}</th></tr>${s.items.map(i => `<tr><td>${esc(i.name)}</td><td class="n">${i.qty}</td></tr>`).join('')}</table></details>`).join('');
     const cat = p.sources.filter(s => s.kind === 'catering');
     // 4) Extra (catering, special orders)
     const extra = `<div class="sec">What you have, and extra to add</div><p class="small mut">The plan starts as if you have nothing. Type what's already made (On hand), and anything extra on top, like catering or special orders.</p>
-      ${cat.length ? `<p class="small mut">Catering this week: ${cat.map(s => esc(s.title) + ' (' + short_(s.date) + ')').join(', ')}. Add what they need under Extra.</p>` : ''}
+      ${cat.filter(s => !s.items.length).length ? `<p class="small mut">Catering with no items found: ${cat.filter(s => !s.items.length).map(s => esc(s.title) + ' (' + short_(s.date) + ')').join(', ')}. Add what they need under Extra.</p>` : ''}
       <div class="card"><table class="pp-t"><tr><th></th><th class="n">On hand</th><th class="n">Extra</th></tr>${p.comps.map(c => `<tr><td>${esc(c.name)}<div class="small mut">${esc(c.unit)}</div></td><td class="n"><input type="number" inputmode="numeric" min="0" data-h="${c.id}" value="${c.onHand||''}" placeholder="0" style="width:76px"></td><td class="n"><input type="number" inputmode="numeric" min="0" data-x="${c.id}" value="${c.extra||''}" placeholder="0" style="width:76px"></td></tr>`).join('')}</table>
       <button class="btn sm full" id="ppX" style="margin-top:8px">Save and update the plan</button></div>`;
     // 5) Ingredients from Recipes & Costing vs the last inventory count
@@ -101,6 +102,7 @@ export function showPrepPlan(){
     if (t.id === 'ppThis') { week = mondayOf(today()); p = null; load(); }
     else if (t.id === 'ppNext') { week = plusDays(mondayOf(today()), 7); p = null; load(); }
     else if (t.id === 'ppR') load(true);
+    else if (t.dataset.bs) { const key = t.dataset.bs; t.disabled = true; try { p = await growthApi('prepBoost', {week, key, pct: Number(document.querySelector(`[data-bk="${key}"]`).value) || 0}); draw(); } catch(x) { alert(x.message); t.disabled = false; } }
     else if (t.id === 'ppX') { t.disabled = true; const extra = {}, onHand = {}; document.querySelectorAll('[data-x]').forEach(i => extra[i.dataset.x] = Number(i.value) || 0); document.querySelectorAll('[data-h]').forEach(i => onHand[i.dataset.h] = Number(i.value) || 0);
       try { p = await growthApi('prepExtra', {week, extra, onHand}); draw(); } catch(x) { alert(x.message); t.disabled = false; } }
     else if (t.id === 'ppFill') { t.disabled = true; t.textContent = 'Updating…';

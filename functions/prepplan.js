@@ -19,7 +19,7 @@ const dow = (k) => new Date(k + "T12:00:00Z").getUTCDay(); // 0 Sun … 6 Sat
 const mondayOf = (k) => addDays(k, -((dow(k) + 6) % 7));
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, n);
 class PrepError extends Error {}
-const PLAN_V = 3; // bump when the plan changes, so saved plans are worked out again
+const PLAN_V = 4; // bump when the plan changes, so saved plans are worked out again
 
 const DEFAULTS = {
   cushion: 15,                 // % extra
@@ -113,6 +113,35 @@ const seriesKey = (e) => String(e.seriesName || e.title || "").toLowerCase()
   .replace(/\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?|mon(day)?|tue(s|sday)?|wed(nesday)?|thu(rs|rsday)?|fri(day)?|sat(urday)?|sun(day)?)\b/g, " ").replace(/\d+(st|nd|rd|th)?/g, " ")
   .replace(/\b(pop ?-?up|popup|bbl|buttermilk biscuit lab|the|at|a|an|and|with|x)\b/g, " ").replace(/[^a-z]+/g, " ").trim().split(" ").filter(Boolean).sort().join(" ");
 
+// The Pasta Packs counter: the Square location named "Pasta Packs" (falls back to the saved id).
+let counterLoc = null;
+async function counterId() {
+  if (counterLoc) return counterLoc;
+  try { const locs = await require("./square").getLocations(); const m = locs.find((l) => /pasta\s*packs/i.test(l.name || "")); counterLoc = (m && m.id) || COUNTER; }
+  catch (e) { counterLoc = COUNTER; }
+  return counterLoc;
+}
+
+// Weather for a day (pop-ups are outside): rain and cold keep people home.
+let wx = null;
+async function weatherFor(date) {
+  if (!wx) { try { const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=27.95&longitude=-82.46&daily=precipitation_probability_max,temperature_2m_max&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=16").then((x) => x.json());
+    wx = {}; (r.daily.time || []).forEach((d, i) => { wx[d] = { rain: r.daily.precipitation_probability_max[i], hi: Math.round(r.daily.temperature_2m_max[i]) }; }); } catch (e) { wx = {}; } }
+  const w = wx[date]; if (!w) return null;
+  let f = 1, why = [];
+  if (w.rain >= 70) { f *= 0.7; why.push(`${w.rain}% rain`); } else if (w.rain >= 50) { f *= 0.8; why.push(`${w.rain}% rain`); } else if (w.rain >= 30) { f *= 0.9; why.push(`${w.rain}% rain`); }
+  if (w.hi < 55) { f *= 0.9; why.push(`high of ${w.hi}°`); }
+  return { ...w, factor: f, why: why.join(", ") };
+}
+
+// Catering orders: the event keeps the order's items ("2× The BBL Dozen" lines in its notes).
+function cateringItems(e) {
+  if (Array.isArray(e.lineItems) && e.lineItems.length) return e.lineItems.map((l) => ({ name: l.name, size: l.size || "", qty: Number(l.qty) || 0 }));
+  const out = [];
+  for (const line of String(e.notes || "").split("\n")) { const m = line.match(/^(\d+(?:\.\d+)?)\s*[×x]\s*(.+?)(?:\s*\(([^)]+)\))?(?:\s+[–-]\s+.*)?$/); if (m && !/delivery fee/i.test(m[2])) out.push({ name: m[2].trim(), size: m[3] || "", qty: Number(m[1]) }); }
+  return out;
+}
+
 const cache = new Map();
 async function daySales(date, locs) {
   const k = date + "|" + (locs || []).join(",");
@@ -141,11 +170,12 @@ async function plan(week, force) {
   for (const date of days) {
     if (cfg.counterDays.includes(dow(date))) {
       const prev = [1, 2, 3, 4].map((w) => addDays(date, -7 * w)).filter((d) => d < today);
-      const runs = (await Promise.all(prev.map((d) => daySales(d, [COUNTER])))).filter((r) => r.total > 0);
+      const cid = await counterId();
+      const runs = (await Promise.all(prev.map((d) => daySales(d, [cid])))).filter((r) => r.total > 0);
       sources.push({ date, kind: "counter", title: "Pasta Packs counter", basis: runs.length ? `Average of the last ${runs.length} ${new Date(date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}s` : "No past sales on this day yet", items: avgItems(runs), matched: runs.length });
     }
     for (const e of events.filter((x) => x.date === date && (x.popup || x.catering))) {
-      if (e.catering && !e.popup) { sources.push({ date, kind: "catering", title: e.title, eventId: e.id, basis: "Catering: add the amounts in Extra below", items: [], matched: 0 }); continue; }
+      if (e.catering && !e.popup) { const it = cateringItems(e); sources.push({ date, kind: "catering", exact: true, title: e.title, eventId: e.id, basis: it.length ? "Catering order: exact amounts" : "Catering: no items found, add amounts in Extra below", items: it, matched: 0 }); continue; }
       const key = seriesKey(e);
       const same = past.filter((p) => p.id !== e.id && ((e.seriesId && p.seriesId === e.seriesId) || (key && seriesKey(p) === key))).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
       let runs = (await Promise.all(same.map((p) => daySales(p.date, [bo.POP_UPS])))).filter((r) => r.total > 0);
@@ -157,12 +187,23 @@ async function plan(week, force) {
       sources.push({ date, kind: "popup", title: e.title, eventId: e.id, basis, items: avgItems(runs), matched: same.length });
     }
   }
-  // Turn sold items into prep amounts.
-  const need = {}, why = {};
+  // Weather and "busy weekend" boosts, then turn sold items into prep amounts.
+  const savedEarly = (await ref.get()).data() || {};
+  const boosts = savedEarly.boost || {};
+  for (const s of sources) {
+    s.key = s.eventId || ("counter-" + s.date);
+    let f = 1;
+    if (s.kind === "popup") { const w = await weatherFor(s.date); if (w && w.factor < 1) { f *= w.factor; s.weather = `${w.why}: planning ${Math.round((1 - w.factor) * 100)}% less`; } }
+    const b = Number(boosts[s.key]) || 0; if (b) { f *= 1 + b / 100; s.boost = b; }
+    if (f !== 1) s.items = s.items.map((it) => ({ ...it, qty: it.qty * f }));
+  }
+  // Learned correction from past weeks: if plans keep running short (or long), adjust.
+  const learn = await learned(weekStart, cfg);
+  const need = {}, exact = {}, why = {};
   for (const s of sources) {
     s.use = {};
     for (const it of s.items) for (const [c, n] of Object.entries(build(cfg, it.name, it.size))) s.use[c] = (s.use[c] || 0) + n * it.qty;
-    for (const [c, n] of Object.entries(s.use)) { need[c] = (need[c] || 0) + n; (why[c] = why[c] || []).push({ title: s.title, date: s.date, n: Math.round(n) }); }
+    for (const [c, n] of Object.entries(s.use)) { const bucket = s.exact ? exact : need; bucket[c] = (bucket[c] || 0) + n; (why[c] = why[c] || []).push({ title: s.title, date: s.date, n: Math.round(n) }); }
     s.raw = s.items;
     s.items = s.items.sort((a, b) => b.qty - a.qty).slice(0, 12).map((x) => ({ name: x.name + (x.size ? " · " + x.size : ""), qty: Math.round(x.qty * 10) / 10 }));
   }
@@ -186,14 +227,15 @@ async function plan(week, force) {
   const comps = cfg.components.map((c) => {
     const br = batchFor(c);
     if (br) c = { ...c, batch: Math.max(0, (Number(br.portions) || 0) * (1 - wasteOf(br))), batchName: "batch", recipe: br.name, recipeUnit: br.yieldUnit || "" };
-    const sold = Math.round(need[c.id] || 0), plus = Math.max(0, Number(extra[c.id]) || 0);
-    const want = Math.ceil((sold * (1 + cfg.cushion / 100)) + plus);
+    const adj = learn[c.id] || 1;
+    const sold = Math.round((need[c.id] || 0) * adj), cat = Math.round(exact[c.id] || 0), plus = Math.max(0, Number(extra[c.id]) || 0);
+    const want = Math.ceil((sold * (1 + cfg.cushion / 100)) + cat + plus);
     const words = c.name.toLowerCase().replace(/s$/, "");
     const pe = par && par.entries.find((x) => x.onHand !== null && String(x.item || "").toLowerCase().includes(words));
     const onHand = Math.max(0, Number(have[c.id]) || 0);
     const make = Math.max(0, want - onHand);
     const batches = c.batch ? Math.ceil(make / c.batch - 1e-9) : 0;
-    return { id: c.id, name: c.name, unit: c.unit, sold, extra: plus, want, onHand, onHandNote: pe ? `Last par sheet count: ${pe.onHand} ${pe.unit}` : "", make, batches, batchName: c.batchName || "batch", batch: Math.round((c.batch || 0) * 10) / 10, recipe: c.recipe || "", recipeUnit: c.recipeUnit || "", why: why[c.id] || [] };
+    return { id: c.id, name: c.name, unit: c.unit, sold, base: Math.round(need[c.id] || 0) + cat, catering: cat, learn: Math.round(adj * 100) / 100, extra: plus, want, onHand, onHandNote: pe ? `Last par sheet count: ${pe.onHand} ${pe.unit}` : "", make, batches, batchName: c.batchName || "batch", batch: Math.round((c.batch || 0) * 10) / 10, recipe: c.recipe || "", recipeUnit: c.recipeUnit || "", why: why[c.id] || [] };
   });
   // Ingredients: every forecast sale run through its menu recipe (Recipes & Costing), down to products,
   // plus the cushion, against the last inventory count in the order guide.
@@ -202,7 +244,7 @@ async function plan(week, force) {
   const need2 = {}, noRecipe = {};
   for (const s of sourcesFull) for (const it of s.raw) {
     const k1 = (it.name + (it.size ? " · " + it.size : "")).toLowerCase(), r = menuBy[k1] || menuBy[it.name.toLowerCase()];
-    if (r) explode(r, it.qty * (1 + cfg.cushion / 100), recs, prods, need2);
+    if (r) explode(r, it.qty * (s.exact ? 1 : (1 + cfg.cushion / 100)), recs, prods, need2);
     else if (Object.keys(build(cfg, it.name, it.size)).length) noRecipe[it.name] = (noRecipe[it.name] || 0) + it.qty;
   }
   const lines = counts.empty ? [] : counts.docs[0].data().lines || [];
@@ -216,24 +258,56 @@ async function plan(week, force) {
   let lastWeek = null;
   const prevStart = addDays(weekStart, -7);
   const prev = await db().collection("prepPlans").doc(prevStart).get();
-  if (prev.exists && addDays(prevStart, 6) < today) {
-    const p = prev.data();
-    const r = await bo.sales(addDays(prevStart, 3), addDays(prevStart, 6)).catch(() => null);
-    if (r) {
-      const actual = {};
-      for (const it of r.items) for (const [c, n] of Object.entries(build(cfg, it.name, it.size))) actual[c] = (actual[c] || 0) + n * it.qty;
-      lastWeek = { week: prevStart, rows: (p.comps || []).filter((c) => c.sold || actual[c.id]).map((c) => ({ name: c.name, unit: c.unit, planned: c.want, sold: Math.round(actual[c.id] || 0) })) };
-    }
+  if (prev.exists && addDays(prevStart, 6) < today && prev.data().actual) {
+    const p = prev.data(), actual = p.actual;
+    lastWeek = { week: prevStart, rows: (p.comps || []).filter((c) => c.want || actual[c.id]).map((c) => ({ name: c.name, unit: c.unit, planned: c.want, sold: Math.round(actual[c.id] || 0) })) };
   }
   const soldAny = sourcesFull.some((x) => (x.raw || []).length), recipeCount = Object.values(recs).filter((r) => r.type !== "batch").length;
   sources.forEach((s) => delete s.raw);
-  const out = { v: PLAN_V, soldAny, recipeCount, weekStart, days, sources, comps, ingredients, uncosted, countDate, lastWeek, par: par ? { by: par.by, at: par.at } : null, extra, onHand: have, cushion: cfg.cushion, atMs: Date.now() };
+  const out = { v: PLAN_V, soldAny, recipeCount, weekStart, days, sources, comps, ingredients, uncosted, countDate, lastWeek, par: par ? { by: par.by, at: par.at } : null, extra, onHand: have, boost: boosts, learn, ...(saved.actual ? { actual: saved.actual } : {}), cushion: cfg.cushion, atMs: Date.now() };
   await ref.set(out, { merge: false });
   return out;
 }
 
+// Compare up to 4 past weeks' plans with what really sold (whole week, all locations).
+// Returns a multiplier per prep item, kept between 0.6 and 1.5.
+async function learned(weekStart, cfg) {
+  const ratios = {};
+  for (let w = 1; w <= 4; w++) {
+    const start = addDays(weekStart, -7 * w);
+    if (addDays(start, 6) >= todayKey()) continue;
+    const ref = db().collection("prepPlans").doc(start), snap = await ref.get();
+    if (!snap.exists) continue;
+    const p = snap.data();
+    let actual = p.actual;
+    if (!actual) {
+      const r = await bo.sales(start, addDays(start, 6)).catch(() => null);
+      if (!r) continue;
+      actual = {};
+      for (const it of r.items) for (const [c, n] of Object.entries(build(cfg, it.name, it.size))) actual[c] = Math.round((actual[c] || 0) + n * it.qty);
+      await ref.set({ actual }, { merge: true });
+    }
+    for (const c of p.comps || []) { const planned = c.base != null ? c.base : c.sold; if (planned >= 12 && actual[c.id] != null) (ratios[c.id] = ratios[c.id] || []).push(actual[c.id] / planned); }
+  }
+  const out = {};
+  for (const [c, r] of Object.entries(ratios)) { const avg = r.reduce((a, b) => a + b, 0) / r.length; out[c] = Math.min(1.5, Math.max(0.6, 1 + (avg - 1) * Math.min(1, r.length / 3))); }
+  return out;
+}
+
+// Meal prep client: Wednesday shopping from the meal prep par sheet (starts from zero unless counted this week).
+async function mealPrepShop(date) {
+  const [items, sheets] = await Promise.all([db().collection("mpParItems").get(), db().collection("mpParSheets").orderBy("at", "desc").limit(1).get()]);
+  const its = items.docs.map((d) => d.data()).filter((i) => i.active !== false && i.item);
+  if (!its.length) return "";
+  const sh = sheets.empty ? null : sheets.docs[0].data();
+  const fresh = sh && sh.at && sh.at.toMillis() > Date.parse(mondayOf(date) + "T00:00:00-05:00");
+  const list = fresh ? (sh.entries || []).filter((e) => (e.need == null ? e.par : e.need) > 0).map((e) => ({ item: e.item, unit: e.unit, n: e.need == null ? e.par : e.need })) : its.map((i) => ({ item: i.item, unit: i.unit, n: i.par }));
+  const txt = list.map((x) => `${x.item} ${Math.round(x.n * 100) / 100} ${x.unit || ""}`.trim()).join(", ");
+  return txt.length > 170 ? txt.slice(0, 167) + "…" : txt;
+}
+
 // The tasks for one day, with amounts filled in.
-function tasksFor(date, cfg, p) {
+async function tasksFor(date, cfg, p) {
   const list = cfg.week[dow(date)] || [];
   const comp = Object.fromEntries((p.comps || []).map((c) => [c.id, c]));
   const anyLeft = (p.comps || []).some((c) => c.make > 0);
@@ -244,6 +318,7 @@ function tasksFor(date, cfg, p) {
       if (t.ifNeeded && !n) continue;
       out.push(n ? `${t.text}: ${n} ${c.unit}${c.batches ? ` (${c.batches} ${c.batchName}${c.batches > 1 ? (/(ch|sh|s|x)$/.test(c.batchName) ? "es" : "s") : ""})` : ""}` : t.text);
     } else if (t.any) { if (anyLeft) out.push(t.text); }
+    else if (t.go === "mealprep" && /shop/i.test(t.text)) { const shop = await mealPrepShop(date).catch(() => ""); out.push(shop ? `${t.text}: ${shop}` : t.text); }
     else out.push(t.text);
   }
   return out;
@@ -263,7 +338,7 @@ async function fillDay(date, cfg) {
   const keepText = new Set(mine.filter((d) => done.has(d.id)).map((d) => d.data().text));
   const batch = db().batch();
   mine.filter((d) => !done.has(d.id)).forEach((d) => batch.delete(d.ref));
-  tasksFor(date, cfg, p).forEach((text, i) => {
+  (await tasksFor(date, cfg, p)).forEach((text, i) => {
     if (keepText.has(text)) return;
     batch.set(db().collection("listItems").doc(), { scope, text, auto: "prepplan", order: i, by: "Prep plan", at: FieldValue.serverTimestamp(), active: true });
   });
@@ -287,6 +362,12 @@ async function handle(b, who) {
     await db().collection("prepPlans").doc(week).set({ extra, onHand }, { merge: true });
     return plan(week, true);
   }
+  if (b.action === "prepBoost") {
+    const week = mondayOf(String(b.week || todayKey()));
+    const key = clean(b.key, 60); if (!key) throw new PrepError("Pick an event.");
+    await db().collection("prepPlans").doc(week).set({ boost: { [key]: Math.max(-50, Math.min(200, Number(b.pct) || 0)) } }, { merge: true });
+    return plan(week, true);
+  }
   if (b.action === "prepItemSet") {
     const name = clean(b.name, 100).toLowerCase(); if (!name) throw new PrepError("Pick an item.");
     const use = Object.fromEntries(Object.entries(b.use || {}).slice(0, 10).map(([k, v]) => [clean(k, 30), Math.max(0, Math.min(50, Number(v) || 0))]).filter(([, v]) => v > 0));
@@ -305,5 +386,5 @@ async function handle(b, who) {
   throw new PrepError("Unknown action.");
 }
 
-const PREP_ACTIONS = new Set(["prepPlan", "prepSettings", "prepExtra", "prepItemSet", "prepCompSet", "prepFill"]);
+const PREP_ACTIONS = new Set(["prepBoost", "prepPlan", "prepSettings", "prepExtra", "prepItemSet", "prepCompSet", "prepFill"]);
 module.exports = { handle, fillAhead, plan, settings, PrepError, PREP_ACTIONS, seriesKey, guess, DEFAULTS };

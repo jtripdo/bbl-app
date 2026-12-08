@@ -244,6 +244,7 @@ async function syncEvent(db, order) {
     company: (String(d.note || "").split(" · ").find((x, i) => i >= 2 && !/^DELIVER|^Pickup|people$/i.test(x)) || ""),
     total: ((order.total_money || {}).amount || 0) / 100,
     people: Number(meta.people) || 0,
+    lineItems: (order.line_items || []).filter((li) => li.name !== "Delivery fee").map((li) => ({ name: li.name || "", size: li.variation_name && li.variation_name !== "Regular" ? li.variation_name : "", qty: Number(li.quantity) || 0 })),
     active: order.state !== "CANCELED",
   };
   if (meta.quoteId && data.active) await db.collection("quotes").doc(String(meta.quoteId).slice(0, 40)).update({ status: "paid", paidAt: Date.now() }).catch(() => {});
