@@ -652,19 +652,21 @@ export function showCount(){
 
 // ---------- Order guide: par − on hand, by vendor ----------
 export function showOrderGuide(){
-  setView(STYLE+topbar('Order Guide','bo')+`<p class="mut small">Set a par (how much you want on hand) for each product. After an inventory count, this shows what to order from each vendor. Tap a number to change the par.</p><div id="og"><p class="mut">Loading…</p></div>`);
-  let prods=[],count=null,vendors={};
+  setView(STYLE+topbar('Order Guide','bo')+`<p class="mut small">Set a par (how much you want on hand) for each product. After an inventory count, this shows what to order from each vendor. It also adds what this week's Prep plan needs from your recipes (marked "for prep"). Tap a number to change the par.</p><div id="og"><p class="mut">Loading…</p></div>`);
+  let prods=[],count=null,vendors={},plan={};
+  // This week's prep plan: ingredients it says to order (from Recipes & Costing), on top of pars.
+  growthApi('prepPlan',{}).then(p=>{plan={};(p.ingredients||[]).forEach(g=>{if(g.short>0)plan[g.productId]=g.short;});draw();}).catch(()=>{});
   const vkey=v=>v.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,60)||'none';
   const draw=()=>{
     const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});
     const g={};prods.forEach(p=>{const v=p.vendor||'No vendor';(g[v]=g[v]||[]).push(p);});
     const head=count?`<div class="card"><b>Based on the count from ${esc(dlabel(count.date))}</b><div class="mut small">by ${esc(count.by||'')} · do a new count in Inventory Count for a fresh order</div></div>`:'<div class="card"><b>No inventory count yet.</b><div class="mut small">Do one in Back Office → Inventory Count. Until then, order amounts assume nothing on hand.</div></div>';
     $('#og').innerHTML=prods.length?head+Object.keys(g).sort().map(v=>{
-      const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,need=Math.max(0,Math.ceil((par-h)*100)/100);return {p,h,par,need};});
+      const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,fp=plan[p.id]||0,need=Math.max(0,Math.ceil((par-h)*100)/100,Math.ceil(fp*100)/100);return {p,h,par,need,fp};});
       const order=rows.filter(r=>r.need>0);
       const total=order.reduce((a,r)=>a+r.need*(r.p.lastPrice||0),0);
       const text=`${v} order from {{brand.name}}:\n`+order.map(r=>`- ${r.p.name}: ${r.need} ${r.p.unit||''}`.trim()).join('\n');
-      return `<div class="sec">${esc(v)}</div><div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Par</th><th class="r">Have</th><th class="r">Order</th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<div class="mut small">${esc(r.p.unit||'')}</div></td><td class="r"><button class="link" data-par="${r.p.id}">${r.par||'set'}</button></td><td class="r">${r.h}</td><td class="r"><b class="${r.need?'':'mut'}">${r.need||'—'}</b></td></tr>`).join('')}</table>
+      return `<div class="sec">${esc(v)}</div><div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Par</th><th class="r">Have</th><th class="r">Order</th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<div class="mut small">${esc(r.p.unit||'')}</div></td><td class="r"><button class="link" data-par="${r.p.id}">${r.par||'set'}</button></td><td class="r">${r.h}</td><td class="r"><b class="${r.need?'':'mut'}">${r.need||'—'}</b>${r.fp&&r.fp>=r.need&&r.need?'<div class="mut small">for prep</div>':''}</td></tr>`).join('')}</table>
         ${order.length?`<div class="ih" style="margin-top:8px"><span class="mut small">About ${money(total)} at last prices</span><span><button class="btn ghost sm" data-copy="${esc(encodeURIComponent(text))}">Copy</button> <button class="btn sm" data-send="${esc(v)}">Email order</button></span></div>`:'<p class="mut small">Nothing to order.</p>'}
         ${v!=='No vendor'?`<p class="mut small" style="margin:6px 0 0">Vendor email: ${vendors[vkey(v)]?.email?esc(vendors[vkey(v)].email):'not set'} · <button class="link" data-vmail="${esc(v)}">${vendors[vkey(v)]?.email?'change':'add'}</button>${vendors[vkey(v)]?.lastSent?` · last emailed ${new Date(vendors[vkey(v)].lastSent).toLocaleDateString()}`:''}</p>`:''}</div>`;
     }).join(''):'<p class="mut">No products yet. They\'re added when you enter invoices.</p>';
@@ -679,7 +681,7 @@ export function showOrderGuide(){
     if(sb){const v=sb.dataset.send,em=vendors[vkey(v)]?.email;
       if(!em){alert(`Add ${v}'s email first (tap "add" under the list).`);return;}
       const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});
-      const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>({name:p.name,unit:p.unit||'',qty:Math.max(0,Math.ceil(((Number(p.par)||0)-(have[p.id]??0))*100)/100)})).filter(l=>l.qty>0);
+      const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>({name:p.name,unit:p.unit||'',qty:Math.max(0,Math.ceil(((Number(p.par)||0)-(have[p.id]??0))*100)/100,Math.ceil((plan[p.id]||0)*100)/100)})).filter(l=>l.qty>0);
       const note=prompt(`Email this order (${lines.length} item${lines.length>1?'s':''}) to ${em}?\n\nAdd a note (delivery day, etc.) or leave blank:`,'');
       if(note===null)return;
       sb.disabled=true;sb.textContent='Sending…';
