@@ -30,6 +30,8 @@ function checkRange(from, to) {
 const FL_MIN = [{ from: "2025-09-30", min: 14, tipped: 10.98 }, { from: "2026-09-30", min: 15, tipped: 11.98 }];
 const minFor = (day) => FL_MIN.filter((x) => x.from <= day).pop() || FL_MIN[0];
 
+const MAX_SHIFT = 16; // hours; anything longer is treated as a missed clock-out
+
 // ---------- 1) the pay-period report ----------
 async function report(from, to) {
   const st = await clock.settings();
@@ -39,13 +41,16 @@ async function report(from, to) {
   let wkFrom = from; while (dowOf(wkFrom) !== wsd) wkFrom = addDays(wkFrom, -1);
   const [list, team, rs] = await Promise.all([clock.punchesBetween(wkFrom, to), clock.staffList(), clock.rates()]);
   const byUid = Object.fromEntries(team.map((t) => [t.uid, t]));
-  const people = {}, weekHours = {};
+  const people = {}, weekHours = {}, long = [];
   let open = 0;
   for (const p of list) {
     if (!p.out) { if (dayOf(p.in) >= from) open++; continue; }
     const day = dayOf(p.in);
     let wk = day; while (dowOf(wk) !== wsd) wk = addDays(wk, -1);
     const h = clock.paidMs(p) / 3600000;
+    // Nobody works one shift this long: it's a missed clock-out. Leave it out and flag it, so one
+    // forgotten punch can't turn into hundreds of overtime hours.
+    if (h > MAX_SHIFT) { if (day >= from) long.push({ id: p.id, name: (byUid[p.uid] || {}).name || p.name || "", day, hours: r2(h) }); continue; }
     const before = weekHours[p.uid + wk] || 0;
     weekHours[p.uid + wk] = before + h;
     if (day < from) continue; // only counted toward that week's overtime
@@ -87,7 +92,7 @@ async function report(from, to) {
   return {
     from, to, staff, owners: owners.map((o) => ({ name: o.name, hours: r2(o.regHours + o.otHours) })),
     totals: { regHours: r2(staff.reduce((a, p) => a + p.regHours, 0)), otHours: r2(staff.reduce((a, p) => a + p.otHours, 0)), gross: r2(staff.reduce((a, p) => a + p.gross, 0)), tips: tips === null ? null : r2(tips) },
-    minWage: mw, open, missingRate, tipMethod: st.tipMethod, accountantEmail: st.accountantEmail, sent: sent && sent.sentAt ? { at: sent.sentAt, by: sent.sentBy, to: sent.to } : null,
+    minWage: mw, open, long, missingRate, tipMethod: st.tipMethod, accountantEmail: st.accountantEmail, sent: sent && sent.sentAt ? { at: sent.sentAt, by: sent.sentBy, to: sent.to } : null,
   };
 }
 
@@ -104,6 +109,7 @@ async function send(who, from, to, note) {
   const r = await report(from, to);
   if (!r.accountantEmail) throw new PayrollError("Add your bookkeeper's email first (Time Clock → Pay rates & settings).");
   if (r.open) throw new PayrollError(`${r.open} shift${r.open > 1 ? "s are" : " is"} still clocked in for this period. Fix ${r.open > 1 ? "them" : "it"} first.`);
+  if (r.long.length) throw new PayrollError(`${r.long.map((x) => `${x.name}'s ${x.day} shift shows ${x.hours} hours`).join("; ")}. That looks like a missed clock-out. Fix it in Time Clock first.`);
   if (r.missingRate.length) throw new PayrollError("Set a pay rate for: " + r.missingRate.join(", ") + ".");
   const mail = require("./mail");
   const $ = (n) => "$" + n.toFixed(2);

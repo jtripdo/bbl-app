@@ -24,6 +24,7 @@ async function loadReport(from,to){
   $('#prRep').innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${lbl(R.from)} – ${lbl(R.to)}</b><span><button class="link" id="prPrev">‹ Prev</button> <button class="link" id="prNext">Next ›</button></span></div>
     ${R.sent?`<div class="small good">✓ Sent to ${esc(R.sent.to)} ${new Date(R.sent.at).toLocaleDateString()} by ${esc(R.sent.by)}</div>`:''}
     ${R.open?`<div class="small warn">${R.open} shift${R.open>1?'s are':' is'} still clocked in. Fix in Time Clock before sending.</div>`:''}
+    ${(R.long||[]).map(x=>`<div class="small warn">⚠︎ ${esc(x.name)}'s shift on ${lbl(x.day)} shows ${x.hours} hours. That's a missed clock-out, so it's left out of these numbers. Fix it in Time Clock (tap Fix on that shift), then come back.</div>`).join('')}
     ${R.missingRate.length?`<div class="small warn">No pay rate for: ${R.missingRate.map(esc).join(', ')} (Time Clock → Pay rates).</div>`:''}
     <table class="bo-t" style="margin-top:8px"><tr><th>Name</th><th class="r">Reg</th><th class="r">OT</th><th class="r">Gross</th><th class="r">Tips</th></tr>
     ${R.staff.map(p=>`<tr><td>${esc(p.name)}<div class="small mut">${money(p.rate)}/hr${p.fixed?` · ${p.fixed} fixed shift${p.fixed>1?'s':''}`:''}</div>${p.minWage?`<div class="small warn">⚠︎ ${esc(p.minWage)}</div>`:''}</td><td class="r">${p.regHours}</td><td class="r">${p.otHours||''}</td><td class="r">${money(p.gross)}</td><td class="r">${money(p.tips)}</td></tr>`).join('')||'<tr><td colspan="5" class="small mut">No shifts in this period.</td></tr>'}
@@ -34,7 +35,7 @@ async function loadReport(from,to){
     ${owner()?`<input id="prNote" placeholder="Note to the bookkeeper (optional)" maxlength="500" style="margin-top:8px">`:''}<div id="prSMsg" class="small"></div></div>`;
   $('#prPrev').onclick=()=>loadReport(add(R.from,-14),add(R.from,-1));
   $('#prNext').onclick=()=>loadReport(add(R.to,1),add(R.to,14));
-  $('#prCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;const rows=[['Employee','Pay rate','Regular hours','Overtime hours','Regular pay','Overtime pay (1.5x)','Gross pay','Card tips'],...R.staff.map(p=>[p.name,p.rate,p.regHours,p.otHours,p.regPay,p.otPay,p.gross,p.tips])];
+  $('#prCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;if((R.long||[]).length&&!confirm('A shift with a missed clock-out is left out of these numbers. Download anyway?'))return;const m=n=>(Number(n)||0).toFixed(2);const rows=[['Employee','Pay rate','Regular hours','Overtime hours','Regular pay','Overtime pay (1.5x)','Gross pay','Card tips'],...R.staff.map(p=>[p.name,m(p.rate),p.regHours,p.otHours,m(p.regPay),m(p.otPay),m(p.gross),m(p.tips)]),['TOTAL','',R.totals.regHours,R.totals.otHours,'','',m(R.totals.gross),R.totals.tips==null?'':m(R.totals.tips)]];
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download=`BBL-payroll-${R.from}-to-${R.to}.csv`;a.click();};
   if($('#prSend'))$('#prSend').onclick=async e=>{
     if(!R.accountantEmail){$('#prSMsg').innerHTML='<span class="warn">Add your bookkeeper\'s email in Time Clock → Pay rates &amp; settings.</span>';return;}
