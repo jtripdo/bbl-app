@@ -9,7 +9,8 @@ const mail = require("./mail");
 const db = () => getFirestore();
 const TEAM_ADDR = "ai-team@reply.{{brand.domain}}";
 const SENDERS = ["{{brand.teamEmail}}"]; // the owners' Workspace mailbox the daily run sends from
-const OWNERS_TO = [{ email: "{{brand.teamEmail}}" }, { email: "{{brand.teamEmail2}}" }].filter((x, i, a) => x.email && a.findIndex((y) => y.email === x.email) === i);
+// Owner emails go to Joe only (Noel gets the weekly recap from Joe instead).
+const OWNERS_TO = [{ email: "{{brand.teamEmail}}" }].filter((x) => x.email);
 const TZ = "{{brand.timezone}}";
 const day = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: TZ });
 const clip = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
@@ -64,7 +65,7 @@ async function sendDigest() {
   const data = await digestData();
   const s = data.sales.thisWeek || {}, p = data.sales.lastWeek || {};
   const json = JSON.stringify(data);
-  const html = mail.layout("AI Team data", `<p>Today's numbers for the BBL AI Team. The team reads this, does its work, and new cards land in the team app (AI Team) for you or Noel to approve.</p>
+  const html = mail.layout("AI Team data", `<p>Today's numbers for the BBL AI Team. The team reads this, does its work, and new cards land in the team app (AI Team) for you to approve.</p>
     <p><b>Sales last 7 days:</b> $${s.sales ?? "?"} on ${s.orders ?? "?"} orders (week before: $${p.sales ?? "?"})<br>
     <b>Catering quotes (30 days):</b> ${data.catering.quotes30d.length} · paid ${data.catering.quotes30d.filter((x) => x.status === "paid").length}<br>
     <b>Owner questions waiting:</b> ${data.questionsFromOwners.length}</p>

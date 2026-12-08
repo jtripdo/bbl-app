@@ -81,10 +81,10 @@ async function saveDraft(b) {
   await settings().set({ draft: d, draftMonth: todayKey().slice(0, 7) }, { merge: true });
   return { ok: true };
 }
-// A copy to the owners only, so they can see exactly what customers will get.
+// A copy to Joe only, so they can see exactly what customers will get.
 async function test(b) {
   const d = cleanDraft(b);
-  await mail.send(["{{brand.teamEmail}}", "{{brand.teamEmail2}}"].filter(emailOk).map((email) => ({ email })), `[Test] ${d.subject}`, mail.layout(TITLE, bodyHtml(d.message), `${SITE}`), "internal");
+  await mail.send(["{{brand.teamEmail}}"].filter(emailOk).map((email) => ({ email })), `[Test] ${d.subject}`, mail.layout(TITLE, bodyHtml(d.message), `${SITE}`), "internal");
   return { ok: true };
 }
 async function send(b, who) {

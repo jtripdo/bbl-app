@@ -19,7 +19,7 @@ const when=t=>t?new Date(t).toLocaleDateString([], {month:'short',day:'numeric'}
 
 export function showAiTeam(){
   let tab='approve',cards=[],asks=[],st={};
-  setView(topbar('AI Team')+`<div id="aiPage"><p class="mut small">Your AI team studies BBL's numbers every morning and sends ideas here. Nothing changes until you or Noel approve the card. Once you approve, the team starts on it within the hour.</p>
+  setView(topbar('AI Team')+`<div id="aiPage"><p class="mut small">Your AI team studies BBL's numbers every morning and sends ideas here. Nothing changes until you approve the card. Once you approve, the team starts on it within the hour.</p>
    <div id="aiStatus"></div>
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0" id="aiTabs"></div><div id="aiBody"></div></div>`);
   const draw=()=>{
@@ -68,7 +68,7 @@ export function showAiTeam(){
       d.disabled=true;try{await growthApi('aiDecide',{id:d.dataset.id,decision,note});}catch(x){alert(x.message);d.disabled=false;}return;}
     if(e.target.id==='aiQfix'){const q=$('#aiQ').value.trim();if(!q){$('#aiQmsg').textContent='Type your idea first.';return;}e.target.disabled=true;$('#aiQmsg').textContent='Rewriting…';try{const r=await growthApi('aiPolish',{q});$('#aiQ').value=r.text;$('#aiQ').rows=12;$('#aiQmsg').innerHTML='<span class="good">Rewritten. Edit anything, then tap Send to the team.</span>';}catch(x){$('#aiQmsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}e.target.disabled=false;return;}
     if(e.target.id==='aiQgo'){const q=$('#aiQ').value.trim();if(!q)return;try{await growthApi('aiAsk',{q});$('#aiQ').value='';$('#aiQ').rows=5;$('#aiQmsg').innerHTML='<span class="good">Sent. Answered at the next team run.</span>';}catch(x){$('#aiQmsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}return;}
-    if(e.target.id==='aiDigest'){e.target.disabled=true;$('#aiDmsg').textContent='Sending…';try{await growthApi('aiDigestNow');$('#aiDmsg').innerHTML='<span class="good">Sent to you and Noel ✓</span>';}catch(x){$('#aiDmsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}e.target.disabled=false;}
+    if(e.target.id==='aiDigest'){e.target.disabled=true;$('#aiDmsg').textContent='Sending…';try{await growthApi('aiDigestNow');$('#aiDmsg').innerHTML='<span class="good">Sent to you ✓</span>';}catch(x){$('#aiDmsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}e.target.disabled=false;}
   });
   sub(onSnapshot(collection(db,'aiCards'),s=>{cards=s.docs.map(dd);draw();},()=>{}));
   sub(onSnapshot(collection(db,'aiAsks'),s=>{asks=s.docs.map(dd);draw();},()=>{}));
