@@ -19,6 +19,9 @@ const KINDS = {
   prices: { label: "Invoice price changes", managers: true, ownerDefault: true },
 };
 const isMgr = (r) => r === "owner" || r === "manager";
+// Owner alerts go to Joe only. Other owners (Noel) get no owner/manager alerts; Joe recaps with him weekly.
+const PRIMARY = /^joe\b/i;
+const ownerOk = (x) => x.role !== "owner" || PRIMARY.test(x.name || "");
 const idOf = (token) => crypto.createHash("sha256").update(token).digest("hex").slice(0, 40);
 
 async function register(who, token, kinds) {
@@ -48,7 +51,7 @@ async function notify(kind, title, body, link = "/app.html") {
       // Owners get marketing approvals unless they turned that alert off.
       const k = KINDS[kind] || {};
       const wants = x.kinds && (x.kinds[kind] || (x.role === "owner" && (k.ownerAlways || (k.ownerDefault && x.kinds[kind] === undefined))));
-      return wants && (!KINDS[kind] || !KINDS[kind].managers || isMgr(x.role));
+      return wants && (!KINDS[kind] || !KINDS[kind].managers || (isMgr(x.role) && ownerOk(x)));
     });
     if (!rows.length) return { sent: 0 };
     const res = await getMessaging().sendEachForMulticast({
