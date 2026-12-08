@@ -698,7 +698,8 @@ export function showOrderGuide(){
 // ---------- Catering customers: rebook follow-ups ----------
 export function showCateringCustomers(){
   setView(STYLE+topbar('Catering Customers','bo')+`<div class="sec">Quote requests</div><p class="mut small">From the website form. If someone hasn't booked after 2 days, they get one friendly follow-up email automatically (when customer emails are on).</p><div id="inq"><p class="mut">Loading…</p></div>
-    <div class="sec">Customers</div><p class="mut small">Everyone who has ordered catering or gotten a quote (even deleted quotes). Reach out to people who haven't booked in a while.</p><div id="cc"><p class="mut">Loading…</p></div>`);
+    <div class="sec">Monthly email</div><div id="cm"><p class="mut small">Loading…</p></div>
+    <div class="sec">Customers</div><p class="mut small">Everyone who has ordered catering or gotten a quote (even deleted quotes). Reach out to people who haven't booked in a while. The catering emails we sent each person are listed on their card.</p><div id="cc"><p class="mut">Loading…</p></div>`);
   const ST={new:['Open','warn'],booked:['Booked','good'],lost:['Not booked','mut']};
   sub(onSnapshot(collection(db,'inquiries'),s=>{
     const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,40);
@@ -711,7 +712,27 @@ export function showCateringCustomers(){
   }));
   $('#inq').onclick=e=>{const b=e.target.closest('[data-iq]');if(b)updateDoc(doc(db,'inquiries',b.dataset.iq),{status:b.dataset.s});};
   // Customers = everyone who ordered catering or got a quote (deleted quotes too), merged by phone/email.
-  let evs=[],qs=[];
+  // Monthly "order again" email to past catering customers. Nothing sends until someone taps Send.
+  const drawCM=async()=>{
+    let st;try{st=await growthApi('caterListStatus');}catch(e){$('#cm').innerHTML=`<p class="small bad">${esc(e.message)}</p>`;return;}
+    if(!$('#cm'))return;
+    const when=t=>new Date(t).toLocaleDateString([], {month:'short',day:'numeric'});
+    $('#cm').innerHTML=`<div class="card"><div class="ih"><b>${esc(st.monthName)} email to catering customers</b><span class="small ${st.sentThisMonth?'good':'warn'}">${st.sentThisMonth?'Sent ✓':'Not sent yet'}</span></div>
+      <p class="small mut" style="margin:4px 0 8px">Goes to <b>${st.count}</b> past catering customer${st.count===1?'':'s'} with an email${st.unsubscribed?` (${st.unsubscribed} unsubscribed)`:''}. It has a photo of the food, your message, an Order catering button and an unsubscribe link.${st.lastSentAt?` Last one: ${when(st.lastSentAt)} to ${st.lastCount}.`:''}</p>
+      <input id="cmS" maxlength="90" placeholder="Subject" value="${esc(st.draft.subject)}">
+      <textarea id="cmM" rows="7" maxlength="3000">${esc(st.draft.message)}</textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="cmGo">Send to ${st.count} customer${st.count===1?'':'s'}</button><button class="btn ghost sm" id="cmT">Email me a test first</button></div><p class="small" id="cmMsg"></p></div>`;
+    const body=()=>({subject:$('#cmS').value,message:$('#cmM').value}),msg=h=>{$('#cmMsg').innerHTML=h;};
+    $('#cmM').onchange=$('#cmS').onchange=()=>growthApi('caterListSave',body()).catch(()=>{});
+    $('#cmT').onclick=async()=>{$('#cmT').disabled=true;msg('Sending a test…');try{await growthApi('caterListTest',body());msg('<span class="good">Test sent to the owners\' email.</span>');}catch(e){msg(`<span class="bad">${esc(e.message)}</span>`);}$('#cmT').disabled=false;};
+    $('#cmGo').onclick=async()=>{if(!st.count){msg('<span class="bad">No catering customers with an email yet.</span>');return;}
+      if(!confirm(`Email this to ${st.count} catering customer${st.count===1?'':'s'} now?`))return;
+      let again=false;if(st.sentThisMonth){if(!confirm('This month\'s email already went out. Send another one anyway?'))return;again=true;}
+      $('#cmGo').disabled=true;msg('Sending…');
+      try{const r=await growthApi('caterListSend',{...body(),again});msg(`<span class="good">Sent to ${r.sent} ✓</span>`);setTimeout(drawCM,1500);}catch(e){msg(`<span class="bad">${esc(e.message)}</span>`);$('#cmGo').disabled=false;}};
+  };
+  drawCM();
+  let evs=[],qs=[],sentTo={};
   const drawCC=()=>{
     const by={},key=(p,e,n)=>(String(p||'').replace(/\D/g,'').slice(-10)||String(e||'').toLowerCase()||String(n||'').toLowerCase());
     const get=(k,x)=>by[k]=by[k]||{name:x.name,phone:x.phone||'',email:x.email||'',company:x.company||'',orders:0,spent:0,last:'',next:'',quotes:0,lastQuote:'',quoteTotal:0};
@@ -735,11 +756,14 @@ export function showCateringCustomers(){
     $('#cc').innerHTML=list.length?list.map(c=>{const d=days(c.last),due=c.orders&&!c.next&&d>=30;return `<div class="card" style="${due?'box-shadow:inset 4px 0 0 var(--acc),var(--shadow)':''}"><div class="ih"><b>${esc(c.name)}${c.company?` <span class="mut small">· ${esc(c.company)}</span>`:''}</b><b>${c.orders?money(c.spent):'<span class="mut small">quote only</span>'}</b></div>
       <div class="mut small">${c.orders?`${c.orders} order${c.orders>1?'s':''} · `:''}${c.next?`<span style="color:var(--ok)">booked ${esc(dlabel(c.next))}</span>`:c.last?`last event ${esc(dlabel(c.last))} (${d} days ago)`:''}${c.quotes?`${c.orders?' · ':''}${c.quotes} quote${c.quotes>1?'s':''}, last ${esc(dlabel(c.lastQuote))} (${money(c.quoteTotal)})`:''}${due?' · <span class="warn">time to follow up</span>':''}</div>
       <div class="mut small">${[c.phone,c.email].filter(Boolean).map(esc).join(' · ')}</div>
+      ${(()=>{const k=sentTo[String(c.email||'').toLowerCase()];if(!k)return '';const em=(k.emails||[]).slice().reverse(),row=m=>`<div class="small mut">✉️ ${new Date(m.at).toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'})} · ${esc(m.subject)}</div>`;
+        return `${k.active===false?'<div class="small warn">Unsubscribed from catering emails</div>':''}${em.length?`<div style="margin-top:6px"><b class="small">Emails sent (${em.length})</b>${em.slice(0,2).map(row).join('')}${em.length>2?`<details><summary class="small link">Show ${em.length-2} earlier</summary>${em.slice(2).map(row).join('')}</details>`:''}</div>`:''}`;})()}
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${c.phone?`<a class="btn sm" href="sms:${esc(c.phone)}&body=${encodeURIComponent(msg(c))}">Text</a><a class="btn ghost sm" href="tel:${esc(c.phone)}">Call</a>`:''}${c.email?`<a class="btn ghost sm" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Catering from {{brand.name}}')}&body=${encodeURIComponent(msg(c))}">Email</a>`:''}</div></div>`;}).join('')
       :'<p class="mut">No catering customers yet. People show up here after they order catering or you send them a quote.</p>';
   };
   sub(onSnapshot(query(collection(db,'events'),where('catering','==',true)),s=>{evs=s.docs.map(dd);drawCC();}));
   sub(onSnapshot(collection(db,'quotes'),s=>{qs=s.docs.map(dd);drawCC();}));
+  sub(onSnapshot(collection(db,'caterContacts'),s=>{sentTo={};s.docs.forEach(d=>{const x=d.data();if(x.email)sentTo[x.email]=x;});drawCC();},()=>{}));
 }
 
 // ---------- Food cost & P&L ----------

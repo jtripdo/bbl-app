@@ -102,6 +102,8 @@ async function sendThanks({ email, name, company, key }, kind) {
     await db().collection("thanksCodes").doc(code).delete().catch(() => {});
     throw e;
   }
+  // Keep it on the customer's catering card.
+  await require("./caterlist").logContact({ email, name, company }, "Thank-you: review, Catering Rewards and team code " + code).catch(() => {});
   return { code, expiresAt };
 }
 

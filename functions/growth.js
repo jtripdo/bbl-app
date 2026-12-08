@@ -109,8 +109,11 @@ async function cateringThanks() {
     const e = d.data();
     if (!e.catering || e.active === false || e.thanksSent || !emailOk(e.contactEmail)) continue;
     try {
-      await require("./thanks").sendThanks({ email: e.contactEmail, name: e.contactName, company: e.company, key: `event:${d.id}` }, "auto");
+      const th = await require("./thanks").sendThanks({ email: e.contactEmail, name: e.contactName, company: e.company, key: `event:${d.id}` }, "auto");
       await d.ref.update({ thanksSent: true });
+      // Show it on the quote this catering came from, if there was one.
+      const qd = e.quoteId ? await db().collection("quotes").doc(String(e.quoteId)).get() : e.squareOrderId ? ((await db().collection("quotes").where("orderId", "==", e.squareOrderId).limit(1).get()).docs[0] || null) : null;
+      if (qd && qd.exists) await qd.ref.update({ thanksCode: th.code, thanksAt: Date.now(), thanksAuto: true }).catch(() => {});
       sent++;
     } catch (err) {
       if (!(err instanceof mail.MailOff) && !(err instanceof mail.MailNotReady)) logger.error("Catering thank-you failed", { err: err.message });

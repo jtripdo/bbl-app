@@ -467,6 +467,7 @@ exports.rewardsDaily = onSchedule({ schedule: "0 9 * * *", timeZone: "{{brand.ti
   await giftcards.sendDue().catch((e) => logger.error("Scheduled gift cards failed", { err: e.message }));
   await growth.cateringThanks().catch((e) => logger.error("Catering thank-you failed", { err: e.message }));
   await growth.inquiryFollowups().catch((e) => logger.error("Inquiry follow-ups failed", { err: e.message }));
+  await require("./caterlist").monthly().catch((e) => logger.warn("Monthly catering email reminder failed", { err: e.message }));
 });
 
 // 16) End-of-day email to the owner (10 PM).
@@ -496,7 +497,7 @@ exports.weeklyReport = onSchedule({ schedule: "0 8 * * 1", timeZone: "{{brand.ti
 });
 
 // 18) Growth: catering inquiries (public), team phone alerts, Google Business Profile connect.
-const PUBLIC_GROWTH = new Set(["addr", "rate", "voucherInfo", "giftBalance", "giftStatus", "giftPromo", "groupView", "groupPaid", "voucherRedeem", "giftBuy", "groupCreate", "groupAdd", "groupRemove", "groupCheckout", "inquiry", "wholesale", "feedback"]);
+const PUBLIC_GROWTH = new Set(["addr", "rate", "voucherInfo", "giftBalance", "giftStatus", "giftPromo", "groupView", "groupPaid", "voucherRedeem", "giftBuy", "groupCreate", "groupAdd", "groupRemove", "groupCheckout", "inquiry", "wholesale", "feedback", "caterUnsub"]);
 exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }, async (req, res) => {
   const b = req.method === "GET" ? req.query : (req.body || {});
   try {
@@ -507,6 +508,11 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "gbpCallback") {
       try { await gbp.callback(req.query); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=connected"); }
       catch (e) { logger.warn("Google connect failed", { err: e.message }); return res.redirect(302, "https://{{brand.site}}/app.html?gbp=" + encodeURIComponent(e.message.slice(0, 160))); }
+    }
+    if (b.action === "caterUnsub") {
+      const ok = await require("./caterlist").unsub(req.query).catch(() => false);
+      res.set("Content-Type", "text/html");
+      return res.send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Helvetica,Arial;padding:40px;text-align:center;background:#FBF8F2;color:#1F1A14"><h2>${ok ? "You're unsubscribed." : "That link didn't work."}</h2><p>${ok ? "You won't get catering emails from us anymore." : "Email {{brand.email}} and we'll take you off the list."}</p><p><a href="https://{{brand.site}}">{{brand.site}}</a></p></body>`);
     }
     if (b.action === "rate") { const r = await growth.rate(req.query).catch(() => ({ redirect: "https://{{brand.site}}" })); return res.redirect(302, r.redirect); }
     if (b.action === "reviewGo") return res.redirect(302, await marketing.reviewGo(b.from));
@@ -634,6 +640,21 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     }
     if (b.action === "vendorOrder") return res.json(await growth.vendorOrder(b, who));
     if (b.action === "quoteDelete") return res.json(await catering.deleteQuote(b.id, who));
+    if (/^caterList/.test(String(b.action || ""))) {
+      const CL = require("./caterlist");
+      try {
+        if (b.action === "caterListStatus") return res.json(await CL.status());
+        if (!["owner", "manager"].includes(who.role)) return res.status(403).json({ error: "Only owners and managers can send this email." });
+        if (b.action === "caterListSave") return res.json(await CL.saveDraft(b));
+        if (b.action === "caterListTest") return res.json(await CL.test(b));
+        if (b.action === "caterListSend") return res.json(await CL.send(b, who));
+      } catch (e) {
+        if (e instanceof CL.ListError) return res.status(400).json({ error: e.message });
+        if (e instanceof mail.MailOff) return res.status(400).json({ error: "Customer emails are switched off, so this didn't send. Turn on automatic emails in Rewards, then send again." });
+        logger.error("Catering list failed", { action: b.action, err: e.message });
+        return res.status(400).json({ error: "Didn't send: " + String(e.message || e).slice(0, 200) });
+      }
+    }
     if (b.action === "quotePaidCheck") return res.json(await require("./thanks").paidByCheck(b, who));
     if (b.action === "quoteComplete") return res.json(await require("./thanks").complete(b, who));
     if (b.action === "quoteMenu") return res.json(await catering.teamMenu());
