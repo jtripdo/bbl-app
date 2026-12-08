@@ -346,7 +346,7 @@ async function teamQuote(b, who) {
       <tr><td style="padding:6px 0">Tax</td><td align="right">$${(q.tax / 100).toFixed(2)}</td></tr>
       <tr><td style="padding:10px 0 0;font-size:20px;border-top:2px solid #1F1A14"><b>Total</b></td><td align="right" style="padding:10px 0 0;font-size:20px;border-top:2px solid #1F1A14"><b>$${(total / 100).toFixed(2)}</b></td></tr></table>
       ${mail.button(view, "View menu & approve")}
-      <p style="font-size:13px;color:#7A7064">Approve the menu, then pay with the secure link to lock in your date. Want changes? Use "Request changes" on the menu or reply to this email. Questions? Call {{brand.phone}}.</p>`), "internal", replyAddr ? { replyTo: { email: replyAddr, name: "{{brand.name}}" } } : {}).then(() => { emailed = true; }).catch((e) => { q.emailError = e.message; });
+      <p style="font-size:13px;color:#7A7064">Approve the menu, then pay with the secure link (or choose pay by check on the menu) to lock in your date. Want changes? Use "Request changes" on the menu or reply to this email. Questions? Call {{brand.phone}}.</p>`), "internal", replyAddr ? { replyTo: { email: replyAddr, name: "{{brand.name}}" } } : {}).then(() => { emailed = true; }).catch((e) => { q.emailError = e.message; });
     await qref.update({ emailed, view: q.view || "", ...(q.emailError ? { emailError: q.emailError } : {}) });
   }
   if (q.replaces) await deleteQuote(q.replaces, who).catch(() => {});
@@ -425,7 +425,19 @@ async function proposal(b) {
   return { name: q.name, company: q.company || "", people: q.people, when: `${online.dayLabel(ts, TZ)} at ${online.label(ts, TZ)}`, method: q.method, address: q.method === "delivery" ? q.address : "",
     intro: q.intro || "", items: (q.items || q.lines || []).map((l) => ({ name: l.name, size: l.size || "", qty: l.qty, total: l.total ?? null, desc: l.desc || "", image: l.image || "" })),
     deliveryFee: q.deliveryFee || 0, discount: q.discount || 0, tax: q.tax || 0, total: q.total, status: q.archived ? "closed" : q.status === "paid" ? "paid" : q.approvedAt ? "approved" : "open",
-    changes: (q.changes || []).slice(-3).map((c) => ({ at: c.at, text: c.text })) };
+    payBy: q.paidBy || q.payBy || "", changes: (q.changes || []).slice(-3).map((c) => ({ at: c.at, text: c.text })) };
+}
+// The customer chooses to pay by check: the menu is approved and the team is told. The date is
+// locked in once the team marks the check received (team app → Catering Quotes → Mark paid by check).
+async function proposalCheck(b) {
+  const { ref, q } = await proposalRef(b.id, b.t);
+  if (q.archived) throw new kiosk.UserError("This menu was replaced or closed. Check your email for the newest one.");
+  if (q.status === "paid") return { paid: true };
+  if (q.payBy !== "check") {
+    await ref.update({ payBy: "check", payByAt: Date.now(), ...(q.approvedAt ? {} : { approvedAt: Date.now() }) });
+    await require("./push").notify("catering", "✉️ Catering: paying by check", `${q.name} · $${(q.total / 100).toFixed(2)} · ${q.date}. Mark it paid when the check arrives.`, "/app.html?go=boquote").catch(() => {});
+  }
+  return { ok: true };
 }
 async function proposalApprove(b) {
   const { ref, q } = await proposalRef(b.id, b.t);
@@ -448,4 +460,4 @@ async function proposalChanges(b) {
   return { ok: true };
 }
 
-module.exports = { menu, quote, checkout, deliveryFor, status, syncEvent, isCatering, slotsFor, LEAD_HOURS, teamMenu, teamQuote, deleteQuote, draftFromEmail, proposal, proposalApprove, proposalChanges };
+module.exports = { menu, quote, checkout, deliveryFor, status, syncEvent, isCatering, slotsFor, LEAD_HOURS, teamMenu, teamQuote, deleteQuote, draftFromEmail, proposal, proposalApprove, proposalChanges, proposalCheck };

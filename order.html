@@ -115,6 +115,14 @@
         <label for="custPhone">Phone</label>
         <input id="custPhone" type="tel" maxlength="16" autocomplete="tel" placeholder="(813) 555-0123">
         <div id="rewardsBox"></div>
+        <div id="thanksBox">
+          <button type="button" id="thanksShow" style="background:none;border:0;padding:6px 0;font:inherit;font-weight:700;text-decoration:underline;color:inherit;cursor:pointer">Have a code?</button>
+          <div id="thanksIn" hidden>
+            <label for="thanksCode">Code</label>
+            <input id="thanksCode" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BBL…">
+            <div id="thanksMsg" class="small" role="status"></div>
+          </div>
+        </div>
         <div id="totals" class="totals"></div>
         <div id="giftBox"></div>
         <div id="splitPay" class="split-pay" hidden>

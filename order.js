@@ -290,7 +290,7 @@ async function goCheckout() {
   try {
     const [stores, quote] = await Promise.all([
       api("onlineStores"),
-      api("kioskCheckout", { action: "quote", locationId: menuLoc(), cart: cartPayload(), rewards: rewards.payload() }),
+      api("kioskCheckout", { action: "quote", locationId: menuLoc(), cart: cartPayload(), rewards: rewards.payload(), thanksCode: thanksCode() }),
     ]);
     S.store = withPopupPlace(stores.stores.find((s) => s.id === S.store.id)) || S.store;
     S.quote = quote;
@@ -396,14 +396,41 @@ function drawTotals(q) {
   const g = giftState(q);
   const rest = g.on && !g.covers ? q.total - g.bal : 0, tip = rest ? tipCents(q) : 0;
   syncCard(rest > 0);
+  thanksNote(q);
   $("payBtn").textContent = g.on ? (g.covers ? "Place order with gift card" : `Pay ${ui.fmt(rest + tip)} by card`) : "Continue to payment";
   $("payNote").textContent = g.on && g.covers ? "Your gift card pays for this order. No card needed." : g.on ? `Your gift card pays ${ui.fmt(g.bal)}. Your card pays the other ${ui.fmt(rest)}${tip ? ` plus a ${ui.fmt(tip)} tip` : ""}.` : "Next you'll pay on Square's secure checkout: Apple Pay, Google Pay, Cash App or card. You can add a tip there.";
   $("totals").innerHTML = `
     <div><span>Subtotal</span><span>${ui.fmt(q.subtotal)}</span></div>
     ${q.appOff ? `<div><span>📱 ${ui.esc(q.appLabel ? "App · " + q.appLabel : "App deal")}</span><span>−${ui.fmt(q.appOff)}</span></div>` : ""}
     ${q.discount ? `<div><span>BBL Rewards</span><span>−${ui.fmt(q.discount)}</span></div>` : ""}
+    ${q.thanksOff ? `<div><span>Come see us again · 15% off</span><span>−${ui.fmt(q.thanksOff)}</span></div>` : ""}
     <div><span>Tax</span><span>${ui.fmt(q.tax)}</span></div>
     <div class="grand"><span>Total</span><span>${ui.fmt(q.total)}</span></div>`;
+}
+// "Come see us again" team code from a catering thank-you email (the link fills it in: order.html?code=…).
+const cleanCode = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
+const thanksCode = () => cleanCode($("thanksCode").value) || undefined;
+{
+  const fromLink = cleanCode(new URLSearchParams(location.search).get("code"));
+  if (fromLink) save("bbl-team-code", fromLink);
+  const have = fromLink || cleanCode(load("bbl-team-code", ""));
+  const open = () => { $("thanksIn").hidden = false; $("thanksShow").hidden = true; };
+  if (have) { $("thanksCode").value = have; open(); }
+  $("thanksShow").addEventListener("click", () => { open(); $("thanksCode").focus(); });
+  $("thanksCode").addEventListener("change", () => { $("thanksCode").value = cleanCode($("thanksCode").value); save("bbl-team-code", $("thanksCode").value); requoteNow(); });
+}
+function thanksNote(q) {
+  const typed = !!thanksCode();
+  $("thanksMsg").textContent = !typed ? "" : q.thanksError ? q.thanksError : q.thanksOff ? "Code applied: 15% off. One use per person." : "";
+  $("thanksMsg").style.color = typed && q.thanksError ? "#b5452c" : "";
+}
+async function requoteNow() {
+  if (!S.store || $("checkout").classList.contains("hide")) return;
+  const my = ++requoteSeq;
+  try {
+    const q = await api("kioskCheckout", { action: "quote", locationId: menuLoc(), cart: cartPayload(), rewards: rewards.payload(), thanksCode: thanksCode() });
+    if (my === requoteSeq) { S.quote = q; drawTotals(q); $("payError").textContent = ""; }
+  } catch (e) { if (my === requoteSeq) $("payError").textContent = e.message; }
 }
 // Rewards: re-price when a reward is applied or removed.
 let requoteSeq = 0;
@@ -413,7 +440,7 @@ const rewards = mountRewards($("rewardsBox"), {
     if (!S.store || $("checkout").classList.contains("hide")) return;
     const my = ++requoteSeq;
     try {
-      const q = await api("kioskCheckout", { action: "quote", locationId: menuLoc(), cart: cartPayload(), rewards: rewards.payload() });
+      const q = await api("kioskCheckout", { action: "quote", locationId: menuLoc(), cart: cartPayload(), rewards: rewards.payload(), thanksCode: thanksCode() });
       if (my === requoteSeq) { S.quote = q; drawTotals(q); $("payError").textContent = ""; }
     } catch (e) { if (my === requoteSeq) $("payError").textContent = e.message; }
   },
@@ -462,6 +489,7 @@ async function placeOrder({ name, phone, g }, sourceId, tip) {
       pickupAt: $("pickupTime").value, key: newKey(),
       popupId: S.store.id === POP_UPS ? chosenPopup : undefined,
       rewards: rewards.payload(),
+      thanksCode: S.quote && S.quote.thanksOff ? thanksCode() : undefined,
       giftCode: g.on && g.typed ? gift.code() : undefined,
       sourceId, tip,
     });
@@ -472,6 +500,8 @@ async function placeOrder({ name, phone, g }, sourceId, tip) {
   } catch (e) {
     $("payError").textContent = e.message;
     $("payBtn").disabled = false;
+    // A code that can't be used (already used by this phone, expired) comes off so the order can still go through.
+    if (/code/i.test(e.message) && thanksCode()) { $("thanksCode").value = ""; save("bbl-team-code", ""); const msg = e.message; requoteNow().then(() => { $("payError").textContent = msg + " We took the code off. Tap again to order without it."; }); }
     if (S.quote) drawTotals(S.quote); else $("payBtn").textContent = "Continue to payment";
   }
 }

@@ -9,7 +9,7 @@ const MIN = 60, HOUR = 3600, DAY = 86400;
 const RULES = {
   // catering
   "catering.quote": [[40, 10 * MIN]], "catering.checkout": [[10, 10 * MIN], [30, DAY]],
-  "catering.proposal": [[60, 10 * MIN]], "catering.proposalApprove": [[10, 10 * MIN]], "catering.proposalChanges": [[10, HOUR]],
+  "catering.proposal": [[60, 10 * MIN]], "catering.proposalApprove": [[10, 10 * MIN]], "catering.proposalChanges": [[10, HOUR]], "catering.proposalCheck": [[10, HOUR]],
   // online ordering
   "online.checkout": [[15, 10 * MIN], [60, DAY]],
   // cashier mode

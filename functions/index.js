@@ -78,6 +78,7 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
     await catering.syncEvent(db, order).catch((e) => logger.error("Catering event sync failed", { orderId, err: e.message }));
     await giftcards.onOrder(order).catch((e) => logger.error("Gift card issue failed", { orderId, err: e.message }));
     await loyalty.onOrder(order).catch((e) => logger.error("Rewards points failed", { orderId, err: e.message }));
+    await require("./thanks").onOrder(order).catch((e) => logger.warn("Team code use not recorded", { orderId, err: e.message }));
     await loyalty.orderConfirmed(order).catch((e) => logger.warn("Order confirmation email skipped", { orderId, err: e.message }));
     await online.countSlot(order).catch((e) => logger.warn("Pickup slot count failed", { orderId, err: e.message }));
     res.status(200).send("ok");
@@ -204,7 +205,7 @@ exports.kioskCheckout = onRequest({ cors: true }, async (req, res) => {
   const b = req.body || {};
   try {
     if (!(await checkLocation(b.locationId))) throw new kiosk.UserError("This kiosk isn't set up yet.");
-    if (b.action === "quote") return res.json(await kiosk.quote(b.locationId, b.cart, b.rewards));
+    if (b.action === "quote") return res.json(await kiosk.quote(b.locationId, b.cart, b.rewards, b.thanksCode));
     // Cashier mode: sign in/out with a cashier PIN; order calls carry the session.
     if (b.action === "regLogin") {
       if (!(await rl.allow(req, "register.login"))) return tooMany(res);
@@ -326,6 +327,7 @@ exports.cateringOrder = onRequest({ cors: true }, async (req, res) => {
     if (b.action === "proposal") return res.json(await catering.proposal(b));
     if (b.action === "proposalApprove") return res.json(await catering.proposalApprove(b));
     if (b.action === "proposalChanges") return res.json(await catering.proposalChanges(b));
+    if (b.action === "proposalCheck") return res.json(await catering.proposalCheck(b));
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
     if ((err instanceof kiosk.UserError || err instanceof loyalty.RewardsError)) return res.status(400).json({ error: err.message });
@@ -632,6 +634,8 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     }
     if (b.action === "vendorOrder") return res.json(await growth.vendorOrder(b, who));
     if (b.action === "quoteDelete") return res.json(await catering.deleteQuote(b.id, who));
+    if (b.action === "quotePaidCheck") return res.json(await require("./thanks").paidByCheck(b, who));
+    if (b.action === "quoteComplete") return res.json(await require("./thanks").complete(b, who));
     if (b.action === "quoteMenu") return res.json(await catering.teamMenu());
     if (b.action === "deliveryFee") return res.json(await catering.deliveryFor(b.address, Math.round(Number(b.subtotal) || 0)));
     if (b.action === "quoteDraft") return res.json(await catering.draftFromEmail(b));
