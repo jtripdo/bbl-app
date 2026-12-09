@@ -675,6 +675,24 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "quoteFollowSend") return res.json(await require("./quotefollow").send(b, who));
     if (b.action === "quoteFollowSkip") return res.json(await require("./quotefollow").skip(b));
     if (b.action === "quoteFollowAuto") { if (who.role !== "owner") return res.status(403).json({ error: "Only an owner can turn on automatic follow-ups." }); return res.json(await require("./quotefollow").setAuto(b)); }
+    if (b.action === "aiFlyer") {
+      if (!["owner", "manager"].includes(who.role)) return res.status(403).json({ error: "Managers only." });
+      try { return res.json(await require("./aiflyer").make(b)); } catch (e) { if (e instanceof require("./aiflyer").FlyerError) return res.status(400).json({ error: e.message }); throw e; }
+    }
+    if (b.action === "popAlert") {
+      if (!["owner", "manager"].includes(who.role)) return res.status(403).json({ error: "Managers only." });
+      const ref = db.collection("events").doc(String(b.id || "").slice(0, 60)), ev = await ref.get();
+      if (!ev.exists) return res.status(404).json({ error: "That event is gone." });
+      const e = ev.data(), today = new Date().toLocaleDateString("en-CA", { timeZone: "{{brand.timezone}}" });
+      if (!e.popup || e.active === false) return res.status(400).json({ error: "Only pop-ups send alerts." });
+      if (!e.date || e.date < today) return res.status(400).json({ error: "That pop-up already happened." });
+      if (e.lastAlertAt && Date.now() - e.lastAlertAt < 6 * 3600000) return res.status(400).json({ error: "An alert for this pop-up went out in the last 6 hours. Try later so customers don't get too many." });
+      try {
+        const r = await loyalty.alertNow(e);
+        await ref.update({ announced: true, lastAlertAt: Date.now(), ...(e.date === today ? { dayOfSent: true } : {}) });
+        return res.json({ ok: true, emails: r.emails, message: `Alert sent: ${r.emails} email${r.emails === 1 ? "" : "s"} plus app alerts to people near this pop-up.` });
+      } catch (err) { return res.status(400).json({ error: err.message }); }
+    }
     if (b.action === "nearTest") {
       const ev = await db.collection("events").doc(String(b.id || "").slice(0, 60)).get();
       if (!ev.exists) return res.status(404).json({ error: "That event is gone." });

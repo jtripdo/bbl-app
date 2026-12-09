@@ -115,6 +115,7 @@ export async function showPostMaker(e){
     <div class="tr-x" id="igStyle" style="display:flex;gap:6px;margin-bottom:8px"><button class="btn sm" data-st="card">BBL design</button><button class="btn ghost sm" data-st="photo">My photo + details</button><button class="btn ghost sm" data-st="plain">Just my photo</button></div>
     <div id="igImg"><p class="mut">Making the image…</p></div>
     <div style="display:flex;gap:8px;margin-top:8px"><label class="btn ghost sm" style="flex:1;text-align:center">📷 Choose a photo<input type="file" accept="image/*" id="igFile" style="display:none"></label><label class="btn ghost sm" style="flex:1;text-align:center">🎬 Choose a video<input type="file" accept="video/*" id="igVid" style="display:none"></label></div>
+    ${isMgr()?`<details id="igFly" style="margin-top:8px"><summary class="btn ghost sm" style="display:block;text-align:center;list-style:none">✨ Make a flyer with AI</summary><div style="margin-top:6px"><textarea id="igFlyTxt" rows="3" style="width:100%" placeholder="What should it say? e.g. Closed Christmas weekend, back Dec 27. Or: New hot honey chicken biscuit, this Saturday only.">${quick?'':esc([e.title,e.date?dayLong(e.date):'',hours(e),e.location].filter(Boolean).join(', '))}</textarea><p class="small mut" style="margin:2px 0 6px">Uses the photo you chose (or one of our real sandwich photos) with BBL colors and logo. Check the words before you post: AI sometimes misspells.</p><button class="btn sm full" id="igFlyGo">Make it</button><p class="small" id="igFlyMsg" style="margin:4px 0 0"></p></div></details>`:''}
     <textarea id="igCap" rows="7" style="width:100%;margin-top:10px" placeholder="Write your caption here, or tap ✨ and the AI writes it from your photo or video.">${quick?'':esc(caption(e))}</textarea>
     <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button class="btn ghost sm" id="igAi" style="flex:1">✨ ${quick?'AI write it':'Write caption'}</button><select id="igTone" style="flex:1;margin:0"><option value="fun">Fun</option><option value="short">Short</option><option value="hype">Hype</option></select></div>
     <input id="igNote" placeholder="Anything to mention? (optional, e.g. new hot honey biscuit)" style="margin-top:6px;width:100%">
@@ -125,7 +126,7 @@ export async function showPostMaker(e){
   document.body.appendChild(w);overlay(w);
   const $w=s=>w.querySelector(s);
   $w('#igX').onclick=()=>w.remove();
-  let style=quick?'plain':'card',photo=null,canvas=null,existing=null,video=null,videoUrl='',videoId='';
+  let style=quick?'plain':'card',photo=null,basePhoto=null,canvas=null,existing=null,video=null,videoUrl='',videoId='';
   const render=async()=>{
     $w('#igStyle').style.display=video||quick?'none':'flex';
     if(video){
@@ -139,8 +140,15 @@ export async function showPostMaker(e){
     $w('#igImg').innerHTML='';$w('#igImg').appendChild(canvas);$w('#igSave').href=toJpeg(canvas);
     w.querySelectorAll('[data-st]').forEach(b=>b.className=`btn ${b.dataset.st===style?'':'ghost '}sm`);
   };
+  const fg=$w('#igFlyGo');if(fg)fg.onclick=async()=>{
+    const t=$w('#igFlyTxt').value.trim();if(!t){$w('#igFlyMsg').textContent='Type what the flyer should say.';return;}
+    fg.disabled=true;$w('#igFlyMsg').textContent='Making your flyer… about 20 seconds.';
+    try{let src='';const bp=basePhoto;if(bp){const c=document.createElement('canvas');const k=Math.min(1,1600/Math.max(bp.width,bp.height));c.width=Math.round(bp.width*k);c.height=Math.round(bp.height*k);c.getContext('2d').drawImage(bp,0,0,c.width,c.height);src=c.toDataURL('image/jpeg',0.85);}
+      const r=await growthApi('aiFlyer',{text:t,photo:src});photo=await img(r.image);video=null;videoId='';style='plain';await render();$w('#igFlyMsg').innerHTML='<span class="good">Done. Check the words, then post or save it below. Tap Make it again for a different version.</span>';}
+    catch(err){$w('#igFlyMsg').innerHTML=`<span class="bad">${esc(err.message)}</span>`;}
+    fg.disabled=false;};
   $w('#igStyle').onclick=ev=>{const b=ev.target.closest('[data-st]');if(!b)return;style=b.dataset.st;render();};
-  $w('#igFile').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const u=URL.createObjectURL(f);try{photo=await img(u);video=null;videoId='';if(style==='card')style='photo';render();}catch(_){alert('That photo couldn\'t be opened.');}};
+  $w('#igFile').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const u=URL.createObjectURL(f);try{photo=await img(u);basePhoto=photo;video=null;videoId='';if(style==='card')style='photo';render();}catch(_){alert('That photo couldn\'t be opened.');}};
   $w('#igVid').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;
     if(f.size>60*1024*1024){alert('That video is over 60 MB. Trim it or pick a shorter one (Reels work best under 90 seconds).');return;}
     if(videoUrl)URL.revokeObjectURL(videoUrl);video=f;videoUrl=URL.createObjectURL(f);videoId='';render();};

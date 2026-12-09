@@ -622,6 +622,19 @@ async function announcePopup(id, e) {
     ${pre ? mail.button(`${mail.SITE}/order.html?loc=popups&date=${e.date}`, "Pre-order now") : mail.button(`${mail.SITE}/popups.html`, "See the calendar")}`;
   return mail.broadcast(people, `New pop-up: ${e.title || "BBL"} · ${dayLong(e.date)}`, "we're popping up", body);
 }
+// The "Send pop-up alert now" button: day-of wording on the day, otherwise the new pop-up announcement.
+async function alertNow(e) {
+  if (e.date === todayKey()) {
+    await pushNear(e, `📍 We're near you today`, `BBL at ${e.location || e.title || "our pop-up"}${e.time ? " from " + e.time : ""}. Order ahead, skip the line.`).catch(() => 0);
+    const near = await nearOnly(await activeSubscribers(), e);
+    if (near.length) await mail.broadcast(near, `Today: BBL at ${e.location || e.title || "our pop-up"}`, "we're out today",
+      `${popupBlock(e)}<p>Come hungry. Members earn double points today.</p>${e.preorder !== false ? mail.button(`${mail.SITE}/order.html?loc=popups&date=${e.date}`, "Order ahead, skip the line") : ""}`);
+    return { emails: near.length };
+  }
+  const near = await nearOnly(await activeSubscribers(), e);
+  await announcePopup(null, e);
+  return { emails: near.length };
+}
 async function popupsToday() {
   const today = todayKey();
   const s = await db().collection("events").where("popup", "==", true).where("date", "==", today).get();
@@ -769,7 +782,7 @@ function withBirthMonth(data) { return data.birthday ? { ...data, birthMonth: da
 
 module.exports = { setNear, testNear,
   RewardsError, phone10, join, peek, sendCode, verifyCode, tokenPhone, tokenInfo, appPhone, signOutToken, account, subscribe, unsubscribe,
-  orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, popupsToday, birthdays,
+  orderConfirmed, adminEmailGet, adminEmailSet, forCheckout, rewardValue, onOrder, releaseCredits, creditBalance, adminUseCredit, adminAddCredit, orderReady, announcePopup, alertNow, popupsToday, birthdays,
   adminSearch, adminMember, adminAdjust, adminSale, adminRedeem, adminStats, adminBroadcast, withBirthMonth,
   REWARD_POINTS, REWARD_NAME, JOIN_BONUS, hasCatering, creditForQuote,
 };
