@@ -38,6 +38,7 @@ const TONES = {
 
 // Instagram caption for a pop-up (or any post). b: { event:{name,date,day,time,location,preorder}, tone, photo, note, current }
 async function caption(b) {
+  if (b.quick) return quickCaption(b);
   const e = b.event || {};
   const tone = TONES[b.tone] || TONES.fun;
   const facts = [
@@ -59,6 +60,26 @@ async function caption(b) {
     "Keep the date, time and place easy to spot on their own lines. " +
     "End with a blank line and these hashtags: #{{brand.tagline}} #buttermilkbiscuitlab #tampa #tampafood #tampaeats #biscuits #popup #tampabay. " +
     "Reply with the caption only, no quotes or notes.\n\n" + facts });
+  const text = await generate(parts, { temperature: 0.9 });
+  return { caption: text.replace(/^["']|["']$/g, "").slice(0, 2200) };
+}
+
+// Quick post from the team app's home screen: any photo or video (a still from it), no event.
+async function quickCaption(b) {
+  const tone = TONES[b.tone] || TONES.fun;
+  const note = clean(b.note, 300);
+  const parts = [];
+  const m = /^data:(image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.photo || ""));
+  if (m && m[2].length < 400000) parts.push({ inlineData: { mimeType: m[1], data: m[2] } });
+  if (!parts.length && !note) throw new AiError("Add a photo or video first, or type what the post is about.");
+  parts.push({ text:
+    "Write one Instagram caption for {{brand.name}} (@{{brand.instagram}}), a Tampa spot that makes scratch buttermilk biscuits and biscuit sandwiches, with a weekend counter, pop-ups and catering. " +
+    `Tone: ${tone}. Use a few emojis, no more than one per line. Keep it to 2 to 5 short lines before the hashtags. ` +
+    (m ? (b.video ? "A still picture from the video being posted is attached: " : "The photo being posted is attached: ") + "write about what's visibly in it, but don't name specific items or ingredients you can't see clearly. " : "") +
+    "Never invent menu items, prices, deals, dates, times or places. Don't mention an event, a date or a location unless the owner's note does. " +
+    (note ? `The owner wants this worked in: ${note}. ` : "") +
+    "End with one simple ask (like tagging a friend or coming by), then a blank line and these hashtags: #{{brand.tagline}} #buttermilkbiscuitlab #tampa #tampafood #tampaeats #biscuits #tampabay. " +
+    "Reply with the caption only, no quotes or notes." });
   const text = await generate(parts, { temperature: 0.9 });
   return { caption: text.replace(/^["']|["']$/g, "").slice(0, 2200) };
 }

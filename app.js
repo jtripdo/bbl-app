@@ -38,6 +38,7 @@ import {mountOrderSwitch} from './orderswitch.js';
 import {mountRegCard} from './regcard.js';
 import {showShift} from './shift.js';
 import {showOwner} from './owner.js';
+import {showPostMaker} from './igpost.js';
 import {showPrepPlan} from './prepplan.js';
 import {mountQuickBar,hideQuickBar} from './quickbar.js';
 import {watchAlerts} from './alerts.js';
@@ -72,8 +73,9 @@ const seeTile=id=>HUBS[id]?HUBS[id].pages.some(p=>canSee(p[0])):canSee(id);
 
 function showDash(){
   const secs=SECTIONS.map(([name,tiles])=>{const t=tiles.filter(x=>seeTile(x[0]));return t.length?`<div class="sec">${name.toUpperCase()}</div><div class="grid">${t.map(x=>`<button class="tile" data-go="${x[0]}"><span>${ic(x[1],26)}</span>${x[2]}</button>`).join('')}</div>`:'';}).join('');
+  const post=canSee('marketing')?`<button class="tile wide" data-igquick style="width:100%;min-height:64px;flex-direction:row;gap:12px;margin-bottom:12px"><span>${ic('camera',24)}</span>Post to Instagram</button>`:'';
   const card=canSee('mycard')?`<button class="tile wide" data-go="mycard" style="width:100%;min-height:64px;flex-direction:row;gap:12px;margin-bottom:12px"><span>${ic('idcard',24)}</span>My Card</button>`:'';
-  setView(`${card}<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div><div id="brief"></div><div id="orderSwitch"></div><div id="regCard"></div>${secs}`);
+  setView(`${card}${post}<p class="center mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="dashAlert"></div><div id="brief"></div><div id="orderSwitch"></div><div id="regCard"></div>${secs}`);
   mountBrief(document.getElementById('brief'),canSee);
   if(S.role==='owner'||S.role==='manager')mountOrderSwitch(document.getElementById('orderSwitch'));
   mountRegCard(document.getElementById('regCard'));
@@ -116,6 +118,7 @@ function go(v,arg,title){
 
 document.addEventListener('click',e=>{
   if(e.target.closest('#signOut')){if(confirm('Sign out of BBL on this device?'))signOut();return;}
+  if(e.target.closest('[data-igquick]')){showPostMaker();return;}
   const t=e.target.closest('[data-go]');
   if(t)go(t.dataset.go,t.dataset.arg,t.dataset.title);
 });
@@ -145,6 +148,8 @@ onAuthStateChanged(auth,async user=>{
   if(jump==='station'||mode==='clock'){try{localStorage.setItem('bblMode','clock');history.replaceState(null,'',location.pathname);}catch(e){}go('station');return;}
   if(jump==='marketing'&&canSee('marketing')){try{history.replaceState(null,'',location.pathname);}catch(e){}go('marketing');return;}
   mountQuickBar(canSee,go);
+  // The "BBL Post" home screen icon (post.html) opens straight into a new Instagram post.
+  if(jump==='post'){try{history.replaceState(null,'',location.pathname);}catch(e){}go(S.role==='owner'?'owner':'shift');if(canSee('marketing'))showPostMaker();return;}
   go((qs.get('gbp')||qs.get('ig'))?'website':S.role==='owner'?'owner':'shift');
 });
 // END
