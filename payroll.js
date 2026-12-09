@@ -63,19 +63,26 @@ function review(run){
     ${run.checks.length?`<div class="warn small" style="margin:6px 0">${run.checks.map(c=>'⚠︎ '+esc(c)).join('<br>')}</div>`:'<div class="good small">✓ Totals add up.</div>'}
     <label class="small mut" style="display:block;margin-top:6px">Pay period from<input type="date" id="rvFrom" value="${run.periodFrom}" style="width:100%"></label><label class="small mut" style="display:block">to<input type="date" id="rvTo" value="${run.periodTo}" style="width:100%"></label>
     <label class="small mut" style="display:block">Pay date<input type="date" id="rvPay" value="${run.payDate}" style="width:100%"></label>
-    ${run.people.map((p,i)=>`<div class="card" data-pp="${i}" style="margin-top:8px;background:transparent"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>${esc(p.name)}</b>
+    ${run.people.map((p,i)=>`<div class="card" data-pp="${i}" style="margin-top:8px;background:transparent"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input data-k="name" value="${esc(p.name)}" placeholder="Name" style="flex:1;min-width:120px">
         <select data-k="uid"><option value="">Who is this?</option>${run.team.map(t=>`<option value="${t.uid}" ${t.uid===p.uid?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
         <select data-k="kind"><option value="staff" ${p.kind==='staff'?'selected':''}>Staff pay</option><option value="owner" ${p.kind==='owner'?'selected':''}>Owner pay</option></select></div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:6px">${F.map(([k,l])=>`<label class="small mut" style="display:block">${l}${inp(k,p[k])}</label>`).join('')}</div></div>`).join('')}
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin-top:6px"><label class="small mut" style="display:block">Hours${inp('hours',p.hours)}</label>${F.map(([k,l])=>`<label class="small mut" style="display:block">${l}${inp(k,p[k])}</label>`).join('')}</div><button class="link small" data-rmp="${i}">Remove</button></div>`).join('')}
+    <button class="btn ghost sm full" id="rvAdd" style="margin-top:8px">+ Add a person</button>${run.people.length?'':'<p class="small mut">The report was read, but no people came through. Tap Add a person for each one, or try uploading a clearer PDF or every page.</p>'}
     <div class="sec">Employer taxes (the business's share)</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px">${[['socialSecurity','Social Security'],['medicare','Medicare'],['futa','FUTA'],['suta','FL reemployment'],['other','Other']].map(([k,l])=>`<label class="small mut" style="display:block">${l}<input data-et="${k}" inputmode="decimal" value="${run.employerTaxes[k]||0}" style="width:100%;margin-top:2px"></label>`).join('')}</div>
     <div class="two" style="margin-top:6px"><label class="small mut" style="display:block">Benefits paid by business<input id="rvBen" inputmode="decimal" value="${run.benefits||0}" style="width:100%"></label><label class="small mut" style="display:block">Payroll service fees<input id="rvFee" inputmode="decimal" value="${run.fees||0}" style="width:100%"></label></div>
     <button class="btn full" id="rvSave" style="margin-top:10px">Save payroll</button> <button class="link" id="rvX">Cancel</button> <span id="rvMsg" class="small"></span></div>`;
   $('#prReview').scrollIntoView({behavior:'smooth'});
   $('#rvX').onclick=()=>{$('#prReview').innerHTML='';};
+  const grab=()=>run.people.map((p,i)=>{const box=document.querySelector(`[data-pp="${i}"]`);const uid=box.querySelector('[data-k=uid]').value;const t=run.team.find(x=>x.uid===uid);const o={name:box.querySelector('[data-k=name]').value.trim()||(t?t.name:''),uid,kind:box.querySelector('[data-k=kind]').value,hours:Number(box.querySelector('[data-k=hours]').value)||0};F.forEach(([k])=>o[k]=Number(box.querySelector(`[data-k=${k}]`).value)||0);return o;});
+  const keep=()=>{run.people=grab();run.periodFrom=$('#rvFrom').value;run.periodTo=$('#rvTo').value;run.payDate=$('#rvPay').value;document.querySelectorAll('[data-et]').forEach(x=>run.employerTaxes[x.dataset.et]=Number(x.value)||0);run.benefits=Number($('#rvBen').value)||0;run.fees=Number($('#rvFee').value)||0;run.checks=run.checks.filter(c=>!/^People add up/.test(c));};
+  $('#rvAdd').onclick=()=>{keep();run.people.push({name:'',uid:'',kind:'staff',hours:0});review(run);};
+  document.querySelectorAll('[data-rmp]').forEach(b=>b.onclick=()=>{keep();run.people.splice(+b.dataset.rmp,1);review(run);});
   $('#rvSave').onclick=async()=>{
-    const people=run.people.map((p,i)=>{const box=document.querySelector(`[data-pp="${i}"]`);const o={name:p.name,uid:box.querySelector('[data-k=uid]').value,kind:box.querySelector('[data-k=kind]').value,hours:p.hours};F.forEach(([k])=>o[k]=Number(box.querySelector(`[data-k=${k}]`).value)||0);return o;});
-    const unmatched=people.filter(p=>!p.uid&&p.kind==='staff').map(p=>p.name);
+    const people=grab().filter(p=>p.name||p.uid);
+    const sum=people.reduce((a,p)=>a+p.grossPay,0);
+    if(run.totalGross&&Math.abs(sum-run.totalGross)>1&&!confirm(`People add up to $${sum.toFixed(2)} but the report says $${Number(run.totalGross).toFixed(2)}. Save anyway?`))return;
+    const unmatched=people.filter(p=>!p.uid&&p.kind==='staff'&&!/^All staff/.test(p.name)).map(p=>p.name);
     if(unmatched.length&&!confirm(`Not matched to your team: ${unmatched.join(', ')}. Save anyway?`))return;
     const employerTaxes={};document.querySelectorAll('[data-et]').forEach(x=>employerTaxes[x.dataset.et]=Number(x.value)||0);
     $('#rvMsg').textContent='Saving…';

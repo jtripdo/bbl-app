@@ -161,6 +161,9 @@ const SCHEMA = {
     benefits: { ...NUM, description: "Employer-paid benefits (health, workers comp, retirement match), if shown" },
     fees: { ...NUM, description: "Payroll service/processing fees, if shown" },
     totalGross: NUM, totalNet: NUM,
+    totalRegularPay: NUM, totalOvertimePay: NUM, totalOtherPay: { ...NUM, description: "Other pays total" }, totalTips: NUM,
+    totalEmployeeWithholding: { ...NUM, description: "Total taxes withheld from employees" }, totalDeductions: NUM,
+    employeeCount: { ...NUM, description: "Number of employees paid, if shown (e.g. '2 Deps', '# of Employees')" },
   },
   required: ["people"],
 };
@@ -179,8 +182,24 @@ function matchStaff(name, team) {
   return m || null;
 }
 
+// Second look when the first read missed the people (registers often put names in columns or on stubs).
+const PEOPLE_PROMPT = "This is a completed payroll report for a small restaurant. It lists employees, but they can appear in many layouts: rows in a register, " +
+  "columns across the page, names written 'Last, First', one pay stub per person, or a 'Payroll Details' / 'Employee Summary' section. " +
+  "Find EVERY employee or owner who was paid and return one entry per person with their name, hours, regular pay, overtime pay, other pay, tips, gross pay, " +
+  "taxes withheld from them, other deductions and net pay. Use 0 when something isn't shown. Never guess a number that isn't printed.";
+const PEOPLE_SCHEMA = { type: "OBJECT", properties: { people: SCHEMA.properties.people }, required: ["people"] };
+
 async function readRun(files) {
   const out = await require("./docreader").read(files, PROMPT, SCHEMA);
+  const gross0 = (out.people || []).reduce((a, p) => a + (Number(p && p.grossPay) || 0), 0);
+  if (!(out.people || []).length || (Number(out.totalGross) && Math.abs(Number(out.totalGross) - gross0) > 1)) {
+    try {
+      const again = await require("./docreader").read(files, PEOPLE_PROMPT, PEOPLE_SCHEMA);
+      const gross1 = (again.people || []).reduce((a, p) => a + (Number(p && p.grossPay) || 0), 0);
+      const target = Number(out.totalGross) || 0;
+      if ((again.people || []).length && (!target || Math.abs(target - gross1) < Math.abs(target - gross0))) out.people = again.people;
+    } catch (e) { /* keep the first read */ }
+  }
   const team = await clock.staffList();
   const people = (out.people || []).filter((p) => p && p.name).map((p) => {
     const m = matchStaff(p.name, team);
@@ -188,6 +207,15 @@ async function readRun(files) {
     return { name: clean(p.name, 60), uid: m ? m.uid : "", teamName: m ? m.name : "", kind: owner ? "owner" : "staff",
       hours: n(p.hours), regularPay: n(p.regularPay), overtimePay: n(p.overtimePay), otherPay: n(p.otherPay), tips: n(p.tips), grossPay: n(p.grossPay), employeeTaxes: n(p.employeeTaxes), deductions: n(p.deductions), netPay: n(p.netPay) };
   });
+  // A payroll SUMMARY only has totals, no one person's pay. Save it as one "All staff" line.
+  let summaryOnly = false;
+  if (!people.length && n(out.totalGross)) {
+    summaryOnly = true;
+    const c = Math.round(Number(out.employeeCount) || 0);
+    people.push({ name: `All staff${c ? ` (${c} people)` : ""}`, uid: "", teamName: "", kind: "staff", allStaff: true, hours: 0,
+      regularPay: n(out.totalRegularPay), overtimePay: n(out.totalOvertimePay), otherPay: n(out.totalOtherPay), tips: n(out.totalTips), grossPay: n(out.totalGross),
+      employeeTaxes: n(out.totalEmployeeWithholding), deductions: n(out.totalDeductions), netPay: n(out.totalNet) });
+  }
   const et = out.employerTaxes || {};
   const employerTaxes = { socialSecurity: n(et.socialSecurity), medicare: n(et.medicare), futa: n(et.futa), suta: n(et.suta), other: n(et.other) };
   const etSum = r2(Object.values(employerTaxes).reduce((a, b) => a + b, 0));
@@ -198,8 +226,9 @@ async function readRun(files) {
   for (const p of people) {
     const parts = r2(p.regularPay + p.overtimePay + p.otherPay + p.tips);
     if (parts && Math.abs(parts - p.grossPay) > 1) checks.push(`${p.name}: pay lines add up to $${parts.toFixed(2)} but gross says $${p.grossPay.toFixed(2)}.`);
-    if (!p.uid) checks.push(`${p.name} isn't matched to anyone on your team. Pick who it is.`);
+    if (!p.uid && !p.allStaff) checks.push(`${p.name} isn't matched to anyone on your team. Pick who it is.`);
   }
+  if (summaryOnly) checks.unshift("This is the payroll summary, so it only has totals. It's saved as one line for all staff. If you want each person's pay, also upload the payroll register (the page with each name).");
   if (!etSum) checks.push("No employer taxes were found. If the report has a page for company/employer taxes, add it.");
   const ok = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") ? s : "");
   return { payDate: ok(out.payDate), periodFrom: ok(out.periodFrom), periodTo: ok(out.periodTo), people, employerTaxes, benefits: n(out.benefits), fees: n(out.fees), totalGross: n(out.totalGross) || grossSum, totalNet: n(out.totalNet), checks, team: team.filter((t) => t.active).map((t) => ({ uid: t.uid, name: t.name, role: t.role })) };
