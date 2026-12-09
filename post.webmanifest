@@ -1,0 +1,10 @@
+{
+  "name": "BBL Post",
+  "short_name": "BBL Post",
+  "start_url": "app.html?go=post",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12110f",
+  "theme_color": "#12110f",
+  "icons": [{ "src": "post-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

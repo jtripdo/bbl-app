@@ -31,6 +31,7 @@ export function showOwner(canSee){
     <div class="mut small">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</div>
     <div class="small" id="owWx" style="margin-top:4px"></div></div>
     <div style="display:flex;flex-direction:column;gap:6px;flex:none"><button class="btn ghost sm" data-go="dash">All tools</button><button class="btn ghost sm" data-go="shift">Team view</button></div></div>
+  <button class="btn full" data-igquick style="margin:0 0 4px">📸 Post to Instagram</button>
   <div class="sec">Email</div><div id="owMail" class="card"><p class="mut small">Loading…</p></div>
   <div class="sec">Needs you</div><div id="owIss"><p class="mut small">Loading…</p></div>
   <div class="sec">Today</div><div id="owToday"></div>`);
