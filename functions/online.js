@@ -173,6 +173,22 @@ function kitchenFor(e) {
   return /pasta\s*packs|4334\s+s\.?\s+manhattan/i.test(`${e.location || ""} ${e.title || ""}`) ? COUNTER : "";
 }
 
+// Kiosk and register at the Pop Ups location: which kitchen screen gets today's tickets.
+// A pop-up held at Pasta Packs today → the Pasta Packs KDS (same rule as online pre-orders). "" = its own.
+async function kitchenNow(locId, now = Date.now()) {
+  if (locId !== POP_UPS) return "";
+  const { getFirestore } = require("firebase-admin/firestore");
+  const tz = "{{brand.timezone}}";
+  const day = new Date(now).toLocaleDateString("en-CA", { timeZone: tz });
+  const snap = await getFirestore().collection("events").where("date", "==", day).get();
+  const list = snap.docs.map((d) => d.data()).filter((e) => e.popup && e.active !== false);
+  if (!list.length) return "";
+  const p = parts(now, tz), mins = p.h * 60 + p.mi;
+  const m = (t) => { const [h, mi] = String(t || "").split(":").map(Number); return isNaN(h) ? null : h * 60 + (mi || 0); };
+  const live = list.find((e) => { const a = m(e.time), b = m(e.endTime); return a != null && mins >= a - 60 && mins <= (b != null ? b : a + 240) + 30; });
+  return kitchenFor(live || list[0]);
+}
+
 function popupAvailability(loc, events, now = Date.now(), full = {}) {
   const tz = loc.timezone || "{{brand.timezone}}";
   const today = parts(now, tz);
@@ -505,4 +521,4 @@ async function status(orderId, key) {
   };
 }
 
-module.exports = { remember, popupLimited, setPopupLimited, myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
+module.exports = { kitchenNow, remember, popupLimited, setPopupLimited, myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };

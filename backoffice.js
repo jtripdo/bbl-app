@@ -738,16 +738,18 @@ export function showCateringCustomers(){
     <div class="sec">Monthly email</div><div id="cm"><p class="mut small">Loading…</p></div>
     <div class="sec">Customers</div><p class="mut small">Everyone who has ordered catering or gotten a quote (even deleted quotes). Reach out to people who haven't booked in a while. The catering emails we sent each person are listed on their card.</p><div id="cc"><p class="mut">Loading…</p></div>`);
   const ST={new:['Open','warn'],booked:['Booked','good'],lost:['Not booked','mut']};
+  let inqList=[];
   sub(onSnapshot(collection(db,'inquiries'),s=>{
-    const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,40);
+    const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,40);inqList=list;
     $('#inq').innerHTML=list.length?list.map(q=>{const st=ST[q.status]||ST.new;const ask=`Hi ${(q.name||'').split(' ')[0]}, it's Joe from {{brand.name}} about your ${q.type||'event'}${q.date?' on '+dlabel(q.date):''}.`;return `<div class="card"><div class="ih"><b>${esc(q.name)}</b><span class="small ${st[1]}">${st[0]}</span></div>
       <div class="mut small">${q.date?esc(dlabel(q.date))+' · ':''}${q.guests?q.guests+' guests · ':''}${esc(q.type||'')}${q.location?' · '+esc(q.location):''}${q.package&&q.package!=='Not sure yet'?' · '+esc(q.package):''}</div>
       ${q.message?`<div class="small" style="margin-top:6px;white-space:pre-wrap">${esc(q.message)}</div>`:''}
       <div class="mut small" style="margin-top:4px">Asked ${new Date(q.atMs||Date.now()).toLocaleDateString()}${q.followupSent?' · follow-up sent':''}</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(ask)}">Text</a><a class="btn ghost sm" href="tel:${esc(q.phone)}">Call</a>`:''}<a class="btn ghost sm" href="mailto:${esc(q.email)}?subject=${encodeURIComponent('Your {{brand.name}} catering quote')}&body=${encodeURIComponent(ask)}">Email</a>
-      ${q.status!=='booked'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="booked">Booked</button>`:''}${q.status==='new'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="lost">Not booked</button>`:''}</div></div>`;}).join(''):'<p class="mut small">No quote requests yet.</p>';
+      ${q.status!=='booked'?`<button class="btn sm" data-mq="${q.id}">Make a quote</button><button class="btn ghost sm" data-iq="${q.id}" data-s="booked">Booked</button>`:''}${q.status==='new'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="lost">Not booked</button>`:''}</div></div>`;}).join(''):'<p class="mut small">No quote requests yet.</p>';
   }));
-  $('#inq').onclick=e=>{const b=e.target.closest('[data-iq]');if(b)updateDoc(doc(db,'inquiries',b.dataset.iq),{status:b.dataset.s});};
+  $('#inq').onclick=async e=>{const b=e.target.closest('[data-iq]');if(b)updateDoc(doc(db,'inquiries',b.dataset.iq),{status:b.dataset.s});
+    const m=e.target.closest('[data-mq]');if(m){const q=inqList.find(x=>x.id===m.dataset.mq);if(q)(await import('./quotes.js')).quoteFromInquiry(q);}};
   // Customers = everyone who ordered catering or got a quote (deleted quotes too), merged by phone/email.
   // Monthly "order again" email to past catering customers. Nothing sends until someone taps Send.
   const drawCM=async()=>{

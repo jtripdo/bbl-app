@@ -19,10 +19,21 @@ function fulfillmentsDone(order) {
   return f.length > 0 && f.every((x) => CLOSED.includes(x.state));
 }
 
+const isCateringOrder = (order) => !!order && ((order.source && order.source.name === "BBL Catering") || (order.metadata && order.metadata.catering === "1"));
+
 function shouldShow(order) {
   if (!order || !(order.line_items || []).length) return false;
   if (order.metadata && order.metadata.giftcard) return false; // gift card purchases aren't food
   if (order.state === "CANCELED" || order.state === "DRAFT") return false;
+  if (isCateringOrder(order)) {
+    // Catering quotes are often paid days after they're made, so age doesn't count.
+    // A catering order whose pickup is more than MAX_AGE_HOURS past stays off the screen.
+    const f = (order.fulfillments || [])[0] || {};
+    const d = f.pickup_details || f.delivery_details || {};
+    const at = Date.parse(d.pickup_at || d.deliver_at || "");
+    if (at && (Date.now() - at) / 3600000 > MAX_AGE_HOURS) return false;
+    return isPaid(order);
+  }
   const ageHours = (Date.now() - Date.parse(order.created_at)) / 3600000;
   if (!(ageHours <= MAX_AGE_HOURS)) return false;
   return isPaid(order);
@@ -35,8 +46,7 @@ function qtyText(q) {
 
 const CATERING_READY_MIN = Number(process.env.CATERING_READY_MIN || 90);
 function dueFor(order, at) {
-  const cat = (order.source && order.source.name === "BBL Catering") || (order.metadata && order.metadata.catering === "1");
-  if (!cat || !at) return at;
+  if (!isCateringOrder(order) || !at) return at;
   return new Date(Date.parse(at) - CATERING_READY_MIN * 60000).toISOString();
 }
 
@@ -103,4 +113,4 @@ async function syncOrder(db, order, timing = {}) {
   });
 }
 
-module.exports = { syncOrder };
+module.exports = { syncOrder, shouldShow, isCateringOrder, CATERING_READY_MIN };

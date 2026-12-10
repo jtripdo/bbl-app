@@ -47,7 +47,7 @@ export function showQuotes(){
 
 async function newQuote(pre=null,replaces=''){
   const P=pre||{};
-  setView(STYLE+topbar(replaces?'Edit & resend':'New Quote','boquote')+`${P.summary||(P.questions||[]).length?`<div class="card q-ai"><b>From the email</b><p class="small" style="margin:4px 0">${esc(P.summary||'')}</p>
+  setView(STYLE+topbar(replaces?'Edit & resend':'New Quote','boquote')+`${P.summary||(P.questions||[]).length?`<div class="card q-ai"><b>${esc(P.from||'From the email')}</b><p class="small" style="margin:4px 0">${esc(P.summary||'')}</p>
       ${(P.questions||[]).length?`<div class="small"><b>Check with the customer:</b><ul style="margin:4px 0;padding-left:18px">${P.questions.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
       <div class="small mut">Everything below is a draft. Fix anything that's off, then approve.</div></div>`:''}
     ${replaces?'<p class="small mut">Sending this replaces the old quote: its menu and pay link stop working.</p>':''}<div class="card">
@@ -111,6 +111,11 @@ async function newQuote(pre=null,replaces=''){
 function fileData(f){return new Promise((ok,bad)=>{
   if(f.type==='application/pdf'){if(f.size>9e6)return bad(new Error('That PDF is over 9 MB.'));const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>bad(new Error("Couldn't open that PDF."));r.readAsDataURL(f);return;}
   const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const k=Math.min(1,1800/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.85));};i.onerror=()=>bad(new Error("Couldn't open that picture."));i.src=u;});}
+// From a website quote request (Back Office → Catering Customers): same quote builder, filled in.
+export function quoteFromInquiry(q){
+  const notes=[q.type,q.location?'At: '+q.location:'',q.package&&q.package!=='Not sure yet'?'Interested in: '+q.package:'',q.message].filter(Boolean).join('\n').slice(0,400);
+  newQuote({name:q.name||'',email:q.email||'',phone:q.phone||'',date:q.date||'',people:Number(q.guests)||'',notes,from:'From the quote request',summary:`From ${q.name||'their'} quote request${q.date?' for '+q.date:''}. Pick the menu items, then approve.`});
+}
 export function fromEmail(pre){
   setView(STYLE+topbar('Quote from an email','boquote')+`<div class="card"><p class="small mut" style="margin-top:0">Copy the customer's email (from Gmail: open it, press and hold the text, Select All, Copy) and paste it here, or add screenshots. I'll fill in the event details and suggest an order from your catering menu. Nothing is sent until you approve it.</p>
     <textarea id="em" rows="10" placeholder="Paste the customer's email here…" style="width:100%"></textarea>

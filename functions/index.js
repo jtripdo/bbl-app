@@ -161,6 +161,11 @@ exports.kdsBackupSync = onSchedule({ schedule: "every 1 minutes", timeoutSeconds
     } catch (err) {
       logger.error("Backup sync failed", { orderId: order.id, err: err.message });
     }
+    // A missed webhook would also miss the catering event (prep, Events, Catering Customers). Made once, then kept.
+    if (catering.isCatering(order)) {
+      const ev = await db.collection("events").doc(`cat_${order.id}`).get().catch(() => null);
+      if (ev && !ev.exists) await catering.syncEvent(db, order).catch((e) => logger.error("Backup catering event sync failed", { orderId: order.id, err: e.message }));
+    }
   }
 });
 
