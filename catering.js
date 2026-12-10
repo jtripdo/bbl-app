@@ -47,7 +47,7 @@ form.addEventListener("input", (e) => {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
-  if (data.company) return showSent(); // spam bot filled the hidden field
+  if (data.hp_leave_blank_url) return showSent(); // spam bot filled the hidden field (named so browsers never autofill it)
 
   const bad = [];
   for (const el of form.querySelectorAll("[required]")) {

@@ -149,7 +149,7 @@ function tab(t) {
 // "Me" tab: My orders · Rewards · Account
 function drawMe(sub) {
   const segs = [["orders", "My orders"], ["account", "Account"]];
-  app.innerHTML = `<a class="card butter" href="#catering" data-tab="catering" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><span style="font-size:28px">🍽️</span><span style="flex:1"><b class="h h3">catering</b><br><span class="small" style="font-weight:600">No minimum · 15% back as BBL credit</span></span><span style="font-size:22px">›</span></a>
+  app.innerHTML = `<a class="card butter" href="#catering" data-tab="catering" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)"><span style="font-size:28px">🍽️</span><span style="flex:1"><b class="h h3">catering</b><br><span class="small" style="font-weight:600">No minimum · 15% back as BBL credit on $150+</span></span><span style="font-size:22px">›</span></a>
     <div class="seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${k === sub}" class="${k === sub ? "on" : ""}" data-me="${k}">${l}</button>`).join("")}</div><div id="meBody"></div>`;
   ({ orders: drawOrders, account: drawMore })[sub]();
 }
@@ -258,7 +258,7 @@ async function drawHome() {
     <a class="order-cta" href="order.html?app=1"><span class="off" id="ctaOff">${ACC && ACC.appFirstUsed ? (OFFER.ongoingPct ? `${OFFER.ongoingPct}% OFF` : OFFER.doubleActive ? "2× POINTS" : "APP DEALS") : OFFER.firstPct ? `${OFFER.firstPct}% OFF 1ST ORDER` : "APP DEALS"}</span>
       <div class="h h1">order now.</div><div style="font-weight:600;margin-top:6px">Pasta Packs or a pop-up · pickup ASAP or later</div></a>
     <div class="tiles"><a class="tile ink" href="#popups" data-tab="popups" id="hPop"><span class="tiny">NEXT POP-UP</span><b class="h h3">see dates</b><span class="small">Pre-order · directions</span></a>
-      <a class="tile" href="#catering" data-tab="catering"><span class="tiny">CATERING</span><b class="h h3">feed a crowd</b><span class="small">No minimum · 15% back</span></a></div>
+      <a class="tile" href="#catering" data-tab="catering"><span class="tiny">CATERING</span><b class="h h3">feed a crowd</b><span class="small">No minimum · 15% back on $150+</span></a></div>
     <div id="hActive"></div><div id="hBell"></div><div id="hPts"><div class="card mut small">Loading your rewards…</div></div>`;
   loadSpecials();
   bellCard($("hBell"), true);

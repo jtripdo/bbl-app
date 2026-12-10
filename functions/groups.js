@@ -101,6 +101,11 @@ async function checkout(b) {
   const { ref, g } = await getGroup(b.g);
   if (!isAdmin(g, b.a)) throw new GroupError("Only the organizer can check out.");
   if (g.status === "paid") throw new GroupError("This group order is already paid.");
+  // A checkout was started before: if it got paid (organizer closed the tab), say so instead of charging twice.
+  if (g.orderId) {
+    const prev = ((await square("GET", `/orders/${encodeURIComponent(g.orderId)}`).catch(() => null)) || {}).order || {};
+    if (prev.state === "COMPLETED" || (prev.tenders || []).length > 0) { await ref.update({ status: "paid" }); throw new GroupError("This group order is already paid."); }
+  }
   const entries = g.entries || [];
   if (!entries.length) throw new GroupError("No one has added anything yet.");
   const loc = (await online.onlineLocations()).find((l) => l.id === g.locationId);
@@ -137,7 +142,9 @@ async function checkout(b) {
     pre_populated_data: { buyer_phone_number: g.phone },
     payment_note: `BBL Group order - ${g.organizer}`,
   });
-  await ref.update({ status: "checkout", orderId: data.payment_link.order_id });
+  // Only one live checkout link per group: close the old one (unpaid, checked above).
+  if (g.linkId && g.linkId !== data.payment_link.id) await square("DELETE", `/online-checkout/payment-links/${encodeURIComponent(g.linkId)}`).catch(() => {});
+  await ref.update({ status: "checkout", orderId: data.payment_link.order_id, linkId: data.payment_link.id || "" });
   return { url: data.payment_link.url, orderId: data.payment_link.order_id };
 }
 
@@ -153,4 +160,14 @@ async function paid(q) {
   return { paid: isPaid, orderId: g.orderId, orderNumber: String(g.orderId).slice(-4).toUpperCase() };
 }
 
-module.exports = { create, view, add, remove, checkout, paid, GroupError };
+// Square's payment notice (webhook): mark the group paid even if the organizer never came back to the page.
+async function onOrder(order) {
+  const id = order && order.metadata && order.metadata.group;
+  if (!id || !okId(id)) return;
+  const isPaid = order.state === "COMPLETED" || (order.tenders || []).length > 0;
+  if (!isPaid) return;
+  const ref = db().collection("groups").doc(id), s = await ref.get();
+  if (s.exists && s.data().status !== "paid" && s.data().orderId === order.id) await ref.update({ status: "paid", paidAt: Date.now() });
+}
+
+module.exports = { create, view, add, remove, checkout, paid, onOrder, GroupError };

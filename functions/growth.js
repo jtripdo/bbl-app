@@ -49,7 +49,7 @@ async function feedbackNote(b) {
 
 // ---------- catering inquiries ----------
 async function inquiry(b) {
-  if (b.company) return { ok: true }; // spam bot filled the hidden field
+  if (b.hp_leave_blank_url) return { ok: true }; // spam bot filled the hidden field (named so browsers never autofill it; real people autofill "company")
   const d = {
     name: clean(b.name, 80), email: clean(b.email, 120).toLowerCase(), phone: clean(b.phone, 30),
     date: /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || "")) ? b.date : "", guests: Math.max(0, Math.min(100000, parseInt(b.guests, 10) || 0)),

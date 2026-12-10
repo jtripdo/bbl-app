@@ -82,6 +82,7 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
     await require("./thanks").onOrder(order).catch((e) => logger.warn("Team code use not recorded", { orderId, err: e.message }));
     await loyalty.orderConfirmed(order).catch((e) => logger.warn("Order confirmation email skipped", { orderId, err: e.message }));
     await online.countSlot(order).catch((e) => logger.warn("Pickup slot count failed", { orderId, err: e.message }));
+    await require("./groups").onOrder(order).catch((e) => logger.warn("Group order paid mark failed", { orderId, err: e.message }));
     res.status(200).send("ok");
   } catch (err) {
     logger.error("Webhook sync failed", { orderId, err: err.message });
@@ -100,6 +101,14 @@ exports.quoteInbound = onRequest(async (req, res) => {
 exports.kdsAction = onRequest({ cors: true }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   if (!(await rl.allow(req, "kds.action"))) return tooMany(res);
+  // Only the kitchen screen marks orders done. The tracking link shows the order id, so calls must say
+  // they come from the kitchen screen (kds.js sends src:"kds"). Kitchen screens still on the old page
+  // (before it auto-updates) get a short grace period. Real protection would need a device key on each screen.
+  const src = (req.body || {}).src;
+  if (src !== "kds") {
+    if (Date.now() > Date.parse("2026-12-24T00:00:00Z")) return res.status(403).json({ error: "Only the kitchen screen can do that." });
+    logger.warn("kdsAction without src (old kitchen screen?)");
+  }
   const { orderId, action } = req.body || {};
   if (typeof orderId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) {
     return res.status(400).json({ error: "bad orderId" });
@@ -276,9 +285,9 @@ exports.onlineStores = onRequest({ cors: true }, async (req, res) => {
 
 // 8) Online ordering: create the Square checkout page, or check an order.
 exports.onlineCheckout = onRequest({ cors: true }, async (req, res) => {
-  const b = req.method === "GET" ? { action: "status", orderId: req.query.order } : (req.body || {});
+  const b = req.method === "GET" ? { action: "status", orderId: req.query.order, key: req.query.k } : (req.body || {});
   try {
-    if (b.action === "status") return res.json(await online.status(b.orderId));
+    if (b.action === "status") return res.json(await online.status(b.orderId, b.key));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     if (!(await rl.allow(req, "online.checkout"))) return tooMany(res);
     return res.json(await online.checkout(b));
@@ -316,11 +325,11 @@ exports.backOffice = onRequest({ cors: true, timeoutSeconds: 120, memory: "512Mi
 
 // 11) Website catering orders: menu, quote, checkout, status.
 exports.cateringOrder = onRequest({ cors: true }, async (req, res) => {
-  const b = req.method === "GET" ? { action: req.query.action || "menu", orderId: req.query.order, date: req.query.date } : (req.body || {});
+  const b = req.method === "GET" ? { action: req.query.action || "menu", orderId: req.query.order, quoteId: req.query.quote, date: req.query.date } : (req.body || {});
   try {
     if (b.action === "menu") return res.json(await catering.menu());
     if (b.action === "slots") return res.json({ slots: catering.slotsFor(String(b.date || "")) });
-    if (b.action === "status") return res.json(await catering.status(b.orderId));
+    if (b.action === "status") return res.json(await catering.status(b.orderId, b.quoteId));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     if (!(await rl.allow(req, "catering." + String(b.action || "")))) return tooMany(res);
     if (b.action === "quote") return res.json(await catering.quote(b));

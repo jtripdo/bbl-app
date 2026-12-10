@@ -395,7 +395,11 @@ async function checkout(b) {
   if (fromApp) order.source = { name: "BBL App" };
   if (extra.metadata) order.metadata = extra.metadata;
   if (atCounter) order.metadata = { ...(order.metadata || {}), popup: "1" }; // still a pop-up order: double points, pickup-time limits
-  const back = fromApp ? APP_RETURN : `${SITE}?paid=1`;
+  // The return link carries this checkout's key, so the done screen finds the order even when the
+  // browser that comes back from Square isn't the one that started (home-screen app → Safari, Cash App).
+  const ck = /^[A-Za-z0-9_-]{8,64}$/.test(String(b.key || "")) ? String(b.key) : "";
+  const back = (fromApp ? APP_RETURN : `${SITE}?paid=1`) + (ck ? `&k=${ck}` : "");
+  const keep = (orderId) => ck && orderId ? db().collection("checkoutKeys").doc(ck).set({ orderId, atMs: Date.now() }).catch(() => {}) : null;
   if (extra.discounts) order.discounts = extra.discounts;
   if (b.thanksCode) await require("./thanks").apply(order, b.thanksCode, digits, menu, b.cart);
   order.fulfillments[0].pickup_details = {
@@ -407,6 +411,7 @@ async function checkout(b) {
   if (b.giftCode || extra.giftPhone) {
     const r = await require("./giftcards").payOrderOnline(order, b.giftCode ? { code: b.giftCode } : { phone: extra.giftPhone }, b.key, typeof b.sourceId === "string" ? b.sourceId : "", b.tip);
     await remember(r.orderId, digits, orderLoc, fromApp, b.cart, extra);
+    await keep(r.orderId);
     return { url: back, orderId: r.orderId, paidWithGift: r.paidWithGift };
   }
 
@@ -423,6 +428,7 @@ async function checkout(b) {
   });
   const link = data.payment_link;
   await remember(link.order_id, digits, orderLoc, fromApp, b.cart, extra);
+  await keep(link.order_id);
   return { url: link.url, orderId: link.order_id };
 }
 
@@ -470,7 +476,9 @@ async function reorderCart(phone, orderId) {
   return { locationId: s.data().locationId, cart: s.data().cart || [] };
 }
 
-async function status(orderId) {
+async function status(orderId, key) {
+  // Coming back from Square with only the checkout key (?k=): look up which order it made.
+  if (!orderId && /^[A-Za-z0-9_-]{8,64}$/.test(String(key || ""))) { const k = await db().collection("checkoutKeys").doc(String(key)).get(); if (k.exists) orderId = k.data().orderId; }
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(orderId))) throw new kiosk.UserError("Unknown order.");
   const data = await square("GET", `/orders/${encodeURIComponent(orderId)}`);
   const o = data.order || {};
@@ -486,6 +494,7 @@ async function status(orderId) {
     pickupText = sameDay ? `today at ${label(ts, tz)}` : `${dayLabel(ts, tz)} at ${label(ts, tz)}`;
   }
   return {
+    orderId: o.id || orderId,
     paid: o.state === "COMPLETED" || (o.tenders || []).length > 0,
     orderNumber: String(o.id || "").slice(-4).toUpperCase(),
     location: loc.name || "",

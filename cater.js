@@ -264,20 +264,23 @@ $("custEmail").addEventListener("input", () => { const e = $("rewardsBox").query
 
 // ---------- 5. after paying ----------
 async function showPaid() {
-  const last = load("bbl-cater-last", null);
+  // A team quote paid on Square comes back with ?quote=<id>. It isn't a cart started on this page,
+  // so don't touch the saved cart and show the quote's own order.
+  const quote = new URLSearchParams(location.search).get("quote") || "";
+  const last = quote ? { orderId: "", address: "" } : load("bbl-cater-last", null);
   history.replaceState(null, "", location.pathname);
   if (!last) return show("plan");
   show("done");
   $("doneTitle").textContent = "Confirming your payment…";
   for (let i = 0; i < 15; i++) {
     try {
-      const st = await api(`?action=status&order=${encodeURIComponent(last.orderId)}`);
+      const st = await api(quote ? `?action=status&quote=${encodeURIComponent(quote)}` : `?action=status&order=${encodeURIComponent(last.orderId)}`);
       if (st.paid) {
-        save("bbl-cater-cart", []);
+        if (!quote) save("bbl-cater-cart", []);
         $("doneTitle").textContent = st.name ? `Thanks, ${st.name}!` : "Thank you!";
         $("doneOrder").textContent = `Order #${st.orderNumber}`;
         $("doneWhen").textContent = `${st.method === "delivery" ? "Delivery" : "Pickup"} ${st.when}${st.people ? ` · ${st.people} people` : ""}`;
-        $("doneWhere").textContent = st.method === "delivery" ? `To ${last.address}` : "We'll text you if anything changes. Questions? {{brand.phone}}";
+        $("doneWhere").textContent = st.method === "delivery" ? (last.address ? `To ${last.address}` : "Delivered to the address on your order.") : "We'll reach out if anything changes. Questions? {{brand.phone}}";
         return;
       }
     } catch (e) { /* retry */ }

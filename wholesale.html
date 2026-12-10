@@ -245,7 +245,7 @@
         const r = await fetch("https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "wholesale", ...d }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || "Something went wrong. Please call or text us.");
-        f.innerHTML = '<h3 class="h3" style="margin:0">Got it, thank you!</h3><p>We\'ll call or text you within 24 hours to set up your tasting.</p>';
+        f.innerHTML = '<h3 class="h3" style="margin:0">Got it, thank you!</h3><p>We\'ll reach out within 24 hours to set up your tasting.</p>';
       } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = "Request a tasting"; }
     });
   </script>
