@@ -66,6 +66,25 @@ async function searchRecentOrders(minutes) {
   return data.orders || [];
 }
 
+// Completed orders closed since a time, all pages (up to max). Used to catch up prep stock on sales.
+async function searchCompletedSince(sinceIso, max = 1000) {
+  const locs = await getLocations();
+  if (!locs.length) return [];
+  const out = [];
+  let cursor;
+  do {
+    const data = await square("POST", "/orders/search", {
+      location_ids: locs.slice(0, 10).map((l) => l.id),
+      limit: 200,
+      cursor,
+      query: { filter: { state_filter: { states: ["COMPLETED"] }, date_time_filter: { closed_at: { start_at: sinceIso } } }, sort: { sort_field: "CLOSED_AT", sort_order: "ASC" } },
+    });
+    out.push(...(data.orders || []));
+    cursor = data.cursor;
+  } while (cursor && out.length < max);
+  return out;
+}
+
 // Marks an order's pickup/delivery steps as completed in Square.
 // Tries to jump straight to COMPLETED; if Square refuses, steps through
 // RESERVED -> PREPARED -> COMPLETED one at a time.
@@ -133,6 +152,7 @@ module.exports = {
   getLocations,
   locationName,
   searchRecentOrders,
+  searchCompletedSince,
   completeFulfillments,
   verifySignature,
 };

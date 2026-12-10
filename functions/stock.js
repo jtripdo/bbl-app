@@ -6,8 +6,9 @@
 //   3. The prep sheet = par (+ paid catering due before the next prep day) minus on hand. Nothing when covered.
 //   4. Checking a prep task off adds what was made to on hand.
 //   5. Ingredients for that prep (from the item's batch recipe) minus ingredient stock go on the order guide.
-// Switches (settings/stock), off until an owner turns them on:
-//   sales: what sold in Square comes off on hand each morning (by menu item, like the forecast counts it)
+// Switches (settings/stock), on unless an owner turns them off:
+//   sales: each completed Square order takes what it used off on hand right away (webhook + 1-minute backup,
+//          caught up again at 4:30 AM), by menu item, like the forecast counts it. The prep sheet then refreshes.
 //   tossed: tossed food comes off on hand (it always goes on the waste sheet)
 //   ingredients: ingredient stock runs (last shelf count + invoices since − ingredients used in prep since)
 //
@@ -28,7 +29,8 @@ const isMgr = (who) => who && (who.role === "owner" || who.role === "manager");
 async function switches() {
   const s = await db().collection("settings").doc("stock").get();
   const v = s.exists ? s.data() : {};
-  return { seeded: !!v.seeded, sales: !!v.sales, tossed: !!v.tossed, ingredients: !!v.ingredients };
+  // On unless an owner switched them off: on hand should follow sales without anyone counting every day.
+  return { seeded: !!v.seeded, sales: v.sales !== false, tossed: v.tossed !== false, ingredients: v.ingredients !== false, lastFillAt: v.lastFillAt || 0 };
 }
 
 // ---------- Items ----------
@@ -69,7 +71,7 @@ async function seed() {
     batch.set(db().collection("stockItems").doc("par_" + d.id), { name: p.item, unit: p.unit || "", section: p.section || "", par: Object.fromEntries(DAYS.map((x) => [x, par])), prepDays: [], recipeId: "", comp: "",
       onHand: has ? lastPar[d.id] : null, onHandAt: has ? now : null, active: true, order: order++, fromPar: d.id, createdAt: now });
   }
-  batch.set(db().collection("settings").doc("stock"), { seeded: true, seededAt: now, sales: false, tossed: false, ingredients: false }, { merge: true });
+  batch.set(db().collection("settings").doc("stock"), { seeded: true, seededAt: now }, { merge: true });
   await batch.commit();
   // Pars for the plan's items: from the forecast (a starting point to check, not a promise).
   try { const sug = await suggest(); const b2 = db().batch(); for (const [id, par] of Object.entries(sug)) b2.update(db().collection("stockItems").doc(id), { par, parFrom: "forecast" }); await b2.commit(); } catch (e) { /* pars stay 0 until set */ }
@@ -111,7 +113,7 @@ async function cateringDue(from, toExcl, cfg) {
   const use = {};
   for (const d of snap.docs) {
     const e = d.data();
-    if (e.active === false || !e.catering || e.popup || !e.date || e.date >= toExcl) continue;
+    if (e.active === false || !e.catering || e.popup || !e.date || e.date >= toExcl || e.completedAt) continue; // made and gone: already off on hand
     for (const it of pp.cateringItems(e)) for (const [c, n] of Object.entries(pp.build(cfg, it.name, it.size))) use[c] = (use[c] || 0) + n * it.qty;
   }
   return use;
@@ -264,29 +266,59 @@ async function orderNeeds() {
   return { ingredients, countDate, running, noRecipe };
 }
 
-// ---------- Nightly: what sold comes off (switch) ----------
-async function salesOff(date) {
+// ---------- Sales come off on hand, order by order (switch) ----------
+// Each completed Square order (counter, kiosk, online, pop-ups, catering) takes what it used off on hand.
+// Safe to run more than once for the same order. An item counted after the order was closed is skipped:
+// the count already reflects it.
+async function fromOrder(order) {
+  if (!order || !order.id || order.state !== "COMPLETED") return { skipped: "not completed" };
   const sw = await switches(); if (!sw.sales) return { skipped: "off" };
+  const done = db().collection("stockOrders").doc(order.id);
+  if ((await done.get()).exists) return { skipped: "done" };
   const bo = require("./backoffice");
   const cfg = await pp.settings();
-  const r = await bo.sales(date, date);
   const use = {};
-  for (const it of r.items || []) for (const [c, n] of Object.entries(pp.build(cfg, it.name, it.size))) use[c] = (use[c] || 0) + n * (Number(it.qty) || 0);
-  const items = await itemsNow(), sys = { name: "Sales " + date, uid: "" };
-  const out = {};
+  for (const li of bo.orderParts(order).lines) {
+    const size = li.variation_name && li.variation_name !== "Regular" ? li.variation_name : "";
+    for (const [c, n] of Object.entries(pp.build(cfg, li.name || "", size))) use[c] = (use[c] || 0) + n * (Number(li.quantity) || 0);
+  }
+  const closed = Date.parse(order.closed_at || order.updated_at || "") || Date.now();
+  const items = await itemsNow(), sys = { name: "Sale", uid: "" }, out = {};
   for (const it of items) {
     if (!it.comp || !use[it.comp] || it.onHand == null) continue;
-    const q = Math.round(use[it.comp]);
-    await move(it.id, "sold", -q, sys, { ref: date }, null, `sold_${date}_${it.id}`);
-    out[it.name] = q;
+    if ((it.countedAt || 0) > closed) continue;
+    const q = Math.round(use[it.comp] * 100) / 100;
+    await move(it.id, "sold", -q, sys, { ref: order.id }, null, `sold_${order.id}_${it.id}`);
+    out[it.id] = q;
   }
-  return out;
+  await done.set({ atMs: Date.now(), closedAt: closed, use: out });
+  // The prep sheets refresh within a minute (the backup sync runs fillIfPending), keeping Square's webhook fast.
+  if (Object.keys(out).length) await db().collection("settings").doc("stock").set({ pendingFill: true }, { merge: true });
+  return { ok: true, used: out };
 }
 
-// 4:30 AM: take off yesterday's sales (if on), then fill today's and tomorrow's prep sheets.
+// Every minute (backup sync): if sales changed on hand since the last refresh, refresh the prep sheets.
+async function fillIfPending() {
+  const s = await db().collection("settings").doc("stock").get(); const v = s.exists ? s.data() : {};
+  if (!v.pendingFill) return false;
+  await db().collection("settings").doc("stock").set({ lastFillAt: Date.now(), pendingFill: false }, { merge: true });
+  await fillAhead();
+  return true;
+}
+
+// Catch-up: every completed order from the last 26 hours (anything the webhook and backup missed).
+async function salesCatchUp() {
+  const sw = await switches(); if (!sw.sales) return { skipped: "off" };
+  const orders = await require("./square").searchCompletedSince(new Date(Date.now() - 26 * 3600000).toISOString());
+  let n = 0;
+  for (const o of orders) { const r = await fromOrder(o).catch(() => null); if (r && r.ok) n++; }
+  return { orders: orders.length, applied: n };
+}
+
+// 4:30 AM: catch up on sales, then fill today's and tomorrow's prep sheets.
 async function daily() {
   await seed();
-  try { await salesOff(pp.addDays(pp.todayKey(), -1)); } catch (e) { /* sales off is best effort; the count fixes it */ }
+  try { await salesCatchUp(); } catch (e) { /* best effort; the webhook already took most sales off */ }
   await fillAhead();
 }
 
@@ -411,4 +443,4 @@ async function handle(b, who) {
   throw new StockError("Unknown action.");
 }
 
-module.exports = { handle, STOCK_ACTIONS, StockError, daily, fillAhead, fillDay, needsFor, orderNeeds, salesOff, seed, suggest, switches };
+module.exports = { handle, STOCK_ACTIONS, StockError, daily, fillAhead, fillDay, needsFor, orderNeeds, fromOrder, salesCatchUp, fillIfPending, seed, suggest, switches };

@@ -83,6 +83,7 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
     await loyalty.orderConfirmed(order).catch((e) => logger.warn("Order confirmation email skipped", { orderId, err: e.message }));
     await online.countSlot(order).catch((e) => logger.warn("Pickup slot count failed", { orderId, err: e.message }));
     await require("./groups").onOrder(order).catch((e) => logger.warn("Group order paid mark failed", { orderId, err: e.message }));
+    await stock.fromOrder(order).catch((e) => logger.warn("Prep stock sale not taken off", { orderId, err: e.message }));
     res.status(200).send("ok");
   } catch (err) {
     logger.error("Webhook sync failed", { orderId, err: err.message });
@@ -166,7 +167,10 @@ exports.kdsBackupSync = onSchedule({ schedule: "every 1 minutes", timeoutSeconds
       const ev = await db.collection("events").doc(`cat_${order.id}`).get().catch(() => null);
       if (ev && !ev.exists) await catering.syncEvent(db, order).catch((e) => logger.error("Backup catering event sync failed", { orderId: order.id, err: e.message }));
     }
+    // A missed webhook would also miss taking the sale off prep on hand (safe to repeat).
+    if (order.state === "COMPLETED") await stock.fromOrder(order).catch((e) => logger.warn("Backup prep stock sale failed", { orderId: order.id, err: e.message }));
   }
+  await stock.fillIfPending().catch((e) => logger.warn("Prep sheet refresh failed", { err: e.message }));
 });
 
 // 5) Kiosk: menu for one location.

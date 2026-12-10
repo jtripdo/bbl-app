@@ -97,7 +97,7 @@ def fake_api(url, body):
         items = [{"id": "biscuit", "name": "Biscuits", "unit": "biscuits", "par": {str(d): 150 for d in range(7)}, "prepDays": [4], "recipeId": "", "comp": "biscuit", "onHand": 40, "onHandAt": FIXED_MS - 3600000},
                  {"id": "egg", "name": "Eggs", "unit": "portions", "par": {str(d): 60 for d in range(7)}, "prepDays": [3], "recipeId": "", "comp": "egg", "onHand": 24, "onHandAt": FIXED_MS - 3600000},
                  {"id": "par_p2", "name": "Sausage gravy", "unit": "qt", "par": {str(d): 4 for d in range(7)}, "prepDays": [], "recipeId": "", "comp": "", "onHand": 1, "onHandAt": FIXED_MS - 7200000}]
-        return {"items": items, "switches": {"sales": False, "tossed": False, "ingredients": False}, "prepDay": DEMO_DAY.isoformat(),
+        return {"items": items, "switches": {"sales": True, "tossed": True, "ingredients": True}, "prepDay": DEMO_DAY.isoformat(),
                 "today": {"date": DEMO_DAY.isoformat(), "needs": [{"itemId": "biscuit", "name": "Biscuits", "unit": "biscuits", "need": 110, "batches": 2, "catering": 0}, {"itemId": "egg", "name": "Eggs", "unit": "portions", "need": 36, "batches": 0, "catering": 0}, {"itemId": "par_p2", "name": "Sausage gravy", "unit": "qt", "need": 3, "batches": 0, "catering": 0}], "unset": []},
                 "tomorrow": {"date": (DEMO_DAY + timedelta(days=1)).isoformat(), "needs": [], "unset": []}, "batches": [], "comps": []}
     if a == "stockOrder": return {"ingredients": [], "running": False, "noRecipe": []}

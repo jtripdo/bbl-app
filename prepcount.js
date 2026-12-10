@@ -43,7 +43,7 @@ export function showPrepCount(canSee = () => false){
       <td class="r"><input type="number" inputmode="decimal" min="0" step="any" data-c="${i.id}" value="${esc(vals[i.id] ?? '')}" placeholder="${i.onHand == null ? '?' : i.onHand}"></td>
       <td class="r"><input type="number" inputmode="decimal" min="0" step="any" data-t="${i.id}" value="${esc(toss[i.id] ?? '')}" placeholder="0"></td></tr>`).join('');
     const items = `<div class="sec">Prepped items</div><div class="card">
-      ${unset.length ? `<p class="small" style="margin-top:0"><span class="warn">Enter on hand once for each item.</span> After that, checking off prep adds to it. Fix a number any time it's off.</p>` : `${r.switches.sales ? `<p class="small mut" style="margin-top:0">On hand keeps itself current: checking off prep adds to it, and what sells comes off each morning. Only type a number if it's off.</p>` : `<p class="small" style="margin-top:0"><span class="warn">Count before each prep.</span> Checking off prep adds to on hand, but what sells isn't taken off yet${S.role === 'owner' ? ' (switch it on below)' : ''}, so type what you really have.</p>`}`}
+      ${unset.length ? `<p class="small" style="margin-top:0"><span class="warn">Enter on hand once for each item.</span> After that, checking off prep adds to it. Fix a number any time it's off.</p>` : `${r.switches.sales ? `<p class="small mut" style="margin-top:0">On hand keeps itself current: checking off prep adds to it, and every sale takes off what it used. No daily count needed. Only type a number if something's off.</p>` : `<p class="small" style="margin-top:0"><span class="warn">Count before each prep.</span> Checking off prep adds to on hand, but what sells isn't taken off yet${S.role === 'owner' ? ' (switch it on below)' : ''}, so type what you really have.</p>`}`}
       <table class="ct-t"><tr><th></th><th class="r">Actual</th><th class="r">Tossing</th></tr>${rows || '<tr><td colspan="3" class="mut">No prepped items yet.</td></tr>'}</table>
       <label class="small mut" style="display:block;margin-top:8px">Why is it getting tossed? (only if tossing)</label>
       <select id="pcWhy" style="width:100%"><option value="">Pick one</option><option>Past use-by date</option><option>Made too much</option><option>Burnt or messed up</option><option>Dropped or contaminated</option><option>Other</option></select>
@@ -87,9 +87,9 @@ export function showPrepCount(canSee = () => false){
   function switchesHtml(){
     const sw = r.switches;
     const row = (k, t, d) => `<label class="ib" style="gap:10px;align-items:flex-start;margin:8px 0"><input type="checkbox" data-sw="${k}"${sw[k] ? ' checked' : ''} style="width:22px;height:22px;flex:none"><span><b>${t}</b><div class="small mut">${d}</div></span></label>`;
-    return `<details class="add"><summary>Keep on hand current automatically (owners)</summary><div>
-      <p class="small mut">Prep checked off always adds to on hand. These take things away so nobody has to recount every day.</p>
-      ${row('sales', 'Sales take away', 'Each morning, what sold yesterday in Square comes off, using each menu item (a s.e.c. uses 1 biscuit, 1 egg, 1 sausage).')}
+    return `<details class="add"><summary>Automatic on hand (owners)</summary><div>
+      <p class="small mut">These are on, so nobody has to count every day: prep checked off adds, sales and tossed food take away. Switch one off only if it's giving wrong numbers.</p>
+      ${row('sales', 'Sales take away', 'Every Square sale (counter, kiosk, online, pop-ups, catering) takes what it used off on hand as it happens, by menu item (a s.e.c. uses 1 biscuit, 1 egg, 1 sausage). The prep sheet follows.')}
       ${row('tossed', 'Tossed takes away', 'Tossed food comes off on hand (it always goes on the waste sheet).')}
       ${row('ingredients', 'Ingredients run too', 'Ingredient stock = last shelf count, plus invoices since, minus what prep used (from batch recipes).')}
       <p id="swMsg" class="small"></p></div></details>`;
