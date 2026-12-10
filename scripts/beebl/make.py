@@ -63,7 +63,7 @@ def seed():
             {"id": "p3", "section": "Dry storage", "item": "Flour", "unit": "bag", "par": 5, "active": True, "at": at(2)}],
         "boProducts": [
             {"id": "b1", "name": "Buttermilk", "vendor": "Dairy Co", "unit": "gal", "par": 6, "lastPrice": 5.2},
-            {"id": "b2", "name": "Butter", "vendor": "Dairy Co", "unit": "lb", "par": 30, "lastPrice": 4.1},
+            {"id": "b2", "name": "Butter", "vendor": "Dairy Co", "unit": "lb", "par": 30, "lastPrice": 4.1, "packName": "case", "packQty": 36, "packUnit": "lb"},
             {"id": "b3", "name": "Biscuit flour", "vendor": "Dry Goods Co", "unit": "bag", "par": 6, "lastPrice": 18}],
         "boCounts": [{"id": "k1", "date": ds(t), "by": "Sam", "lines": [{"productId": "b1", "qty": 2}, {"productId": "b2", "qty": 12}, {"productId": "b3", "qty": 5}]}],
         "boVendors": [],
