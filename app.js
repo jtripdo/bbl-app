@@ -101,7 +101,8 @@ function go(v,arg,title){
   if(HUBS[v]){S.home='dash';if(seeTile(v))showHub(v);else showDash();return;}
   if(v!=='dash'&&!canSee(PAGE_OF[v]||v)){showDash();return;}
   // Back goes to Back Office when a page was opened from there, else to its section (hub).
-  S.home=(from==='bo'||from==='backoffice')&&v!=='dash'?'bo':HUB_OF[v]||((from==='shift'||from==='owner')&&v!=='dash'?from:'dash');
+  // Back returns to where a page was opened from: My Shift / Owner home / Back Office first, else the page's section (hub).
+  S.home=v==='dash'?'dash':(from==='bo'||from==='backoffice')?'bo':(from==='shift'||from==='owner')?from:HUB_OF[v]||'dash';
   hideQuickBar(v==='station');
   const views={
     dash:showDash,shift:()=>showShift(canSee),owner:()=>showOwner(canSee),today:showToday,people:showPeople,par:()=>showPrepCount(seePage),parhist:showParHist,
@@ -162,6 +163,9 @@ onAuthStateChanged(auth,async user=>{
   mountQuickBar(seePage,go);
   // The "BBL Post" home screen icon (post.html) opens straight into a new Instagram post.
   if(jump==='post'){try{history.replaceState(null,'',location.pathname);}catch(e){}go(S.role==='owner'?'owner':'shift');if(canSee('marketing'))showPostMaker();return;}
-  go((qs.get('gbp')||qs.get('ig'))?'website':S.role==='owner'?'owner':'shift');
+  const home=S.role==='owner'?'owner':'shift';
+  // Phone alert links (?go=<page>&arg=<id>): open that page if this person can see it; Back goes to their home.
+  if(jump&&/^[a-z0-9]{2,24}$/.test(jump)&&jump!==home&&seePage(jump)){try{history.replaceState(null,'',location.pathname);}catch(e){}go(home);go(jump,qs.get('arg')||undefined);return;}
+  go((qs.get('gbp')||qs.get('ig'))?'website':home);
 });
 // END

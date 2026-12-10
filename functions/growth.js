@@ -153,7 +153,7 @@ function weeklyHtml(r) {
     ${row("Net sales", $(r.net), r.prev != null ? `${r.net >= r.prev ? "▲" : "▼"} ${pct(Math.abs(r.net - r.prev), r.prev || 1)} vs the week before (${$(r.prev)})` : "")}
     ${row("Orders", r.orders, r.orders ? `avg ${$(r.net / r.orders)}` : "")}
     ${r.best && r.best.sales ? row("Best day", short(r.best.date || r.best.day || r.start), $(r.best.sales)) : ""}
-    ${row("Labor", r.lab.error ? "—" : $(r.laborCents), r.lab.error ? "Couldn't read Square time clock" : `${r.lab.hours} hrs · ${pct(r.laborCents, r.net)} of sales`)}
+    ${row("Labor", r.lab.error ? "—" : $(r.laborCents), r.lab.error ? "Couldn't read the time clock" : `${r.lab.hours} hrs · ${pct(r.laborCents, r.net)} of sales`)}
     ${row("Purchases (invoices)", $(r.purchases), `${pct(r.purchases, r.net)} of sales`)}
     ${row("Prime cost", pct(r.laborCents + r.purchases, r.net), "labor + purchases")}
     ${row("Catering inquiries", r.inquiries)}

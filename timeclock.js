@@ -16,7 +16,7 @@ let tick=null;
 function geo(){return new Promise(ok=>{if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>ok(null),{enableHighAccuracy:true,timeout:8000,maximumAge:30000});});}
 
 export async function showTimeClock(){
-  setView(topbar('Time Clock','dash')+`<div id="tcMe"><p class="mut">Loading…</p></div>${mgr()?`<div id="tcBoard"></div>`:''}`);
+  setView(topbar('Time Clock')+`<div id="tcMe"><p class="mut">Loading…</p></div>${mgr()?`<div id="tcBoard"></div>`:''}`);
   await drawMe();
   if(mgr())drawBoard();
 }

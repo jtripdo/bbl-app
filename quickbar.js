@@ -1,4 +1,4 @@
-// Bottom quick bar (team app): Today · Labels · Recipes · Prep · Order guide · Search.
+// Bottom quick bar (team app): My Shift (Home for owners) · Labels · Recipes · Prep · Order guide · Search.
 // Always one tap away on every screen. Buttons a person can't open are left off.
 // Search looks across app pages, recipes and how-to cards, checklist and prep items,
 // label items, events and (managers) order-guide products.
@@ -33,7 +33,7 @@ export function mountQuickBar(canSee, go){
   document.body.appendChild(bar);
   document.body.classList.add('has-qbar');
   function draw(){
-    const b = [[HOME(),'🏠','Today'],['labels','🏷️','Labels'],['training','📖','Recipes'],['prep','🔪','Prep'],['events','📅','Events'],['boorder','📦','Order']].filter(x => x[0]===HOME() || canSee(x[0]));
+    const b = [[HOME(),'🏠',S.role==='owner'?'Home':'My Shift'],['labels','🏷️','Labels'],['training','📖','Recipes'],['prep','🔪','Prep'],['events','📅','Events'],['boorder','📦','Order']].filter(x => x[0]===HOME() || canSee(x[0]));
     document.getElementById('qbar').innerHTML = b.map(x => `<button data-go="${x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('') + `<button id="qbSearch"><span>🔍</span>Search</button>`;
   }
   draw();

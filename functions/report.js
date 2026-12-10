@@ -38,6 +38,32 @@ async function notBumped(nowMs = Date.now()) {
     .map((t) => ({ label: t.label || "", customer: t.customer || "", source: t.source || "", where: t.locationName || "", createdAt: t.createdAt || "" }));
 }
 
+// What got missed today: checklist lines and prep lines left unchecked, fridges/freezers with no temp
+// logged today (or out of range at the last check), and anyone still clocked in.
+async function missed(day) {
+  const lists = [["opening", "Opening"], ["closing", "Closing"], ["cleaning", "Cleaning"], ["prep_" + day, "Prep sheet"]];
+  const [items, checks, units, logs, open] = await Promise.all([
+    db().collection("listItems").where("scope", "in", lists.map((l) => l[0])).get(),
+    db().collection("checks").where("key", "in", lists.map((l) => l[0] + "|" + day)).get(),
+    db().collection("tempUnits").get(),
+    db().collection("tempLogs").where("day", "==", day).get(),
+    db().collection("punches").where("out", "==", null).get(),
+  ]);
+  const done = new Set(checks.docs.map((d) => d.data().key + "#" + d.data().itemId));
+  const its = items.docs.map((d) => ({ id: d.id, ...d.data() })).filter((i) => i.active !== false);
+  const left = lists.map(([scope, name]) => {
+    const all = its.filter((i) => i.scope === scope), l = all.filter((i) => !done.has(scope + "|" + day + "#" + i.id));
+    return { name, total: all.length, left: l.length, items: l.slice(0, 4).map((i) => String(i.text || "").slice(0, 60)) };
+  }).filter((x) => x.total && x.left);
+  const last = {};
+  logs.docs.map((d) => d.data()).forEach((l) => { if (!last[l.unitId] || l.at > last[l.unitId].at) last[l.unitId] = l; });
+  const us = units.docs.map((d) => ({ id: d.id, ...d.data() })).filter((u) => u.active !== false);
+  const noTemp = us.filter((u) => !last[u.id]).map((u) => u.name);
+  const badTemp = us.filter((u) => last[u.id] && last[u.id].ok === false).map((u) => `${u.name} (${last[u.id].temp}°)`);
+  const clockedIn = open.docs.map((d) => d.data()).filter((p) => !p.deleted).map((p) => String(p.name || "Someone").split(" ")[0]);
+  return { left, noTemp, badTemp, clockedIn };
+}
+
 async function build(day) {
   const lastWeek = addDays(day, -7);
   const tomorrow = addDays(day, 1);
@@ -53,6 +79,7 @@ async function build(day) {
     db().collection("events").where("date", "==", tomorrow).get(),
     notBumped().catch(() => []),
   ]);
+  const miss = await missed(day).catch(() => null);
   const net = s.days.reduce((a, d) => a + d.sales, 0);
   const orders = s.days.reduce((a, d) => a + d.orders, 0);
   const prev = sPrev ? sPrev.days.reduce((a, d) => a + d.sales, 0) : null;
@@ -63,7 +90,18 @@ async function build(day) {
   const outNow = e86.docs.map((d) => d.data()).filter((e) => !e.until || e.until > Date.now());
   const newMembers = members.docs.filter((d) => { const j = d.data().joinedAt; return j && localDay(j.toMillis ? j.toMillis() : j) === day; }).length;
   const tmr = events.docs.map((d) => d.data()).filter((e) => e.active !== false).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  return { day, net, orders, prev, top: s.items.slice(0, 5).map((it) => ({ ...it, name: it.size ? it.name + " · " + it.size : it.name })), lab, laborCents, purchases, waste, outNow, newMembers, tmr, tomorrow, open };
+  return { day, net, orders, prev, top: s.items.slice(0, 5).map((it) => ({ ...it, name: it.size ? it.name + " · " + it.size : it.name })), lab, laborCents, purchases, waste, outNow, newMembers, tmr, tomorrow, open, miss };
+}
+
+function missedHtml(m) {
+  if (!m) return "";
+  const lines = [
+    ...m.left.map((l) => `<b>${mail.esc(l.name)}:</b> ${l.left} of ${l.total} not done${l.items.length ? ` (${l.items.map(mail.esc).join(", ")}${l.left > l.items.length ? ", …" : ""})` : ""}`),
+    m.noTemp.length ? `<b>No temp logged today:</b> ${m.noTemp.map(mail.esc).join(", ")}` : "",
+    m.badTemp.length ? `<b>Out of range at last check:</b> ${m.badTemp.map(mail.esc).join(", ")}` : "",
+    m.clockedIn.length ? `<b>Still clocked in:</b> ${m.clockedIn.map(mail.esc).join(", ")}` : "",
+  ].filter(Boolean);
+  return `<h3 style="margin:18px 0 6px;font-size:15px">Missed today</h3><p style="margin:0">${lines.length ? lines.join("<br>") : "Nothing missed. Checklists done, temps logged, everyone clocked out ✓"}</p>`;
 }
 
 function html(r) {
@@ -73,10 +111,11 @@ function html(r) {
   return `<table width="100%" style="border-collapse:collapse;font-size:15px">
     ${row("Net sales", $(r.net), vs)}
     ${row("Orders", r.orders, r.orders ? `avg ${$(r.net / r.orders)}` : "")}
-    ${row("Labor", r.lab.error ? "—" : $(r.laborCents), r.lab.error ? "Couldn't read Square time clock" : `${r.lab.hours} hrs · ${pct(r.laborCents, r.net)} of sales${r.lab.open ? ` · ${r.lab.open} still clocked in` : ""}${r.lab.missingRates ? ` · ${r.lab.missingRates} shift(s) without a pay rate` : ""}`)}
+    ${row("Labor", r.lab.error ? "—" : $(r.laborCents), r.lab.error ? "Couldn't read the time clock" : `${r.lab.hours} hrs · ${pct(r.laborCents, r.net)} of sales${r.lab.open ? ` · ${r.lab.open} still clocked in` : ""}${r.lab.missingRates ? ` · ${r.lab.missingRates} shift(s) without a pay rate` : ""}`)}
     ${row("Purchases (invoices)", $(r.purchases))}
     ${row("Labor + purchases", prime, "of sales today (rough prime cost)")}
   </table>
+  ${missedHtml(r.miss)}
   ${r.top.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Top sellers</h3><p style="margin:0">${r.top.map((i) => `${i.qty}× ${mail.esc(i.name)}`).join("<br>")}</p>` : ""}
   <h3 style="margin:18px 0 6px;font-size:15px">Waste</h3><p style="margin:0">${r.waste.length ? r.waste.map((w) => mail.esc(w.name) + (w.amount ? ` (${mail.esc(w.amount)})` : "")).join(", ") : "Nothing tossed 🎉"}</p>
   ${r.outNow.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Still 86'd</h3><p style="margin:0">${r.outNow.map((e) => mail.esc(e.name)).join(", ")}</p>` : ""}
