@@ -40,6 +40,7 @@ import {showShift} from './shift.js';
 import {showOwner} from './owner.js';
 import {showPostMaker} from './igpost.js';
 import {showPrepPlan} from './prepplan.js';
+import {showPrepCount} from './prepcount.js';
 import {mountQuickBar,hideQuickBar} from './quickbar.js';
 import {watchAlerts} from './alerts.js';
 import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showRecipeForm,showCount,showPL,showNumbersHelp} from './backoffice.js';
@@ -105,8 +106,8 @@ function go(v,arg,title){
     closing:()=>showList('closing','Closing Checklist',{note:'This list resets every day.'}),
     cleaning:()=>showList('cleaning','Cleaning List',{note:'This list resets every day.'}),
     prep:()=>{showList('prep_'+today(),'Prep Sheet',{ph:'Add a prep task (e.g. 4 lb butter, cubed)',note:'This list is just for today. Tomorrow starts fresh.'});
-      if(canSee('prepplan')){const top=document.querySelector('#view .top');if(top)top.insertAdjacentHTML('afterend','<button class="btn ghost full" data-go="prepplan" style="margin:4px 0 10px">📊 Prep plan: this week from past sales</button>');}},
-    prepplan:showPrepPlan,
+      {const top=document.querySelector('#view .top');if(top)top.insertAdjacentHTML('afterend','<div style="display:flex;gap:8px;margin:4px 0 10px"><button class="btn ghost" data-go="prepcount" style="flex:1">📋 Prep on hand</button>'+(canSee('prepplan')?'<button class="btn ghost" data-go="prepplan" style="flex:1">📊 Prep plan</button>':'')+'</div>');}},
+    prepplan:showPrepPlan,prepcount:showPrepCount,
     chat:showChat,needs:showNeeds,events:showEvents,mode:showMode,
     backoffice:showBO,bo:showBO,boinv:showInvoices,boinvnew:()=>showInvoiceForm(arg),boprod:showProducts,borec:showRecipeCosts,bopay:showPayroll,bobills:showBills,bosales:showOtherSales,bostmt:showStatement,bodefs:showNumbersHelp,borecedit:()=>showRecipeForm(arg),bocount:showCount,bopl:showPL,boorder:showOrderGuide,bocater:showCateringCustomers,boquote:showQuotes,bopop:showPopupProfit,bofb:showFeedback,boforecast:showForecast,labels:showLabels,prepitems:showPrepItems,loyalty:showLoyalty,eightysix:showEightySix,temps:showTemps,handoff:showHandoff,website:showWebsite,boardset:showBoardSettings,gifts:showGifts,training:showTraining,alerts:showPhoneAlerts,
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
