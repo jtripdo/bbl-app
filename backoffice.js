@@ -1,4 +1,6 @@
-// Back Office: invoices, product prices, recipe costing, inventory counts, food cost & P&L.
+// Back Office: the brain of the app. Grouped by what the info is about:
+//   Food & Inventory (products, invoices, recipes, counts, order guide, prep plan), Sales & Money, Customers, Reports & Settings.
+// The Prep section (count → prep sheet → order guide) reads and writes the Food & Inventory numbers.
 // Data lives in Firestore (boProducts, boPrices, boInvoices, boRecipes, boCounts).
 // Square sales and menu come from the backOffice server function.
 import {recipeCardHtml,STYLE as CARD_STYLE} from './training.js';
@@ -133,8 +135,16 @@ export function showBO(){
     <div class="bo-kpi"><span class="mut small">Purchases ÷ sales</span><b id="k3">…</b></div>
     <div class="bo-kpi"><span class="mut small">Inventory on hand</span><b id="k4">…</b></div>
   </div>
-  <div style="margin-top:6px"><div class="sec">Buying</div><div class="grid"><button class="tile" data-go="boinv">Invoices</button><button class="tile" data-go="boprod">Products &amp; Prices</button><button class="tile" data-go="bocount">Inventory Count</button><button class="tile" data-go="boorder">Order Guide</button></div><div class="sec">Food cost</div><div class="grid"><button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="bopop">Pop-up Profit</button></div><div class="sec">Money</div><div class="grid"><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bosales">Other sales</button><button class="tile" data-go="bopay">Payroll</button><button class="tile" data-go="bodefs">How numbers work</button></div><div class="sec">Catering</div><div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button></div></div>
-  <div class="sec">Price alerts</div><div id="alerts"><p class="mut small">Loading…</p></div>
+  <p class="mut small" style="margin:10px 0 0">The brain of the app. Everything it knows lives here, grouped by what it's about. Prep, the order guide and the owner emails all read from these.</p>
+  <div class="sec">Food &amp; Inventory</div><p class="mut small" style="margin:-4px 0 8px">What we buy, what we make, what we have, what to order.</p>
+  <div class="grid"><button class="tile" data-go="boprod">Products &amp; Prices</button><button class="tile" data-go="boinv">Invoices</button><button class="tile" data-go="borec">Recipes &amp; Costing</button><button class="tile" data-go="prepcount">Count On Hand</button><button class="tile" data-go="boorder">Order Guide</button><button class="tile" data-go="prepplan">Prep Plan</button></div>
+  <details class="card" style="margin-top:8px"><summary><b>Price alerts</b> <span class="mut small">from your latest invoices</span></summary><div id="alerts"><p class="mut small">Loading…</p></div></details>
+  <div class="sec">Sales &amp; Money</div><p class="mut small" style="margin:-4px 0 8px">What came in, what went out.</p>
+  <div class="grid"><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bosales">Other sales</button><button class="tile" data-go="bopay">Payroll</button></div>
+  <div class="sec">Customers</div><p class="mut small" style="margin:-4px 0 8px">Who buys from us and how it went.</p>
+  <div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button><button class="tile" data-go="bopop">Pop-up Profit</button><button class="tile" data-go="bofb">Customer Feedback</button></div>
+  <div class="sec">Reports &amp; Settings</div>
+  <div class="grid"><button class="tile" data-go="bodefs">How numbers work</button></div>
   ${S.role==='owner'?`<details class="add" id="rep"><summary>✉️ Owner emails (nightly + Monday)</summary><div>
     <p class="mut small"><b>Every night at 10 PM:</b> sales vs last week, labor, purchases, prime cost, top sellers, waste, what's 86'd, new Rewards members, and tomorrow's events.<br><b>Mondays at 8 AM:</b> last week's sales, labor, purchases, prime cost, top sellers, catering inquiries and what's coming up this week.</p>
     <input id="repTo" placeholder="Email addresses (comma separated)" maxlength="200">
@@ -669,7 +679,7 @@ const r1=n=>Math.round(n*10)/10;
 const showAmt=(p,amt)=>{const pk=inPacks(p,amt);return pk===null?`${r2(amt)}`:`${r1(pk)}`;};
 const buyUnit=p=>{const k=packOf(p);return k?`${k.name} (${k.qty} ${k.unit})`:(p.unit||'units');};
 export function showOrderGuide(){
-  setView(STYLE+topbar('Order Guide','bo')+`<p class="mut small">Shown the way you buy: by the case, bag or box, rounded up to whole ones. Tap "how do you buy it?" under an item to set its pack. Par and Have are in the same packs. It also adds what this week's Prep plan needs (marked "for prep"). Tap a par to change it.</p><div id="og"><p class="mut">Loading…</p></div>`);
+  setView(STYLE+topbar('Order Guide')+`<button class="btn ghost sm full" data-go="prepcount" style="margin:0 0 8px">1. Count on hand first (shelf stock)</button><p class="mut small">Step 3 of prep. Shown the way you buy: by the case, bag or box, rounded up to whole ones. Tap "how do you buy it?" under an item to set its pack. Par and Have are in the same packs. It also adds what this week's Prep plan needs (marked "for prep"). Tap a par to change it.</p><div id="og"><p class="mut">Loading…</p></div>`);
   let prods=[],count=null,vendors={},plan={};
   // This week's prep plan: ingredients it says to order (from Recipes & Costing), on top of pars.
   growthApi('prepPlan',{}).then(p=>{plan={};(p.ingredients||[]).forEach(g=>{if(g.short>0)plan[g.productId]=g.short;});draw();}).catch(()=>{});
@@ -677,7 +687,7 @@ export function showOrderGuide(){
   const draw=()=>{
     const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});
     const g={};prods.forEach(p=>{const v=p.vendor||'No vendor';(g[v]=g[v]||[]).push(p);});
-    const head=count?`<div class="card"><b>Based on the count from ${esc(dlabel(count.date))}</b><div class="mut small">by ${esc(count.by||'')} · do a new count in Inventory Count for a fresh order</div></div>`:'<div class="card"><b>No inventory count yet.</b><div class="mut small">Do one in Back Office → Inventory Count. Until then, order amounts assume nothing on hand.</div></div>';
+    const head=count?`<div class="card"><b>Based on the count from ${esc(dlabel(count.date))}</b><div class="mut small">by ${esc(count.by||'')} · do a new count in Count On Hand → Shelf stock for a fresh order</div></div>`:'<div class="card"><b>No inventory count yet.</b><div class="mut small">Do one in Prep → Count On Hand → Shelf stock. Until then, order amounts assume nothing on hand.</div></div>';
     $('#og').innerHTML=prods.length?head+Object.keys(g).sort().map(v=>{
       const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,fp=plan[p.id]||0,need=Math.max(0,par-h,fp);return {p,h,par,need,fp,b:buy(p,need)};});
       const order=rows.filter(r=>r.b.n>0);

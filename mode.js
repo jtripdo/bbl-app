@@ -5,7 +5,7 @@ import {ic} from './mealprep.js';
 
 export const MODE_KEY='bblMode';
 const MODES=[
-  ['team','users','Team app','Checklists, par sheets, prep, chat and events.'],
+  ['team','users','Team app','Checklists, prep, chat and events.'],
   ['kds','monitor','Kitchen display','Live order tickets for one location. Staff menu: the Menu button, top right.'],
   ['kiosk','tablet','Customer kiosk','Self-order screen for customers. Staff menu: hold the logo on its start screen for 2 seconds.'],
   ['cashier','tablet','Cashier register','Ring up orders at an event or the counter. Each person signs in with their own 4-number cashier PIN; every order is tagged with who rang it. Card and phone pay.'],

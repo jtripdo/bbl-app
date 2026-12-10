@@ -9,7 +9,7 @@ const short_ = k => new Date(k + 'T12:00:00').toLocaleDateString([], {weekday:'s
 
 export function showPrepPlan(){
   let week = mondayOf(today()), p = null, cfg = null;
-  setView(topbar('Prep Plan','prep') + `<style>
+  setView(topbar('Prep Plan') + `<style>
     .pp-w{display:flex;gap:8px;margin:4px 0 12px}.pp-w button{flex:1}
     .pp-c{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
     .pp-big{font-size:26px;font-weight:800;line-height:1}
@@ -44,7 +44,7 @@ export function showPrepPlan(){
     // 2) The week's routine with amounts
     const sched = cfg.week || {};
     const line = t => { const c = t.c && comp[t.c]; const n = c ? c.make : 0;
-      if (t.c && t.ifNeeded && !n) return '';
+      if (t.c && !n) return ''; // only what's needed
       if (t.any && !any) return '';
       return `<li>${esc(t.text)}${n ? ` <b>${n} ${esc(c.unit)}</b>${c.batches?` <span class="mut">(${c.batches} ${esc(c.batchName)}${c.batches>1?(/(ch|sh|s|x)$/.test(c.batchName)?'es':'s'):''})</span>`:''}` : ''}${t.go?` <button class="link" data-go="${t.go}">open</button>`:''}</li>`; };
     const payroll = d => { const a = new Date((cfg.payrollAnchor||'2026-12-08') + 'T12:00:00'), x = new Date(d + 'T12:00:00'); return Math.round((x - a) / 86400000) % 14 === 0; };

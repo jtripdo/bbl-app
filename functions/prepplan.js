@@ -4,7 +4,7 @@
 //    is matched to past pop-ups with the same name (or the same repeating series); a new one uses
 //    the pop-up average.
 //  - Each menu item is broken into what we prep (biscuits, eggs, sausage, bacon, bread pudding).
-//  - Take away what's on hand (latest par sheet) and add a cushion. Ingredients can be linked to
+//  - Take away what's on hand (latest count on hand) and add a cushion. Ingredients can be linked to
 //    order-guide products so the plan can flag what to order.
 //  - Week over week: the plan is saved, and next week it's checked against what actually sold.
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
@@ -217,7 +217,7 @@ async function plan(week, force) {
   const useCount = lastCount && lastCount.atMs >= (saved.onHandAt || 0);
   const have = useCount ? lastCount.counts || {} : saved.onHand || {};
   const counted = useCount ? { by: lastCount.by, atMs: lastCount.atMs } : saved.onHandAt ? { by: "plan", atMs: saved.onHandAt } : null;
-  // On hand starts at zero. Managers type what they have; the latest par sheet count is shown as a hint.
+  // On hand starts at zero. Managers type what they have; the latest count on hand is shown as a hint.
   const ps = await db().collection("parSheets").orderBy("at", "desc").limit(1).get();
   const par = ps.empty ? null : { by: ps.docs[0].data().by, at: ps.docs[0].data().at ? ps.docs[0].data().at.toMillis() : 0, entries: ps.docs[0].data().entries || [] };
   // Batch sizes come from the batch recipes in Recipes & Costing (e.g. Biscuit dough makes 100 biscuits).
@@ -323,9 +323,10 @@ async function tasksFor(date, cfg, p) {
   const out = [];
   for (const t of list) {
     if (t.c) {
+      // Only what's needed: nothing left to make (after what's on hand) means no task.
       const c = comp[t.c]; const n = c ? c.make : 0;
-      if (t.ifNeeded && !n) continue;
-      out.push(n ? `${t.text}: ${n} ${c.unit}${c.batches ? ` (${c.batches} ${c.batchName}${c.batches > 1 ? (/(ch|sh|s|x)$/.test(c.batchName) ? "es" : "s") : ""})` : ""}` : t.text);
+      if (!n) continue;
+      out.push(`${t.text}: ${n} ${c.unit}${c.batches ? ` (${c.batches} ${c.batchName}${c.batches > 1 ? (/(ch|sh|s|x)$/.test(c.batchName) ? "es" : "s") : ""})` : ""}`);
     } else if (t.any) { if (anyLeft) out.push(t.text); }
     else if (t.go === "mealprep" && /shop/i.test(t.text)) { const shop = await mealPrepShop(date).catch(() => ""); out.push(shop ? `${t.text}: ${shop}` : t.text); }
     else out.push(t.text);
@@ -359,32 +360,95 @@ async function fillAhead() {
   for (const d of [t, addDays(t, 1)]) await fillDay(d, cfg);
 }
 
-// ---------- Prep on hand (anyone on the team) ----------
+// ---------- Count on hand (anyone on the team) ----------
+// One count for everything we keep in the kitchen:
+//  - prepped food (biscuits, eggs, sausage…): lowers the prep plan, so the prep sheet and order guide drop
+//  - prep items with a par (the old par sheet: gravy, butter cubes…): anything under par goes on the prep sheet
+//  - tossed food goes on the waste sheet
+// Shelf stock (products from invoices) is counted on the same screen by managers and saved in boCounts.
+const parItemsNow = async () => (await db().collection("parItems").get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((i) => i.active !== false && i.item)
+  .sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
+const localHour = () => Number(new Date().toLocaleString("en-US", { timeZone: TZ, hour: "numeric", hour12: false })) % 24;
+// Counts done in the afternoon or at close are for tomorrow's prep.
+const prepDayNow = () => localHour() >= 14 ? addDays(todayKey(), 1) : todayKey();
+const r2 = (n) => Math.round(n * 100) / 100;
+
 async function countGet() {
   const cfg = await settings(), week = mondayOf(todayKey());
-  const pc = await db().collection("prepCounts").where("weekStart", "==", week).get();
+  const [pc, pars, ps] = await Promise.all([
+    db().collection("prepCounts").where("weekStart", "==", week).get(),
+    parItemsNow(),
+    db().collection("parSheets").orderBy("at", "desc").limit(1).get(),
+  ]);
   const last = pc.docs.map((d) => d.data()).sort((a, b) => b.atMs - a.atMs)[0] || null;
-  return { items: cfg.components.map((c) => ({ id: c.id, name: c.name, unit: c.unit })), last: last ? { by: last.by, atMs: last.atMs, counts: last.counts || {} } : null };
+  const lastPar = ps.empty ? null : ps.docs[0].data();
+  const parLast = {};
+  (lastPar ? lastPar.entries || [] : []).forEach((e) => { if (e.parId && e.onHand != null) parLast[e.parId] = e.onHand; });
+  return {
+    items: cfg.components.map((c) => ({ id: c.id, name: c.name, unit: c.unit })),
+    pars: pars.map((i) => ({ id: i.id, section: i.section || "General", item: i.item, unit: i.unit || "", par: Number(i.par) || 0, last: parLast[i.id] ?? null })),
+    prepDay: prepDayNow(),
+    last: last ? { by: last.by, atMs: last.atMs, counts: last.counts || {} } : null,
+  };
 }
+
+// Put prep items that are under par on the prep sheet. Only replaces this count's own unchecked lines.
+async function parToPrepSheet(date, rows) {
+  const scope = "prep_" + date;
+  const [items, checks] = await Promise.all([
+    db().collection("listItems").where("scope", "==", scope).get(),
+    db().collection("checks").where("key", "==", scope + "|" + date).get(),
+  ]);
+  const done = new Set(checks.docs.map((d) => d.data().itemId));
+  const counted = new Set(rows.map((r) => r.parId));
+  const mine = items.docs.filter((d) => d.data().auto === "par" && counted.has(d.data().parId));
+  const doneFor = new Set(mine.filter((d) => done.has(d.id)).map((d) => d.data().parId));
+  const batch = db().batch();
+  mine.filter((d) => !done.has(d.id)).forEach((d) => batch.delete(d.ref));
+  let n = 0;
+  rows.forEach((r, i) => {
+    if (!(r.need > 0) || doneFor.has(r.parId)) return;
+    n++;
+    batch.set(db().collection("listItems").doc(), { scope, text: `${r.item}: need ${r.need} ${r.unit} (have ${r.onHand}, par ${r.par})`.replace(/\s+/g, " "), auto: "par", parId: r.parId, order: 100 + i, by: "On hand count", at: FieldValue.serverTimestamp(), active: true });
+  });
+  await batch.commit();
+  return n;
+}
+
 async function countSave(b, who) {
   const cfg = await settings(), ids = new Set(cfg.components.map((c) => c.id));
-  const num = (v) => Math.max(0, Math.min(100000, Math.round((Number(v) || 0) * 100) / 100));
-  const counts = {}, tossed = {};
+  const num = (v) => Math.max(0, Math.min(100000, r2(Number(v) || 0)));
+  const counts = {}, tossed = {}, parCounts = {};
   for (const [k, v] of Object.entries(b.counts || {})) if (ids.has(k) && v !== "" && v !== null) counts[k] = num(v);
   for (const [k, v] of Object.entries(b.tossed || {})) if (ids.has(k) && num(v) > 0) tossed[k] = num(v);
-  if (!Object.keys(counts).length && !Object.keys(tossed).length) throw new PrepError("Type at least one count.");
+  const pars = await parItemsNow(), parById = Object.fromEntries(pars.map((i) => [i.id, i]));
+  for (const [k, v] of Object.entries(b.par || {})) if (parById[k] && v !== "" && v !== null) parCounts[k] = num(v);
+  if (!Object.keys(counts).length && !Object.keys(tossed).length && !Object.keys(parCounts).length) throw new PrepError("Type at least one count.");
   const reason = clean(b.reason, 60), now = Date.now(), date = todayKey(), weekStart = mondayOf(date);
-  await db().collection("prepCounts").add({ date, weekStart, by: who.name || "", uid: who.uid || "", counts, tossed, reason, atMs: now });
+  await db().collection("prepCounts").add({ date, weekStart, by: who.name || "", uid: who.uid || "", counts, tossed, par: parCounts, reason, atMs: now });
   // Tossed food goes on the waste sheet (same place as tossed labels: the nightly report's Waste).
   const batch = db().batch();
   for (const [k, n] of Object.entries(tossed)) {
     const c = cfg.components.find((x) => x.id === k);
     batch.set(db().collection("prepLabels").doc(), { name: c.name, amount: `${n} ${c.unit}`, qty: n, unit: c.unit, status: "tossed", fromCount: true, reason, by: who.name || "", endedBy: who.name || "", endedAt: now, madeAt: now, useBy: now });
   }
+  // History: every count is kept under Past counts (the old par sheet history), prepped food and prep items together.
+  const parRows = pars.filter((i) => parCounts[i.id] != null).map((i) => {
+    const par = Number(i.par) || 0, onHand = parCounts[i.id];
+    return { parId: i.id, item: i.item, section: i.section || "General", unit: i.unit || "", par, onHand, need: Math.max(0, r2(par - onHand)) };
+  });
+  const entries = [
+    ...cfg.components.filter((c) => counts[c.id] != null).map((c) => ({ item: c.name, section: "Prepped food", unit: c.unit, par: null, onHand: counts[c.id], need: null })),
+    ...parRows,
+  ];
+  if (entries.length) batch.set(db().collection("parSheets").doc(), { by: who.name || "", at: FieldValue.serverTimestamp(), entries, fromCount: true });
   await batch.commit();
+  // Prep items under par go on the prep sheet (today, or tomorrow when counted after 2 PM).
+  const prepDay = prepDayNow();
+  const needs = parRows.length ? await parToPrepSheet(prepDay, parRows) : 0;
   // Refresh this week's plan and the prep lists with the new numbers.
-  try { await plan(weekStart, true); await fillAhead(); } catch (e) { /* the plan refreshes next time it opens */ }
-  return { ok: true, tossed: Object.keys(tossed).length };
+  if (Object.keys(counts).length) { try { await plan(weekStart, true); await fillAhead(); } catch (e) { /* the plan refreshes next time it opens */ } }
+  return { ok: true, tossed: Object.keys(tossed).length, needs, prepDay, today: prepDay === todayKey(), parEntries: parRows };
 }
 
 async function handle(b, who) {
