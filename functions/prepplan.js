@@ -19,7 +19,7 @@ const dow = (k) => new Date(k + "T12:00:00Z").getUTCDay(); // 0 Sun … 6 Sat
 const mondayOf = (k) => addDays(k, -((dow(k) + 6) % 7));
 const clean = (v, n) => String(v ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, n);
 class PrepError extends Error {}
-const PLAN_V = 4; // bump when the plan changes, so saved plans are worked out again
+const PLAN_V = 5; // bump when the plan changes, so saved plans are worked out again
 
 const DEFAULTS = {
   cushion: 15,                 // % extra
@@ -97,12 +97,13 @@ const normU = (u) => { const x = String(u || "").trim().toLowerCase().replace(/\
 const convU = (q, from, to) => { const f = normU(from), t = normU(to); if (!f || !t || f === t) return q; const a = UNITS[f], b = UNITS[t]; return a && b && a[0] === b[0] ? q * a[1] / b[1] : null; };
 const wasteOf = (r) => Math.min(0.9, Math.max(0, (Number(r && r.waste) || 0) / 100));
 const batQty = (i, b) => { const q = Number(i.qty) || 0, u = normU(i.unit), g = Number(b && b.eachG) || 0; return u && g > 0 && UNITS[u] && UNITS[u][0] === "w" ? convU(q, u, "g") / g : q; };
-function explode(r, make, recs, prods, out, depth = 0) {
+// scale(name): share still to make for a prep item (prepped stock on hand doesn't need ingredients again).
+function explode(r, make, recs, prods, out, depth = 0, scale = () => 1) {
   const f = make / Math.max(1e-9, (Number(r.portions) || 1) * (1 - wasteOf(r)));
   for (const i of r.ingredients || []) {
-    if (i.recipeId) { const b = recs[i.recipeId]; if (b && b.id !== r.id && depth < 6) explode(b, batQty(i, b) * f, recs, prods, out, depth + 1); continue; }
+    if (i.recipeId) { const b = recs[i.recipeId]; if (b && b.id !== r.id && depth < 6) explode(b, batQty(i, b) * f * scale(b.name, true), recs, prods, out, depth + 1, scale); continue; }
     const p = prods[i.productId]; if (!p) continue;
-    const q = convU((Number(i.qty) || 0) * f, i.unit, p.unit);
+    const q = convU((Number(i.qty) || 0) * f * (depth === 0 ? scale(p.name, false) : 1), i.unit, p.unit);
     const o = (out[p.id] = out[p.id] || { productId: p.id, product: p.name, unit: p.unit || i.unit || "", vendor: p.vendor || "", qty: 0, bad: false });
     if (q === null) o.bad = true; else o.qty += q;
   }
@@ -209,7 +210,13 @@ async function plan(week, force) {
   }
   const sourcesFull = sources;
   const saved = (await ref.get()).data() || {};
-  const extra = saved.extra || {}, have = saved.onHand || {};
+  const extra = saved.extra || {};
+  // On hand: the latest prep count this week (Prep on hand screen), or what a manager typed on the plan, whichever is newer.
+  const pc = await db().collection("prepCounts").where("weekStart", "==", weekStart).get();
+  const lastCount = pc.docs.map((d) => d.data()).sort((a, b) => b.atMs - a.atMs)[0] || null;
+  const useCount = lastCount && lastCount.atMs >= (saved.onHandAt || 0);
+  const have = useCount ? lastCount.counts || {} : saved.onHand || {};
+  const counted = useCount ? { by: lastCount.by, atMs: lastCount.atMs } : saved.onHandAt ? { by: "plan", atMs: saved.onHandAt } : null;
   // On hand starts at zero. Managers type what they have; the latest par sheet count is shown as a hint.
   const ps = await db().collection("parSheets").orderBy("at", "desc").limit(1).get();
   const par = ps.empty ? null : { by: ps.docs[0].data().by, at: ps.docs[0].data().at ? ps.docs[0].data().at.toMillis() : 0, entries: ps.docs[0].data().entries || [] };
@@ -242,9 +249,11 @@ async function plan(week, force) {
   const menuBy = {};
   for (const r of Object.values(recs)) if (r.type !== "batch") { if (r.squareName) menuBy[String(r.squareName).toLowerCase().trim()] = r; const n = String(r.name || "").toLowerCase().trim(); if (n && !menuBy[n]) menuBy[n] = r; }
   const need2 = {}, noRecipe = {};
+  const share = Object.fromEntries(comps.map((c) => [c.id, c.want > 0 ? c.make / c.want : 1]));
+  const scale = (name, isBatch) => { const n = String(name || "").toLowerCase(); for (const [id, re] of Object.entries(KEY)) if (re.test(n) && !(id === "biscuit" && /pudding|gravy/.test(n))) return isBatch || id !== "biscuit" ? share[id] : 1; return 1; };
   for (const s of sourcesFull) for (const it of s.raw) {
     const k1 = (it.name + (it.size ? " · " + it.size : "")).toLowerCase(), r = menuBy[k1] || menuBy[it.name.toLowerCase()];
-    if (r) explode(r, it.qty * (s.exact ? 1 : (1 + cfg.cushion / 100)), recs, prods, need2);
+    if (r) explode(r, it.qty * (s.exact ? 1 : (1 + cfg.cushion / 100)), recs, prods, need2, 0, scale);
     else if (Object.keys(build(cfg, it.name, it.size)).length) noRecipe[it.name] = (noRecipe[it.name] || 0) + it.qty;
   }
   const lines = counts.empty ? [] : counts.docs[0].data().lines || [];
@@ -264,7 +273,7 @@ async function plan(week, force) {
   }
   const soldAny = sourcesFull.some((x) => (x.raw || []).length), recipeCount = Object.values(recs).filter((r) => r.type !== "batch").length;
   sources.forEach((s) => delete s.raw);
-  const out = { v: PLAN_V, soldAny, recipeCount, weekStart, days, sources, comps, ingredients, uncosted, countDate, lastWeek, par: par ? { by: par.by, at: par.at } : null, extra, onHand: have, boost: boosts, learn, ...(saved.actual ? { actual: saved.actual } : {}), cushion: cfg.cushion, atMs: Date.now() };
+  const out = { v: PLAN_V, soldAny, recipeCount, weekStart, days, sources, comps, ingredients, uncosted, countDate, lastWeek, par: par ? { by: par.by, at: par.at } : null, extra, onHand: have, counted, boost: boosts, learn, ...(saved.actual ? { actual: saved.actual } : {}), cushion: cfg.cushion, atMs: Date.now() };
   await ref.set(out, { merge: false });
   return out;
 }
@@ -350,7 +359,37 @@ async function fillAhead() {
   for (const d of [t, addDays(t, 1)]) await fillDay(d, cfg);
 }
 
+// ---------- Prep on hand (anyone on the team) ----------
+async function countGet() {
+  const cfg = await settings(), week = mondayOf(todayKey());
+  const pc = await db().collection("prepCounts").where("weekStart", "==", week).get();
+  const last = pc.docs.map((d) => d.data()).sort((a, b) => b.atMs - a.atMs)[0] || null;
+  return { items: cfg.components.map((c) => ({ id: c.id, name: c.name, unit: c.unit })), last: last ? { by: last.by, atMs: last.atMs, counts: last.counts || {} } : null };
+}
+async function countSave(b, who) {
+  const cfg = await settings(), ids = new Set(cfg.components.map((c) => c.id));
+  const num = (v) => Math.max(0, Math.min(100000, Math.round((Number(v) || 0) * 100) / 100));
+  const counts = {}, tossed = {};
+  for (const [k, v] of Object.entries(b.counts || {})) if (ids.has(k) && v !== "" && v !== null) counts[k] = num(v);
+  for (const [k, v] of Object.entries(b.tossed || {})) if (ids.has(k) && num(v) > 0) tossed[k] = num(v);
+  if (!Object.keys(counts).length && !Object.keys(tossed).length) throw new PrepError("Type at least one count.");
+  const reason = clean(b.reason, 60), now = Date.now(), date = todayKey(), weekStart = mondayOf(date);
+  await db().collection("prepCounts").add({ date, weekStart, by: who.name || "", uid: who.uid || "", counts, tossed, reason, atMs: now });
+  // Tossed food goes on the waste sheet (same place as tossed labels: the nightly report's Waste).
+  const batch = db().batch();
+  for (const [k, n] of Object.entries(tossed)) {
+    const c = cfg.components.find((x) => x.id === k);
+    batch.set(db().collection("prepLabels").doc(), { name: c.name, amount: `${n} ${c.unit}`, qty: n, unit: c.unit, status: "tossed", fromCount: true, reason, by: who.name || "", endedBy: who.name || "", endedAt: now, madeAt: now, useBy: now });
+  }
+  await batch.commit();
+  // Refresh this week's plan and the prep lists with the new numbers.
+  try { await plan(weekStart, true); await fillAhead(); } catch (e) { /* the plan refreshes next time it opens */ }
+  return { ok: true, tossed: Object.keys(tossed).length };
+}
+
 async function handle(b, who) {
+  if (b.action === "prepCountGet") return countGet();
+  if (b.action === "prepCountSave") return countSave(b, who);
   const mgr = who.role === "owner" || who.role === "manager";
   if (!mgr) throw new PrepError("Managers only.");
   if (b.action === "prepPlan") return plan(String(b.week || ""), !!b.refresh);
@@ -359,7 +398,7 @@ async function handle(b, who) {
     const week = mondayOf(String(b.week || todayKey()));
     const extra = Object.fromEntries(Object.entries(b.extra || {}).slice(0, 20).map(([k, v]) => [clean(k, 30), Math.max(0, Math.min(5000, Number(v) || 0))]));
     const onHand = Object.fromEntries(Object.entries(b.onHand || {}).slice(0, 20).map(([k, v]) => [clean(k, 30), Math.max(0, Math.min(5000, Number(v) || 0))]));
-    await db().collection("prepPlans").doc(week).set({ extra, onHand }, { merge: true });
+    await db().collection("prepPlans").doc(week).set({ extra, onHand, onHandAt: Date.now() }, { merge: true });
     return plan(week, true);
   }
   if (b.action === "prepBoost") {
@@ -386,5 +425,5 @@ async function handle(b, who) {
   throw new PrepError("Unknown action.");
 }
 
-const PREP_ACTIONS = new Set(["prepBoost", "prepPlan", "prepSettings", "prepExtra", "prepItemSet", "prepCompSet", "prepFill"]);
+const PREP_ACTIONS = new Set(["prepCountGet", "prepCountSave", "prepBoost", "prepPlan", "prepSettings", "prepExtra", "prepItemSet", "prepCompSet", "prepFill"]);
 module.exports = { handle, fillAhead, plan, settings, PrepError, PREP_ACTIONS, seriesKey, guess, DEFAULTS };

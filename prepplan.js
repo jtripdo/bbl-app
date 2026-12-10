@@ -40,7 +40,7 @@ export function showPrepPlan(){
     const make = `<div class="sec">What to make for ${short_(p.weekStart)} – ${short_(plusDays(p.weekStart, 6))}</div>
       ${p.comps.map(c => `<div class="card pp-c"><div><b>${esc(c.name)}</b><div class="small mut">${c.sold||c.catering ? [c.sold?`${c.sold} expected to sell + ${p.cushion}% cushion`:'', c.catering?`${c.catering} for catering`:'', c.extra?`${c.extra} extra`:'', c.onHand?`− ${c.onHand} on hand`:''].filter(Boolean).join(' + ').replace('+ −','−') : c.extra ? `${c.extra} extra` : 'Nothing expected this week'}</div>${c.learn&&c.learn!==1?`<div class="small mut">Past weeks ran ${c.learn>1?'short':'over'}, so the forecast is ${c.learn>1?'up':'down'} ${Math.abs(Math.round((c.learn-1)*100))}%</div>`:''}</div>
         <div style="text-align:right"><div class="pp-big">${c.make}</div><div class="small mut">${esc(c.unit)}${c.batches?` · ${c.batches} ${esc(c.batchName)}${c.batches>1?(/(ch|sh|s|x)$/.test(c.batchName)?'es':'s'):''}`:''}</div></div></div>`).join('')}
-      <p class="small mut">Already have some made? Type it under On hand below and the amounts drop.</p>`;
+      <p class="small mut">${p.counted?`On hand from ${p.counted.by==='plan'?'the numbers typed below':esc(p.counted.by)+'\'s count'}, ${new Date(p.counted.atMs).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})}.`:'No prep count yet this week, so on hand is zero.'} <button class="link" data-go="prepcount">Count prep on hand</button></p>`;
     // 2) The week's routine with amounts
     const sched = cfg.week || {};
     const line = t => { const c = t.c && comp[t.c]; const n = c ? c.make : 0;
