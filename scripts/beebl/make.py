@@ -94,7 +94,8 @@ def fake_api(url, body):
     if a in ("prepPlan", "prepSettings", "prepExtra") and os.environ.get("BEEBL_PREP"):
         fx = json.load(open(os.environ["BEEBL_PREP"])); return fx["cfg"] if a == "prepSettings" else fx["plan"]
     if a == "prepCountGet":
-        return {"items": [{"id": "biscuit", "name": "Biscuits", "unit": "biscuits"}, {"id": "egg", "name": "Eggs", "unit": "portions"}, {"id": "sausage", "name": "Sausage", "unit": "patties"}, {"id": "bacon", "name": "Bacon", "unit": "portions"}, {"id": "breadpudding", "name": "Bread pudding", "unit": "portions"}], "last": None}
+        return {"items": [{"id": "biscuit", "name": "Biscuits", "unit": "biscuits"}, {"id": "egg", "name": "Eggs", "unit": "portions"}, {"id": "sausage", "name": "Sausage", "unit": "patties"}, {"id": "bacon", "name": "Bacon", "unit": "portions"}, {"id": "breadpudding", "name": "Bread pudding", "unit": "portions"}], "last": None, "prepDay": DEMO_DAY.isoformat(),
+                "pars": [{"id": "p1", "section": "Walk-in", "item": "Biscuit dough", "unit": "batch", "par": 6, "last": None}, {"id": "p2", "section": "Walk-in", "item": "Buttermilk", "unit": "gal", "par": 4, "last": None}, {"id": "p3", "section": "Dry storage", "item": "Flour", "unit": "bag", "par": 5, "last": None}]}
     if a == "clockBoard": return {"now": FIXED_MS, "period": {"from": DEMO_DAY.isoformat(), "to": DEMO_DAY.isoformat()}, "punches": [], "onNow": [], "team": []}
     return {}
 
