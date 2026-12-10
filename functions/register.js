@@ -124,7 +124,7 @@ async function comp({ locationId, name, cart, code, reason, key, cashier }) {
   const menu = await kiosk.getMenu(locationId);
   const lineItems = kiosk.buildLineItems(menu, cart);
   const who = kiosk.cleanName(name);
-  const order = kiosk.tagCashier(kiosk.orderDraft(locationId, who, lineItems), cashier, `COMP (${reason}) by ${owner.name}`);
+  const order = kiosk.tagCashier(await kiosk.kitchenDraft(locationId, who, lineItems), cashier, `COMP (${reason}) by ${owner.name}`);
   order.discounts = [{ uid: "comp", name: `Comp: ${reason} (${owner.name})`, type: "FIXED_PERCENTAGE", percentage: "100", scope: "ORDER" }];
   order.metadata = { ...(order.metadata || {}), comp: owner.name.slice(0, 60), compReason: reason };
   const created = (await square("POST", "/orders", { idempotency_key: `${key}-c`, order })).order;

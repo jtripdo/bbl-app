@@ -38,7 +38,8 @@ function orderParts(o) {
   let gift = 0;
   const lines = [];
   for (const li of o.line_items || []) {
-    if (li.item_type === "GIFT_CARD") { gift += cents(li.total_money); continue; }
+    // Gift cards aren't food sales: Square gift cards, and counter gift cards rung as a custom amount named "BBL Gift Card".
+    if (li.item_type === "GIFT_CARD" || /gift\s*card/i.test(String(li.name || ""))) { gift += cents(li.total_money); continue; }
     lines.push(li);
   }
   if (o.source && o.source.name === GIFT_SOURCE) { gift += net; net = 0; lines.length = 0; }

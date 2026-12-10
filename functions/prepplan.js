@@ -215,8 +215,11 @@ async function plan(week, force) {
   const pc = await db().collection("prepCounts").where("weekStart", "==", weekStart).get();
   const lastCount = pc.docs.map((d) => d.data()).sort((a, b) => b.atMs - a.atMs)[0] || null;
   const useCount = lastCount && lastCount.atMs >= (saved.onHandAt || 0);
-  const have = useCount ? lastCount.counts || {} : saved.onHand || {};
-  const counted = useCount ? { by: lastCount.by, atMs: lastCount.atMs } : saved.onHandAt ? { by: "plan", atMs: saved.onHandAt } : null;
+  let have = useCount ? lastCount.counts || {} : saved.onHand || {};
+  let counted = useCount ? { by: lastCount.by, atMs: lastCount.atMs } : saved.onHandAt ? { by: "plan", atMs: saved.onHandAt } : null;
+  // The prep flow's running on hand (stockItems) wins once it has numbers.
+  const st = (await db().collection("stockItems").get()).docs.map((d) => d.data()).filter((i) => i.active !== false && i.comp && i.onHand != null);
+  if (st.length) { have = Object.fromEntries(st.map((i) => [i.comp, i.onHand])); const at = Math.max(...st.map((i) => i.onHandAt || 0)); counted = { by: "on hand", atMs: at }; }
   // On hand starts at zero. Managers type what they have; the latest count on hand is shown as a hint.
   const ps = await db().collection("parSheets").orderBy("at", "desc").limit(1).get();
   const par = ps.empty ? null : { by: ps.docs[0].data().by, at: ps.docs[0].data().at ? ps.docs[0].data().at.toMillis() : 0, entries: ps.docs[0].data().entries || [] };
@@ -322,12 +325,9 @@ async function tasksFor(date, cfg, p) {
   const anyLeft = (p.comps || []).some((c) => c.make > 0);
   const out = [];
   for (const t of list) {
-    if (t.c) {
-      // Only what's needed: nothing left to make (after what's on hand) means no task.
-      const c = comp[t.c]; const n = c ? c.make : 0;
-      if (!n) continue;
-      out.push(`${t.text}: ${n} ${c.unit}${c.batches ? ` (${c.batches} ${c.batchName}${c.batches > 1 ? (/(ch|sh|s|x)$/.test(c.batchName) ? "es" : "s") : ""})` : ""}`);
-    } else if (t.any) { if (anyLeft) out.push(t.text); }
+    // Prep amounts now come from the prep flow (functions/stock.js: par by day minus on hand).
+    // The routine keeps only its other tasks (meal prep client and the like).
+    if (t.c || t.any) continue;
     else if (t.go === "mealprep" && /shop/i.test(t.text)) { const shop = await mealPrepShop(date).catch(() => ""); out.push(shop ? `${t.text}: ${shop}` : t.text); }
     else out.push(t.text);
   }
@@ -490,4 +490,4 @@ async function handle(b, who) {
 }
 
 const PREP_ACTIONS = new Set(["prepCountGet", "prepCountSave", "prepBoost", "prepPlan", "prepSettings", "prepExtra", "prepItemSet", "prepCompSet", "prepFill"]);
-module.exports = { handle, fillAhead, plan, settings, PrepError, PREP_ACTIONS, seriesKey, guess, DEFAULTS };
+module.exports = { handle, fillAhead, plan, settings, PrepError, PREP_ACTIONS, seriesKey, guess, DEFAULTS, build, explode, cateringItems, wasteOf, normU, convU, UNITS, mondayOf, addDays, todayKey, dow, tasksFor };

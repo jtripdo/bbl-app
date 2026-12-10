@@ -40,6 +40,21 @@ async function digestData() {
   ]);
   const docs = (s) => (s && s.docs ? s.docs.map((d) => ({ id: d.id, ...d.data() })) : []);
   const q = docs(quotes).filter((x) => !x.archived);
+  // Prep flow, for the Executive Chef and Purchasing: on hand, pars, last 7 days of changes, and the forecast's pars.
+  const [stItems, stMoves, stSw, stSug] = await Promise.all([
+    safe(col("stockItems").get()), safe(col("stockMoves").where("atMs", ">", now - 7 * 864e5).get()),
+    safe(require("./stock").switches()), safe(require("./stock").suggest()),
+  ]);
+  const mv = docs(stMoves);
+  const prepStock = {
+    switches: stSw && !stSw.error ? { sales: stSw.sales, tossed: stSw.tossed, ingredients: stSw.ingredients } : null,
+    items: docs(stItems).filter((i) => i.active !== false).map((i) => {
+      const m = mv.filter((x) => x.itemId === i.id), tot = (k) => Math.round(m.filter((x) => x.kind === k).reduce((a, x) => a + (Number(x.qty) || 0), 0) * 100) / 100;
+      return { id: i.id, name: i.name, unit: i.unit, par: i.par, prepDays: i.prepDays, parFrom: i.parFrom || "", recipeLinked: !!i.recipeId, onHand: i.onHand ?? null, lastCounted: i.countedAt ? day(i.countedAt) : null,
+        last7: { made: tot("made"), sold: tot("sold"), tossed: tot("tossed"), countFixes: m.filter((x) => x.kind === "count" && x.qty).map((x) => ({ day: x.date, change: x.qty, by: x.by })) },
+        forecastPar: stSug && !stSug.error ? stSug[i.id] || null : null };
+    }),
+  };
   const fb = docs(feedback).map((f) => ({ ...f, ms: f.atMs || (f.at && f.at.toMillis ? f.at.toMillis() : 0) })).filter((f) => f.ms > d30);
   return {
     generated: new Date(now).toISOString(), weekOf: wk,
@@ -54,6 +69,7 @@ async function digestData() {
     reviews30d: fb.map((f) => ({ rating: f.rating, comment: clip(f.text || f.comment || f.message, 300), date: day(f.ms) })),
     purchasing30d: Object.values(docs(invoices).reduce((a, i) => { const v = clip(i.vendor, 40) || "Unknown"; a[v] = a[v] || { vendor: v, invoices: 0, total: 0 }; a[v].invoices++; a[v].total += Number(i.total) || 0; return a; }, {})).map((v) => ({ ...v, total: Math.round(v.total * 100) / 100 })),
     recipes: docs(recipes).filter((r) => r.active !== false).map((r) => ({ name: r.name, type: r.type, price: r.price || null, portions: r.portions, ingredients: (r.ingredients || []).length, waste: r.waste })),
+    prepStock,
     eighty6Now: docs(e86).filter((e) => !e.until || e.until > now).map((e) => clip(e.name || e.item || e.id, 50)),
     counts: { rewardsMembers: members && members.data ? members.data().count : null, giftCardsIssued: gifts && gifts.data ? gifts.data().count : null, inboxEmails30d: docs(inbox).length },
     teamHistory: docs(cards).map((c) => ({ id: c.id, role: c.role, title: c.title, what: c.what, status: c.status, note: c.note || "", decidedBy: c.decidedBy || "", expected: c.expected || null, kind: c.kind, changes: c.changes || [], finalOk: !!c.finalOk, preview: c.preview || "", decidedAt: c.decidedAt ? day(c.decidedAt) : "", doneAt: c.doneAt || c.updatedAt ? day(c.doneAt || c.updatedAt) : "", result: c.result || null, prUrl: c.prUrl || "" })),

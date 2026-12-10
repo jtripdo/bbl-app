@@ -457,7 +457,7 @@ export function showNumbersHelp(){
     ['Ideal food cost %','What sold (by item and size) × each item\'s recipe cost, ÷ net food sales. Items without a recipe aren\'t included, so check "Recipes cover X% of sales".'],
     ['Actual food cost %','Inventory at the start + purchases − inventory at the end, ÷ net food sales. Needs two inventory counts.'],
     ['Purchases','Invoice totals by invoice date, before tax.'],
-    ['Staff labor','Square time clock hours (minus unpaid breaks) × the hourly rate on each shift, plus overtime (half-time extra for hours past 40 in a workweek, using the workweek set in Square: the federal rule Florida follows), plus employer payroll taxes (the % in Pay settings). Owners\' timecards are left out.'],
+    ['Staff labor','Hours from the app time clock (and Square timecards from before the app clock started), minus unpaid breaks, × the hourly rate on each shift, plus overtime (half-time extra for hours past 40 in a workweek, using the workweek set in Square: the federal rule Florida follows), plus employer payroll taxes (the % in Pay settings). Owners\' timecards are left out.'],
     ['Owner salaries','Owners are paid a salary through payroll. Recorded payrolls give the real amount. Until a period is recorded, the weekly salary in Pay settings is spread over the days, plus payroll taxes. Counted in labor and prime cost.'],
     ['Tips','Tips customers left in Square. They belong to staff, so they\'re shown for reference but are never counted as sales or as a cost.'],
     ['Prime cost','Food cost + all labor (hourly wages, overtime, owner salaries, payroll taxes), ÷ net food sales (hourly staff only is shown too). Food cost is the actual one when you have counts, otherwise the ideal one, otherwise purchases. Aim for under 60%.'],
@@ -679,21 +679,22 @@ const r1=n=>Math.round(n*10)/10;
 const showAmt=(p,amt)=>{const pk=inPacks(p,amt);return pk===null?`${r2(amt)}`:`${r1(pk)}`;};
 const buyUnit=p=>{const k=packOf(p);return k?`${k.name} (${k.qty} ${k.unit})`:(p.unit||'units');};
 export function showOrderGuide(){
-  setView(STYLE+topbar('Order Guide')+`<button class="btn ghost sm full" data-go="prepcount" style="margin:0 0 8px">1. Count on hand first (shelf stock)</button><p class="mut small">Step 3 of prep. Shown the way you buy: by the case, bag or box, rounded up to whole ones. Tap "how do you buy it?" under an item to set its pack. Par and Have are in the same packs. It also adds what this week's Prep plan needs (marked "for prep"). Tap a par to change it.</p><div id="og"><p class="mut">Loading…</p></div>`);
-  let prods=[],count=null,vendors={},plan={};
-  // This week's prep plan: ingredients it says to order (from Recipes & Costing), on top of pars.
-  growthApi('prepPlan',{}).then(p=>{plan={};(p.ingredients||[]).forEach(g=>{if(g.short>0)plan[g.productId]=g.short;});draw();}).catch(()=>{});
+  setView(STYLE+topbar('Order Guide')+`<button class="btn ghost sm full" data-go="prepcount" style="margin:0 0 8px">1. Count on hand first (shelf stock)</button><p class="mut small">Step 3 of prep. Shown the way you buy: by the case, bag or box, rounded up to whole ones. Tap "how do you buy it?" under an item to set its pack. Par and Have are in the same packs. It also adds the ingredients today's and tomorrow's prep sheet needs and we don't have (marked "for prep"). Tap a par to change it.</p><div id="og"><p class="mut">Loading…</p></div>`);
+  let prods=[],count=null,vendors={},plan={},forWhat={},run=null,noRecipe=[];
+  // Prep flow: ingredients that today's and tomorrow's prep needs (batch recipes) beyond what we have, on top of pars.
+  growthApi('stockOrder',{}).then(p=>{plan={};forWhat={};(p.ingredients||[]).forEach(g=>{if(g.short>0){plan[g.productId]=g.short;forWhat[g.productId]=g.for;}});run=p.running?Object.fromEntries(p.ingredients.map(g=>[g.productId,g.have])):null;noRecipe=p.noRecipe||[];draw();}).catch(()=>{});
   const vkey=v=>v.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,60)||'none';
   const draw=()=>{
-    const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});
+    const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});if(run)Object.assign(have,run);
     const g={};prods.forEach(p=>{const v=p.vendor||'No vendor';(g[v]=g[v]||[]).push(p);});
     const head=count?`<div class="card"><b>Based on the count from ${esc(dlabel(count.date))}</b><div class="mut small">by ${esc(count.by||'')} · do a new count in Count On Hand → Shelf stock for a fresh order</div></div>`:'<div class="card"><b>No inventory count yet.</b><div class="mut small">Do one in Prep → Count On Hand → Shelf stock. Until then, order amounts assume nothing on hand.</div></div>';
-    $('#og').innerHTML=prods.length?head+Object.keys(g).sort().map(v=>{
+    const nr=noRecipe.length?`<p class="mut small">No batch recipe linked yet, so their ingredients aren't counted: ${esc(noRecipe.join(', '))}. Link them in Prep → Count On Hand → Set up.</p>`:'';
+    $('#og').innerHTML=prods.length?head+nr+Object.keys(g).sort().map(v=>{
       const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,fp=plan[p.id]||0,need=Math.max(0,par-h,fp);return {p,h,par,need,fp,b:buy(p,need)};});
       const order=rows.filter(r=>r.b.n>0);
       const total=order.reduce((a,r)=>a+r.b.cost,0);
       const text=`${v} order from {{brand.name}}:\n`+order.map(r=>`- ${r.p.name}: ${r.b.label}`).join('\n');
-      return `<div class="sec">${esc(v)}</div><div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Par</th><th class="r">Have</th><th class="r">Order</th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<div class="mut small">${packOf(r.p)?`by the ${esc(buyUnit(r.p))}`:`by the ${esc(r.p.unit||'unit')}`} · <button class="link small" data-pack="${r.p.id}">${packOf(r.p)?'change':'how do you buy it?'}</button></div></td><td class="r"><button class="link" data-par="${r.p.id}">${r.par?showAmt(r.p,r.par):'set'}</button></td><td class="r">${showAmt(r.p,r.h)}</td><td class="r"><b class="${r.b.n?'':'mut'}">${r.b.label||'—'}</b>${r.b.sub?`<div class="mut small">${esc(r.b.sub)}</div>`:''}${r.fp&&r.fp>=r.par-r.h&&r.b.n?'<div class="mut small">for prep</div>':''}</td></tr>`).join('')}</table>
+      return `<div class="sec">${esc(v)}</div><div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Par</th><th class="r">Have</th><th class="r">Order</th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<div class="mut small">${packOf(r.p)?`by the ${esc(buyUnit(r.p))}`:`by the ${esc(r.p.unit||'unit')}`} · <button class="link small" data-pack="${r.p.id}">${packOf(r.p)?'change':'how do you buy it?'}</button></div></td><td class="r"><button class="link" data-par="${r.p.id}">${r.par?showAmt(r.p,r.par):'set'}</button></td><td class="r">${showAmt(r.p,r.h)}</td><td class="r"><b class="${r.b.n?'':'mut'}">${r.b.label||'—'}</b>${r.b.sub?`<div class="mut small">${esc(r.b.sub)}</div>`:''}${r.fp&&r.fp>=r.par-r.h&&r.b.n?`<div class="mut small">for prep${forWhat[r.p.id]?': '+esc(forWhat[r.p.id].join(', ')):''}</div>`:''}</td></tr>`).join('')}</table>
         ${order.length?`<div class="ih" style="margin-top:8px"><span class="mut small">About ${money(total)} at last prices</span><span><button class="btn ghost sm" data-copy="${esc(encodeURIComponent(text))}">Copy</button> <button class="btn sm" data-send="${esc(v)}">Email order</button></span></div>`:'<p class="mut small">Nothing to order.</p>'}
         ${v!=='No vendor'?`<p class="mut small" style="margin:6px 0 0">Vendor email: ${vendors[vkey(v)]?.email?esc(vendors[vkey(v)].email):'not set'} · <button class="link" data-vmail="${esc(v)}">${vendors[vkey(v)]?.email?'change':'add'}</button>${vendors[vkey(v)]?.lastSent?` · last emailed ${new Date(vendors[vkey(v)].lastSent).toLocaleDateString()}`:''}</p>`:''}</div>`;
     }).join(''):'<p class="mut">No products yet. They\'re added when you enter invoices.</p>';
@@ -707,7 +708,7 @@ export function showOrderGuide(){
     const sb=e.target.closest('[data-send]');
     if(sb){const v=sb.dataset.send,em=vendors[vkey(v)]?.email;
       if(!em){alert(`Add ${v}'s email first (tap "add" under the list).`);return;}
-      const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});
+      const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});if(run)Object.assign(have,run);
       const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>{const b=buy(p,Math.max(0,(Number(p.par)||0)-(have[p.id]??0),plan[p.id]||0));const k=packOf(p);return {name:p.name,unit:k&&b.sub?plural(k.name,b.n):(p.unit||''),qty:b.n};}).filter(l=>l.qty>0);
       const note=prompt(`Email this order (${lines.length} item${lines.length>1?'s':''}) to ${em}?\n\nAdd a note (delivery day, etc.) or leave blank:`,'');
       if(note===null)return;
@@ -737,16 +738,18 @@ export function showCateringCustomers(){
     <div class="sec">Monthly email</div><div id="cm"><p class="mut small">Loading…</p></div>
     <div class="sec">Customers</div><p class="mut small">Everyone who has ordered catering or gotten a quote (even deleted quotes). Reach out to people who haven't booked in a while. The catering emails we sent each person are listed on their card.</p><div id="cc"><p class="mut">Loading…</p></div>`);
   const ST={new:['Open','warn'],booked:['Booked','good'],lost:['Not booked','mut']};
+  let inqList=[];
   sub(onSnapshot(collection(db,'inquiries'),s=>{
-    const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,40);
+    const list=s.docs.map(dd).sort((a,b)=>(b.atMs||0)-(a.atMs||0)).slice(0,40);inqList=list;
     $('#inq').innerHTML=list.length?list.map(q=>{const st=ST[q.status]||ST.new;const ask=`Hi ${(q.name||'').split(' ')[0]}, it's Joe from {{brand.name}} about your ${q.type||'event'}${q.date?' on '+dlabel(q.date):''}.`;return `<div class="card"><div class="ih"><b>${esc(q.name)}</b><span class="small ${st[1]}">${st[0]}</span></div>
       <div class="mut small">${q.date?esc(dlabel(q.date))+' · ':''}${q.guests?q.guests+' guests · ':''}${esc(q.type||'')}${q.location?' · '+esc(q.location):''}${q.package&&q.package!=='Not sure yet'?' · '+esc(q.package):''}</div>
       ${q.message?`<div class="small" style="margin-top:6px;white-space:pre-wrap">${esc(q.message)}</div>`:''}
       <div class="mut small" style="margin-top:4px">Asked ${new Date(q.atMs||Date.now()).toLocaleDateString()}${q.followupSent?' · follow-up sent':''}</div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">${q.phone?`<a class="btn sm" href="sms:${esc(q.phone)}&body=${encodeURIComponent(ask)}">Text</a><a class="btn ghost sm" href="tel:${esc(q.phone)}">Call</a>`:''}<a class="btn ghost sm" href="mailto:${esc(q.email)}?subject=${encodeURIComponent('Your {{brand.name}} catering quote')}&body=${encodeURIComponent(ask)}">Email</a>
-      ${q.status!=='booked'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="booked">Booked</button>`:''}${q.status==='new'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="lost">Not booked</button>`:''}</div></div>`;}).join(''):'<p class="mut small">No quote requests yet.</p>';
+      ${q.status!=='booked'?`<button class="btn sm" data-mq="${q.id}">Make a quote</button><button class="btn ghost sm" data-iq="${q.id}" data-s="booked">Booked</button>`:''}${q.status==='new'?`<button class="btn ghost sm" data-iq="${q.id}" data-s="lost">Not booked</button>`:''}</div></div>`;}).join(''):'<p class="mut small">No quote requests yet.</p>';
   }));
-  $('#inq').onclick=e=>{const b=e.target.closest('[data-iq]');if(b)updateDoc(doc(db,'inquiries',b.dataset.iq),{status:b.dataset.s});};
+  $('#inq').onclick=async e=>{const b=e.target.closest('[data-iq]');if(b)updateDoc(doc(db,'inquiries',b.dataset.iq),{status:b.dataset.s});
+    const m=e.target.closest('[data-mq]');if(m){const q=inqList.find(x=>x.id===m.dataset.mq);if(q)(await import('./quotes.js')).quoteFromInquiry(q);}};
   // Customers = everyone who ordered catering or got a quote (deleted quotes too), merged by phone/email.
   // Monthly "order again" email to past catering customers. Nothing sends until someone taps Send.
   const drawCM=async()=>{
@@ -867,7 +870,7 @@ export function showPL(){
       <div class="bo-kpi"><span class="mut small">Net food sales</span><b>${money0(S$)}</b><span class="mut small">${orders} orders${C$?` · catering ${money0(C$)}`:''}</span></div>
       <div class="bo-kpi"><span class="mut small">Purchases</span><b>${money0(P$)}</b><span class="mut small ${S$?fcClass(pct(P$,S$)):''}">${S$?pctTxt(pct(P$,S$))+' of sales':''}</span></div>
       <div class="bo-kpi"><span class="mut small">Ideal food cost</span><b class="${S$?fcClass(pct(theo,S$)):''}">${S$&&theo?pctTxt(pct(theo,S$)):'—'}</b><span class="mut small">${theo?money0(theo)+' from recipes':'cost your menu items'}</span></div>
-      <div class="bo-kpi"><span class="mut small">Staff labor</span><b class="${S$&&!lab.error?fcClass(pct(L$,S$)):''}">${lab.error?'—':money0(L$)}</b><span class="mut small">${lab.error?'Couldn\'t read Square time clock':`${lab.hours} hrs${S$?' · '+pctTxt(pct(L$,S$)):''}<br>wages ${money0((lab.wages||0)/100)} + overtime ${money0((lab.overtime||0)/100)}${lab.otHours?` (${lab.otHours} hrs)`:''} + taxes ${money0((lab.taxes||0)/100)}${lab.missingRates?' · some pay rates missing':''}`}</span></div>
+      <div class="bo-kpi"><span class="mut small">Staff labor</span><b class="${S$&&!lab.error?fcClass(pct(L$,S$)):''}">${lab.error?'—':money0(L$)}</b><span class="mut small">${lab.error?'Couldn\'t read the time clock':`${lab.hours} hrs${S$?' · '+pctTxt(pct(L$,S$)):''}<br>wages ${money0((lab.wages||0)/100)} + overtime ${money0((lab.overtime||0)/100)}${lab.otHours?` (${lab.otHours} hrs)`:''} + taxes ${money0((lab.taxes||0)/100)}${lab.missingRates?' · some pay rates missing':''}`}</span></div>
       <div class="bo-kpi"><span class="mut small">Owner salaries</span><b>${lab.error?'—':money0(O$)}</b><span class="mut small">${(lab.ownerPay||[]).length?lab.ownerPay.map(o=>`${esc(o.name)} ${money0((o.pay+o.taxes)/100)}`).join(' · ')+' incl. taxes':'set it in Pay settings'}</span></div>
       <div class="bo-kpi"><span class="mut small">Prime cost (food + all labor)</span><b class="${S$?(pct(primeO,S$)>=65?'bad':pct(primeO,S$)>=60?'warn':'good'):''}">${S$?pctTxt(pct(primeO,S$)):'—'}</b><span class="mut small">${money0(primeO)} · includes owner salaries · aim for under 60–65%${O$&&S$?` · hourly staff only ${pctTxt(pct(prime,S$))}`:''}</span></div>
       <div class="bo-kpi"><span class="mut small">Actual food cost</span><b class="${actual!=null&&S$?fcClass(pct(actual,S$)):''}">${actual!=null&&S$?pctTxt(pct(actual,S$)):'—'}</b><span class="mut small">${actual!=null?money0(actual)+' used':'needs counts before & during'}</span></div>
@@ -884,7 +887,7 @@ export function showPL(){
     <div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Sold</th><th class="r">Sales</th><th class="r">Food cost</th></tr>
       ${itemRows.length?itemRows.slice(0,40).map(it=>{const fc=it.each!=null&&it.sales?pct(it.each*it.qty,it.sales/100):null;return `<tr><td>${esc(it.name)}${it.size?` <span class="mut small">${esc(it.size)}</span>`:''}</td><td class="r">${Math.round(it.qty*100)/100}</td><td class="r">${money0(it.sales/100)}</td><td class="r ${fc!=null?fcClass(fc):'mut'}">${fc!=null?pctTxt(fc):'—'}</td></tr>`;}).join(''):'<tr><td colspan="4" class="mut">No items sold in this range.</td></tr>'}
     </table></div>
-    <p class="mut small">Ideal food cost = what sold × each item's recipe cost. Actual food cost = last count before the range + purchases − latest count in the range. Staff labor = Square time clock pay + overtime + employer payroll taxes (owners shown separately). Prime cost uses actual food cost when you have counts, otherwise ideal or purchases. Left = sales − purchases − staff labor (owner pay, rent and other costs not included). See How numbers work for details.</p>`;
+    <p class="mut small">Ideal food cost = what sold × each item's recipe cost. Actual food cost = last count before the range + purchases − latest count in the range. Staff labor = app time clock pay + overtime + employer payroll taxes (owners shown separately). Prime cost uses actual food cost when you have counts, otherwise ideal or purchases. Left = sales − purchases − staff labor (owner pay, rent and other costs not included). See How numbers work for details.</p>`;
   };
   watchProducts(l=>{prods=l;});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live);}));

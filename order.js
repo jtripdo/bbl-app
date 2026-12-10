@@ -49,6 +49,7 @@ let wantLoc = (() => {
 
 // Pop-up details (dates, places, pickup times) come from the server, built from the pop-up calendar.
 const wantDate = new URLSearchParams(location.search).get("date") || "";
+let dateNoted = false;
 let chosenPopup = "";
 // Pop-up special items: some items only show at the pop-ups that include them.
 const curPopup = () => (S.store && S.store.popups || []).find((p) => p.id === chosenPopup) || (S.store && S.store.asap ? null : (S.store && S.store.nextPop));
@@ -145,6 +146,12 @@ async function selectStore(store) {
   $("storeHours").textContent = store.id === POP_UPS
     ? (store.asap ? "Open now · pre-order for later dates too" : (store.nextPop ? `Next: ${store.nextPop.day}, ${store.nextPop.hours}` : ""))
     : (store.asap ? "Open now" : (store.nextOpen ? `Opens ${store.nextOpen.replace(/^Today /, "")} · order ahead` : ""));
+  // A link for a pop-up day that's full or closed: say so, instead of quietly switching days.
+  if (store.id === POP_UPS && wantDate && pops.length && !pops.some((p) => p.date === wantDate) && !dateNoted) {
+    dateNoted = true;
+    const next = pops.find((p) => p.id === chosenPopup) || pops[0];
+    $("storeHours").textContent = `That day is full or closed. Next open: ${next.day}, ${next.hours}`;
+  }
   $("items").innerHTML = `<p class="muted">Loading menu…</p>`;
   show("menu");
   try {
@@ -484,9 +491,10 @@ async function placeOrder({ name, phone, g }, sourceId, tip) {
   $("payBtn").textContent = g.on ? "Placing your order…" : "Opening secure checkout…";
   $("payError").textContent = "";
   try {
+    const ck = newKey();
     const r = await api("onlineCheckout", {
       locationId: S.store.id, cart: cartPayload(), name, phone,
-      pickupAt: $("pickupTime").value, key: newKey(),
+      pickupAt: $("pickupTime").value, key: ck,
       popupId: S.store.id === POP_UPS ? chosenPopup : undefined,
       rewards: rewards.payload(),
       thanksCode: S.quote && S.quote.thanksOff ? thanksCode() : undefined,
@@ -495,7 +503,7 @@ async function placeOrder({ name, phone, g }, sourceId, tip) {
     });
     if (g.on && g.typed) gift.clear();
     const pop = (S.store.popups || []).find((p) => p.id === chosenPopup);
-    save("bbl-last-order", { orderId: r.orderId, storeId: S.store.id, place: S.store.id === POP_UPS ? ((pop && pop.place) || S.store.address || "") : "" });
+    save("bbl-last-order", { orderId: r.orderId, key: ck, storeId: S.store.id, place: S.store.id === POP_UPS ? ((pop && pop.place) || S.store.address || "") : "" });
     window.location.href = r.url;
   } catch (e) {
     $("payError").textContent = e.message;
@@ -508,14 +516,19 @@ async function placeOrder({ name, phone, g }, sourceId, tip) {
 
 // ---------- after paying on Square ----------
 async function showPaid() {
-  const last = load("bbl-last-order", null);
+  // The return link carries the checkout key (k), so this works even if this browser didn't start the order.
+  const k = new URLSearchParams(location.search).get("k") || "";
+  let last = load("bbl-last-order", null);
+  if (last && k && last.key && last.key !== k) last = null; // an older order remembered here
   history.replaceState(null, "", location.pathname);
-  if (!last) return loadStores();
+  if (!last && !k) return loadStores();
+  last = last || { orderId: "", storeId: "", place: "" };
   show("done");
   $("doneTitle").textContent = "Confirming your payment…";
   for (let i = 0; i < 15; i++) {
     try {
-      const st = await api(`onlineCheckout?order=${encodeURIComponent(last.orderId)}`);
+      const st = await api(last.orderId ? `onlineCheckout?order=${encodeURIComponent(last.orderId)}` : `onlineCheckout?k=${encodeURIComponent(k)}`);
+      if (st.orderId && !last.orderId) last.orderId = st.orderId;
       if (st.paid) {
         save(`bbl-cart-${last.storeId}`, []);
         $("doneTitle").textContent = st.name ? `Thanks, ${st.name}!` : "Thank you!";

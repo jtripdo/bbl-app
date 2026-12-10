@@ -49,7 +49,7 @@ async function feedbackNote(b) {
 
 // ---------- catering inquiries ----------
 async function inquiry(b) {
-  if (b.company) return { ok: true }; // spam bot filled the hidden field
+  if (b.hp_leave_blank_url) return { ok: true }; // spam bot filled the hidden field (named so browsers never autofill it; real people autofill "company")
   const d = {
     name: clean(b.name, 80), email: clean(b.email, 120).toLowerCase(), phone: clean(b.phone, 30),
     date: /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || "")) ? b.date : "", guests: Math.max(0, Math.min(100000, parseInt(b.guests, 10) || 0)),
@@ -153,7 +153,7 @@ function weeklyHtml(r) {
     ${row("Net sales", $(r.net), r.prev != null ? `${r.net >= r.prev ? "▲" : "▼"} ${pct(Math.abs(r.net - r.prev), r.prev || 1)} vs the week before (${$(r.prev)})` : "")}
     ${row("Orders", r.orders, r.orders ? `avg ${$(r.net / r.orders)}` : "")}
     ${r.best && r.best.sales ? row("Best day", short(r.best.date || r.best.day || r.start), $(r.best.sales)) : ""}
-    ${row("Labor", r.lab.error ? "—" : $(r.laborCents), r.lab.error ? "Couldn't read Square time clock" : `${r.lab.hours} hrs · ${pct(r.laborCents, r.net)} of sales`)}
+    ${row("Labor", r.lab.error ? "—" : $(r.laborCents), r.lab.error ? "Couldn't read the time clock" : `${r.lab.hours} hrs · ${pct(r.laborCents, r.net)} of sales`)}
     ${row("Purchases (invoices)", $(r.purchases), `${pct(r.purchases, r.net)} of sales`)}
     ${row("Prime cost", pct(r.laborCents + r.purchases, r.net), "labor + purchases")}
     ${row("Catering inquiries", r.inquiries)}

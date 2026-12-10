@@ -246,6 +246,15 @@ function orderDraft(locationId, name, lineItems) {
   };
 }
 
+// Kiosk / register order draft, plus which kitchen screen gets the ticket: at the Pop Ups location
+// during a pop-up held at Pasta Packs, the ticket goes to the Pasta Packs KDS (metadata.kds, read by tickets.js).
+async function kitchenDraft(locationId, name, lineItems) {
+  const draft = orderDraft(locationId, name, lineItems);
+  const k = await require("./online").kitchenNow(locationId).catch(() => "");
+  if (k && k !== locationId) draft.metadata = { ...(draft.metadata || {}), kds: k };
+  return draft;
+}
+
 // Cashier mode: tags an order draft with who rang it (Square metadata, source, kitchen ticket note).
 function tagCashier(draft, cashier, extraNote) {
   if (!cashier) return draft;
@@ -309,7 +318,7 @@ async function checkout({ locationId, name, cart, sourceId, tip, key, rewards, g
   const extra = await loyalty.forCheckout(rewards && { ...rewards, source: "kiosk" }, menu, cart);
   const created = await square("POST", "/orders", {
     idempotency_key: `${key}-o`,
-    order: tagCashier(applyRewards(orderDraft(locationId, who, lineItems), extra), cashier),
+    order: tagCashier(applyRewards(await kitchenDraft(locationId, who, lineItems), extra), cashier),
   });
   const order = created.order;
   const total = money(order.total_money);
@@ -373,11 +382,11 @@ async function paymentLink({ locationId, name, cart, key, rewards, cashier }) {
   const extra = await loyalty.forCheckout(rewards && { ...rewards, source: "kiosk" }, menu, cart);
   let data;
   try {
-    data = await square("POST", "/online-checkout/payment-links", body(tagCashier(applyRewards(orderDraft(locationId, who, lineItems), extra), cashier), "l"));
+    data = await square("POST", "/online-checkout/payment-links", body(tagCashier(applyRewards(await kitchenDraft(locationId, who, lineItems), extra), cashier), "l"));
   } catch (err) {
     // Some accounts don't allow a pickup step on checkout links; fall back to the name as the ticket label.
     if (!/fulfillment/i.test(String(err.message))) throw err;
-    const draft = tagCashier(applyRewards(orderDraft(locationId, who, lineItems), extra), cashier);
+    const draft = tagCashier(applyRewards(await kitchenDraft(locationId, who, lineItems), extra), cashier);
     delete draft.fulfillments;
     draft.reference_id = who;
     data = await square("POST", "/online-checkout/payment-links", body(draft, "l2"));
@@ -404,6 +413,6 @@ async function cancelLink(linkId) {
 
 module.exports = {
   applyEightySix,
-  getMenu, popular, quote, checkout, paymentLink, linkStatus, cancelLink, orderDraft, cleanName, tagCashier,
+  getMenu, popular, quote, checkout, paymentLink, linkStatus, cancelLink, orderDraft, kitchenDraft, cleanName, tagCashier,
   buildMenu, buildLineItems, UserError,
 };

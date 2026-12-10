@@ -21,6 +21,7 @@ const mail = require("./mail");
 const team = require("./team");
 const growth = require("./growth");
 const prepplan = require("./prepplan");
+const stock = require("./stock");
 const marketing = require("./marketing");
 const clock = require("./clock");
 const recipecards = require("./recipecards");
@@ -81,6 +82,8 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
     await require("./thanks").onOrder(order).catch((e) => logger.warn("Team code use not recorded", { orderId, err: e.message }));
     await loyalty.orderConfirmed(order).catch((e) => logger.warn("Order confirmation email skipped", { orderId, err: e.message }));
     await online.countSlot(order).catch((e) => logger.warn("Pickup slot count failed", { orderId, err: e.message }));
+    await require("./groups").onOrder(order).catch((e) => logger.warn("Group order paid mark failed", { orderId, err: e.message }));
+    await stock.fromOrder(order).catch((e) => logger.warn("Prep stock sale not taken off", { orderId, err: e.message }));
     res.status(200).send("ok");
   } catch (err) {
     logger.error("Webhook sync failed", { orderId, err: err.message });
@@ -99,6 +102,14 @@ exports.quoteInbound = onRequest(async (req, res) => {
 exports.kdsAction = onRequest({ cors: true }, async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   if (!(await rl.allow(req, "kds.action"))) return tooMany(res);
+  // Only the kitchen screen marks orders done. The tracking link shows the order id, so calls must say
+  // they come from the kitchen screen (kds.js sends src:"kds"). Kitchen screens still on the old page
+  // (before it auto-updates) get a short grace period. Real protection would need a device key on each screen.
+  const src = (req.body || {}).src;
+  if (src !== "kds") {
+    if (Date.now() > Date.parse("2026-12-24T00:00:00Z")) return res.status(403).json({ error: "Only the kitchen screen can do that." });
+    logger.warn("kdsAction without src (old kitchen screen?)");
+  }
   const { orderId, action } = req.body || {};
   if (typeof orderId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(orderId)) {
     return res.status(400).json({ error: "bad orderId" });
@@ -151,7 +162,15 @@ exports.kdsBackupSync = onSchedule({ schedule: "every 1 minutes", timeoutSeconds
     } catch (err) {
       logger.error("Backup sync failed", { orderId: order.id, err: err.message });
     }
+    // A missed webhook would also miss the catering event (prep, Events, Catering Customers). Made once, then kept.
+    if (catering.isCatering(order)) {
+      const ev = await db.collection("events").doc(`cat_${order.id}`).get().catch(() => null);
+      if (ev && !ev.exists) await catering.syncEvent(db, order).catch((e) => logger.error("Backup catering event sync failed", { orderId: order.id, err: e.message }));
+    }
+    // A missed webhook would also miss taking the sale off prep on hand (safe to repeat).
+    if (order.state === "COMPLETED") await stock.fromOrder(order).catch((e) => logger.warn("Backup prep stock sale failed", { orderId: order.id, err: e.message }));
   }
+  await stock.fillIfPending().catch((e) => logger.warn("Prep sheet refresh failed", { err: e.message }));
 });
 
 // 5) Kiosk: menu for one location.
@@ -275,9 +294,9 @@ exports.onlineStores = onRequest({ cors: true }, async (req, res) => {
 
 // 8) Online ordering: create the Square checkout page, or check an order.
 exports.onlineCheckout = onRequest({ cors: true }, async (req, res) => {
-  const b = req.method === "GET" ? { action: "status", orderId: req.query.order } : (req.body || {});
+  const b = req.method === "GET" ? { action: "status", orderId: req.query.order, key: req.query.k } : (req.body || {});
   try {
-    if (b.action === "status") return res.json(await online.status(b.orderId));
+    if (b.action === "status") return res.json(await online.status(b.orderId, b.key));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     if (!(await rl.allow(req, "online.checkout"))) return tooMany(res);
     return res.json(await online.checkout(b));
@@ -315,11 +334,11 @@ exports.backOffice = onRequest({ cors: true, timeoutSeconds: 120, memory: "512Mi
 
 // 11) Website catering orders: menu, quote, checkout, status.
 exports.cateringOrder = onRequest({ cors: true }, async (req, res) => {
-  const b = req.method === "GET" ? { action: req.query.action || "menu", orderId: req.query.order, date: req.query.date } : (req.body || {});
+  const b = req.method === "GET" ? { action: req.query.action || "menu", orderId: req.query.order, quoteId: req.query.quote, date: req.query.date } : (req.body || {});
   try {
     if (b.action === "menu") return res.json(await catering.menu());
     if (b.action === "slots") return res.json({ slots: catering.slotsFor(String(b.date || "")) });
-    if (b.action === "status") return res.json(await catering.status(b.orderId));
+    if (b.action === "status") return res.json(await catering.status(b.orderId, b.quoteId));
     if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
     if (!(await rl.allow(req, "catering." + String(b.action || "")))) return tooMany(res);
     if (b.action === "quote") return res.json(await catering.quote(b));
@@ -475,9 +494,11 @@ exports.dailyReport = onSchedule({ schedule: "0 22 * * *", timeZone: "{{brand.ti
   await require("./report").send().catch((e) => logger.error("Daily report failed", { err: e.message }));
 });
 
-// Prep plan: every morning, fill today's and tomorrow's prep lists with the weekly routine and amounts.
+// Prep: every morning, the routine's other tasks and what's needed (par minus on hand) go on today's and tomorrow's prep lists.
 exports.prepDaily = onSchedule({ schedule: "30 4 * * *", timeZone: "{{brand.timezone}}", timeoutSeconds: 300, memory: "512MiB" }, async () => {
   await prepplan.fillAhead().catch((e) => logger.error("Prep plan fill failed", { err: e.message }));
+  // Prep flow: yesterday's sales come off on hand (if switched on), then what's needed goes on the prep sheets.
+  await stock.daily().catch((e) => logger.error("Prep stock fill failed", { err: e.message }));
 });
 
 // 17) Monday summary email to the owner (8 AM).
@@ -573,6 +594,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "pushOff") return res.json(await push.unregister(who, b.token));
     if (b.action === "pushTest") return res.json(await push.testOne(String(b.token || "")));
     if (b.action === "alert") return res.json(await push.alertFor(who, b.kind, b.id));
+    if (stock.STOCK_ACTIONS.has(b.action)) { try { return res.json(await stock.handle(b, who)); } catch (e) { if (e instanceof stock.StockError || e instanceof prepplan.PrepError) return res.status(400).json({ error: e.message }); throw e; } }
     if (prepplan.PREP_ACTIONS.has(b.action)) { try { return res.json(await prepplan.handle(b, who)); } catch (e) { if (e instanceof prepplan.PrepError) return res.status(400).json({ error: e.message }); throw e; } }
     if (b.action === "popupForecast") return res.json(await growth.popupForecast());
     // Gift cards at the counter: any team member.

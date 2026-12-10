@@ -101,7 +101,8 @@ function go(v,arg,title){
   if(HUBS[v]){S.home='dash';if(seeTile(v))showHub(v);else showDash();return;}
   if(v!=='dash'&&!canSee(PAGE_OF[v]||v)){showDash();return;}
   // Back goes to Back Office when a page was opened from there, else to its section (hub).
-  S.home=(from==='bo'||from==='backoffice')&&v!=='dash'?'bo':HUB_OF[v]||((from==='shift'||from==='owner')&&v!=='dash'?from:'dash');
+  // Back returns to where a page was opened from: My Shift / Owner home / Back Office first, else the page's section (hub).
+  S.home=v==='dash'?'dash':(from==='bo'||from==='backoffice')?'bo':(from==='shift'||from==='owner')?from:HUB_OF[v]||'dash';
   hideQuickBar(v==='station');
   const views={
     dash:showDash,shift:()=>showShift(canSee),owner:()=>showOwner(canSee),today:showToday,people:showPeople,par:()=>showPrepCount(seePage),parhist:showParHist,
@@ -115,7 +116,7 @@ function go(v,arg,title){
       showList('prep_'+d,tmr?'Prep Sheet: Tomorrow':'Prep Sheet',tmr?{key:d,ph:'Add a prep task for tomorrow'}:{ph:'Add a prep task (e.g. 4 lb butter, cubed)',note:'This list is just for today. Tomorrow starts fresh.'});
       const top=document.querySelector('#view .top');
       if(top)top.insertAdjacentHTML('afterend',`<div class="two" style="margin:4px 0 8px"><button class="btn ${tmr?'ghost ':''}sm" data-go="prep">Today</button><button class="btn ${tmr?'':'ghost '}sm" data-go="prep" data-arg="tomorrow">Tomorrow</button></div>
-        <p class="mut small" style="margin:0 0 8px">Only what's needed: the plan's amounts minus what's on hand, plus prep items under par. Count first to keep it right.</p>
+        <p class="mut small" style="margin:0 0 8px">Only what's needed: each item's par for the day minus what's on hand. Sales take off on hand as they happen, and checking a line off adds what you made, so this list keeps up by itself.</p>
         <div style="display:flex;gap:8px;margin:0 0 10px"><button class="btn ghost sm" data-go="prepcount" style="flex:1">1. Count on hand</button>${seePage('boorder')?'<button class="btn ghost sm" data-go="boorder" style="flex:1">3. Order guide</button>':''}${canSee('prepplan')?'<button class="btn ghost sm" data-go="prepplan" style="flex:1">Prep plan</button>':''}</div>`);
     },
     prepplan:showPrepPlan,prepcount:()=>showPrepCount(seePage),
@@ -162,6 +163,9 @@ onAuthStateChanged(auth,async user=>{
   mountQuickBar(seePage,go);
   // The "BBL Post" home screen icon (post.html) opens straight into a new Instagram post.
   if(jump==='post'){try{history.replaceState(null,'',location.pathname);}catch(e){}go(S.role==='owner'?'owner':'shift');if(canSee('marketing'))showPostMaker();return;}
-  go((qs.get('gbp')||qs.get('ig'))?'website':S.role==='owner'?'owner':'shift');
+  const home=S.role==='owner'?'owner':'shift';
+  // Phone alert links (?go=<page>&arg=<id>): open that page if this person can see it; Back goes to their home.
+  if(jump&&/^[a-z0-9]{2,24}$/.test(jump)&&jump!==home&&seePage(jump)){try{history.replaceState(null,'',location.pathname);}catch(e){}go(home);go(jump,qs.get('arg')||undefined);return;}
+  go((qs.get('gbp')||qs.get('ig'))?'website':home);
 });
 // END

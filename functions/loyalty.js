@@ -538,20 +538,50 @@ async function onOrder(order) {
   }
 }
 
-// Paid online order: members get a confirmation with a live tracker link (sent once).
+// Who to email about an order: the Rewards member (unless they turned order emails off), or else the email
+// the customer gave Square when paying (Square's checkout asks for it), or the email on a catering order.
+const emailOk_ = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || ""));
+async function orderContact(order) {
+  const meta = order.metadata || {};
+  const d = (((order.fulfillments || [])[0] || {}).pickup_details) || {};
+  const p = phone10(meta.loyaltyPhone) || phone10(d.recipient && d.recipient.phone_number);
+  const m = await getMember(p);
+  if (m) return m.email && !m.noOrderEmails ? { email: m.email, name: m.name, member: m } : null;
+  const name = (d.recipient && d.recipient.display_name) || "";
+  if (d.recipient && emailOk_(d.recipient.email_address)) return { email: d.recipient.email_address, name };
+  for (const t of order.tenders || []) {
+    const pay = await square("GET", `/payments/${encodeURIComponent(t.payment_id || t.id)}`).catch(() => null);
+    const e = pay && pay.payment && pay.payment.buyer_email_address;
+    if (emailOk_(e)) return { email: e, name };
+  }
+  return null;
+}
+
+// Paid online order (and website/quote catering): a confirmation with a live tracker link (sent once).
+// Rewards members and anyone who gave an email when paying.
 async function orderConfirmed(order) {
   if (!order || !order.id) return;
   const paid = order.state === "COMPLETED" || (order.tenders || []).length > 0;
-  if (!paid || order.state === "CANCELED" || !order.source || !["BBL Online", "BBL App"].includes(order.source.name)) return;
+  const src = order.source && order.source.name;
+  const catering = src === "BBL Catering" || (order.metadata && order.metadata.catering === "1");
+  if (!paid || order.state === "CANCELED" || !src || (!["BBL Online", "BBL App"].includes(src) && !catering)) return;
   const meta = order.metadata || {};
   const f = (order.fulfillments || [])[0] || {};
   const d = f.pickup_details || {};
-  const p = phone10(meta.loyaltyPhone) || phone10(d.recipient && d.recipient.phone_number);
-  const m = await getMember(p);
-  if (!m || !m.email || m.noOrderEmails) return;
   const ref = db().collection("orderEmails").doc(order.id);
-  if ((await ref.get()).exists) return;
-  await ref.set({ at: FieldValue.serverTimestamp() });
+  // Claim this order first: Square sends several notices at once, and only one should send the email.
+  try { await ref.create({ at: FieldValue.serverTimestamp() }); } catch (e) { return; }
+  const m = await orderContact(order);
+  if (!m) { await ref.set({ noEmail: true }, { merge: true }); return; }
+  if (catering) {
+    const n = String(order.id).slice(-4).toUpperCase(), ts = Date.parse(d.pickup_at);
+    const when = ts ? new Date(ts).toLocaleString("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    await mail.send({ email: m.email, name: m.name }, `Catering order #${n} is confirmed`,
+      mail.layout("your catering is booked", `<p>Hi ${mail.esc(m.name ? m.name.split(" ")[0] : "there")}, we've got your catering order <b>#${n}</b>.</p>
+      <p><b>${mail.esc(when)}</b>${meta.people ? ` · ${mail.esc(meta.people)} people` : ""}<br>${meta.method === "delivery" ? "Delivery" : "Pickup at {{brand.street}}"}</p>
+      <p>Need to change something? Just reply to this email or call {{brand.phoneDash}}.</p>`)).catch(() => {});
+    return;
+  }
   const n = String(order.id).slice(-4).toUpperCase();
   const ts = Date.parse(d.pickup_at);
   const when = d.schedule_type === "SCHEDULED" && ts ? new Date(ts).toLocaleString("en-US", { timeZone: TZ, weekday: "short", hour: "numeric", minute: "2-digit" }) : "in about 15 minutes";
@@ -566,19 +596,20 @@ function appPromo() {
   return `<div style="background:#1F1A14;color:#FBF8F2;border-radius:14px;padding:14px 16px;margin:18px 0 6px"><b style="color:#F4B931;font-size:16px">📱 50% off your first app order</b><br><span style="font-size:14px">Get the free BBL app for half off your first order and weekly app-only deals. It goes right on your home screen.</span><br>${mail.button(`${mail.SITE}/bbl.html`, "Get the BBL app")}</div>`;
 }
 
-// Kitchen bumped the ticket: tell members their order is ready (+ review ask).
+// Kitchen bumped the ticket: tell the customer their order is ready (+ review ask).
+// Members get their points; anyone else who gave an email gets the same note without points.
 async function orderReady(order) {
-  const meta = (order && order.metadata) || {};
-  const f = ((order && order.fulfillments) || [])[0] || {};
-  const d = f.pickup_details || {};
-  const p = phone10(meta.loyaltyPhone) || phone10(d.recipient && d.recipient.phone_number);
-  const m = await getMember(p);
-  if (!m || !m.email || m.noOrderEmails) return;
+  if (!order || !order.id) return;
+  const meta = order.metadata || {};
+  if (meta.catering === "1") return; // catering is picked up or delivered on a set time; no "ready" email
+  const c = await orderContact(order);
+  if (!c) return;
+  const m = c.member;
   const n = String(order.id).slice(-4).toUpperCase();
   const appLive = await require("./appspecials").isLive().catch(() => false);
-  await mail.send({ email: m.email, name: m.name }, `Order #${n} is ready`,
-    mail.layout("your order is ready", `<p>Hi ${mail.esc(m.name ? m.name.split(" ")[0] : "there")}, order <b>#${n}</b> is hot and waiting for you.</p>
-    <p>You have <b>${m.points} points</b>${m.points >= REWARD_POINTS ? ` — enough for a ${REWARD_NAME}!` : ` (${REWARD_POINTS - m.points} to go until a ${REWARD_NAME}).`}</p>
+  await mail.send({ email: c.email, name: c.name }, `Order #${n} is ready`,
+    mail.layout("your order is ready", `<p>Hi ${mail.esc(c.name ? c.name.split(" ")[0] : "there")}, order <b>#${n}</b> is hot and waiting for you.</p>
+    ${m ? `<p>You have <b>${m.points} points</b>${m.points >= REWARD_POINTS ? ` — enough for a ${REWARD_NAME}!` : ` (${REWARD_POINTS - m.points} to go until a ${REWARD_NAME}).`}</p>` : ""}
     ${require("./growth").ratingBlock(order.id, "order")}${meta.app === "1" || !appLive ? "" : appPromo()}`));
 }
 

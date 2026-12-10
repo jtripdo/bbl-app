@@ -27,11 +27,15 @@
     },
     {
      "target": ".sh-step@3",
-     "say": "Step four. Today's prep. This is what needs to get made before we open."
+     "say": "Step four. Temps and labels. Log your temps, and use anything that expires today first."
     },
     {
      "target": ".sh-step@4",
-     "say": "Step five. This week. Events and caterings coming up, so nothing sneaks up on you."
+     "say": "Step five. Today's prep. This is what needs to get made."
+    },
+    {
+     "target": ".sh-step@5",
+     "say": "Step six. This week. Events and caterings coming up, so nothing sneaks up on you."
     },
     {
      "say": "Every green check means that step is done. That's it. Let's make some biscuits!"
@@ -58,14 +62,18 @@
     },
     {
      "target": ".sh-step@2",
-     "say": "Step three. The closing checklist."
+     "say": "Step three. Temps and labels. Last temp check, and toss anything past its date."
     },
     {
      "target": ".sh-step@3",
-     "say": "Step four. Leave a note for the next shift. Running low on something? Say it here."
+     "say": "Step four. The closing checklist."
     },
     {
      "target": ".sh-step@4",
+     "say": "Step five. Leave a note for the next shift. Running low on something? Say it here."
+    },
+    {
+     "target": ".sh-step@5",
      "say": "And last, clock out. Great work today!"
     }
    ]
@@ -81,7 +89,7 @@
     },
     {
      "target": "#qbar [data-go=shift]",
-     "say": "Lost? Tap Today to come right back to your shift."
+     "say": "Lost? Tap My Shift to come right back to your shift."
     },
     {
      "target": "#qbSearch",
@@ -149,12 +157,12 @@
    "steps": [
     {
      "target": "#items",
-     "say": "This is the prep sheet. It only shows what's needed, worked out from the count and the plan."
+     "say": "This is the prep sheet. It only shows what's needed: each item's par minus what we have."
     },
     {
      "target": "#items .row@0",
      "tap": true,
-     "say": "When you finish something, tap it to check it off."
+     "say": "When you finish something, tap it to check it off. It asks how many you made, and adds them to on hand."
     },
     {
      "target": "#items .row@0",
@@ -214,23 +222,23 @@
    "steps": [
     {
      "target": "#ctBody .card@0",
-     "say": "This is Count On Hand, step one of prep. Start with the prepped food: biscuits, eggs, sausage. Type how many are good."
+     "say": "This is Count On Hand, step one of prep. Up top is what today's prep sheet says: par minus what we have."
     },
     {
      "do": [
       {
        "fill": [
-        "[data-p]",
-        "2"
+        "[data-c]",
+        "40"
        ]
       }
      ],
      "target": "#ctBody .card@1",
-     "say": "Then the prep items. Each one shows its par, which is how much we want. Type what you have and it tells you what you need."
+     "say": "Each prepped item shows what we have. It keeps itself up to date, so only type a number when it's off."
     },
     {
      "target": "#pcGo",
-     "say": "Tap Save count. Anything under par goes right on the prep sheet, and the order guide updates too."
+     "say": "Tap Save. The prep sheet updates right away, and so does the order guide."
     }
    ]
   },

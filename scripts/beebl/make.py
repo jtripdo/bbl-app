@@ -93,6 +93,14 @@ def fake_api(url, body):
                 "recent": [{"in": FIXED_MS - 86400000, "out": FIXED_MS - 86400000 + 6.5 * 3600000, "hours": 6.5}]}
     if a in ("prepPlan", "prepSettings", "prepExtra") and os.environ.get("BEEBL_PREP"):
         fx = json.load(open(os.environ["BEEBL_PREP"])); return fx["cfg"] if a == "prepSettings" else fx["plan"]
+    if a == "stockGet":
+        items = [{"id": "biscuit", "name": "Biscuits", "unit": "biscuits", "par": {str(d): 150 for d in range(7)}, "prepDays": [4], "recipeId": "", "comp": "biscuit", "onHand": 40, "onHandAt": FIXED_MS - 3600000},
+                 {"id": "egg", "name": "Eggs", "unit": "portions", "par": {str(d): 60 for d in range(7)}, "prepDays": [3], "recipeId": "", "comp": "egg", "onHand": 24, "onHandAt": FIXED_MS - 3600000},
+                 {"id": "par_p2", "name": "Sausage gravy", "unit": "qt", "par": {str(d): 4 for d in range(7)}, "prepDays": [], "recipeId": "", "comp": "", "onHand": 1, "onHandAt": FIXED_MS - 7200000}]
+        return {"items": items, "switches": {"sales": True, "tossed": True, "ingredients": True}, "prepDay": DEMO_DAY.isoformat(),
+                "today": {"date": DEMO_DAY.isoformat(), "needs": [{"itemId": "biscuit", "name": "Biscuits", "unit": "biscuits", "need": 110, "batches": 2, "catering": 0}, {"itemId": "egg", "name": "Eggs", "unit": "portions", "need": 36, "batches": 0, "catering": 0}, {"itemId": "par_p2", "name": "Sausage gravy", "unit": "qt", "need": 3, "batches": 0, "catering": 0}], "unset": []},
+                "tomorrow": {"date": (DEMO_DAY + timedelta(days=1)).isoformat(), "needs": [], "unset": []}, "batches": [], "comps": []}
+    if a == "stockOrder": return {"ingredients": [], "running": False, "noRecipe": []}
     if a == "prepCountGet":
         return {"items": [{"id": "biscuit", "name": "Biscuits", "unit": "biscuits"}, {"id": "egg", "name": "Eggs", "unit": "portions"}, {"id": "sausage", "name": "Sausage", "unit": "patties"}, {"id": "bacon", "name": "Bacon", "unit": "portions"}, {"id": "breadpudding", "name": "Bread pudding", "unit": "portions"}], "last": None, "prepDay": DEMO_DAY.isoformat(),
                 "pars": [{"id": "p1", "section": "Walk-in", "item": "Biscuit dough", "unit": "batch", "par": 6, "last": None}, {"id": "p2", "section": "Walk-in", "item": "Buttermilk", "unit": "gal", "par": 4, "last": None}, {"id": "p3", "section": "Dry storage", "item": "Flour", "unit": "bag", "par": 5, "last": None}]}
