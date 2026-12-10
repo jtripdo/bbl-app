@@ -111,7 +111,7 @@ async function act(orderId, action) {
   const res = await fetch(`${cfg.functionsBase}/kdsAction`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ orderId, action }),
+    body: JSON.stringify({ orderId, action, src: "kds" }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `error ${res.status}`);

@@ -199,7 +199,13 @@ function isCatering(order) {
   return !!order && ((order.source && order.source.name === SOURCE) || (order.metadata && order.metadata.catering === "1"));
 }
 
-async function status(orderId) {
+async function status(orderId, quoteId) {
+  // A team quote paid on Square comes back with ?quote=<id>: find the order it made.
+  if (!orderId && /^[A-Za-z0-9]{10,40}$/.test(String(quoteId || ""))) {
+    const { getFirestore } = require("firebase-admin/firestore");
+    const q = await getFirestore().collection("quotes").doc(String(quoteId)).get();
+    if (q.exists) orderId = q.data().orderId;
+  }
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(orderId))) throw new kiosk.UserError("Unknown order.");
   const o = (await square("GET", `/orders/${encodeURIComponent(orderId)}`)).order || {};
   if (!isCatering(o)) throw new kiosk.UserError("Unknown order.");
@@ -309,7 +315,7 @@ async function teamQuote(b, who) {
   const data = await square("POST", "/online-checkout/payment-links", {
     idempotency_key: `q-${qref.id}`,
     order,
-    checkout_options: { allow_tipping: true, redirect_url: `${SITE}?paid=1`, accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true } },
+    checkout_options: { allow_tipping: true, redirect_url: `${SITE}?paid=1&quote=${qref.id}`, accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true } },
     ...(det.phone ? { pre_populated_data: { buyer_phone_number: det.phone } } : {}),
     payment_note: `BBL Catering quote - ${name}`,
   });
