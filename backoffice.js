@@ -661,8 +661,25 @@ export function showCount(){
 }
 
 // ---------- Order guide: par − on hand, by vendor ----------
+// Everything is shown the way we BUY it: a product with a pack ("1 case = 30 lb") is ordered in whole cases.
+const plural=(w,n)=>n===1?w:/(s|x|ch|sh)$/.test(w)?w+'es':/[^aeiou]y$/.test(w)?w.slice(0,-1)+'ies':w+'s';
+const r2=n=>Math.round(n*100)/100;
+function packOf(p){const q=Number(p.packQty)||0;return p.packName&&q>0?{name:normU(p.packName)||p.packName,qty:q,unit:normU(p.packUnit||p.unit)}:null;}
+// base-unit amount -> how many packs (decimal), or null when the units don't convert
+function inPacks(p,amt){const k=packOf(p);if(!k)return null;const v=convU(amt,normU(p.unit),k.unit);return v===null?null:v/k.qty;}
+function fromPacks(p,packs){const k=packOf(p);const v=convU(packs*k.qty,k.unit,normU(p.unit));return v===null?packs*k.qty:v;}
+// What to order: whole packs if we know the pack, otherwise whole units.
+function buy(p,need){
+  if(!(need>0))return {n:0,label:'',sub:'',cost:0};
+  const k=packOf(p),pk=inPacks(p,need);
+  if(k&&pk!==null){const n=Math.ceil(pk-1e-9);const base=fromPacks(p,n);return {n,label:`${n} ${plural(k.name,n)}`,sub:`${r2(n*k.qty)} ${k.unit}`,cost:base*(p.lastPrice||0)};}
+  const n=Math.ceil(need-1e-9);return {n,label:`${n} ${p.unit||''}`.trim(),sub:'',cost:n*(p.lastPrice||0)};
+}
+const r1=n=>Math.round(n*10)/10;
+const showAmt=(p,amt)=>{const pk=inPacks(p,amt);return pk===null?`${r2(amt)}`:`${r1(pk)}`;};
+const buyUnit=p=>{const k=packOf(p);return k?`${k.name} (${k.qty} ${k.unit})`:(p.unit||'units');};
 export function showOrderGuide(){
-  setView(STYLE+topbar('Order Guide')+`<button class="btn ghost sm full" data-go="prepcount" style="margin:0 0 8px">1. Count on hand first (shelf stock)</button><p class="mut small">Step 3 of prep. Set a par (how much you want on hand) for each product. After a count, this shows what to order from each vendor. It also adds what this week's Prep plan needs from your recipes (marked "for prep"). Tap a number to change the par.</p><div id="og"><p class="mut">Loading…</p></div>`);
+  setView(STYLE+topbar('Order Guide')+`<button class="btn ghost sm full" data-go="prepcount" style="margin:0 0 8px">1. Count on hand first (shelf stock)</button><p class="mut small">Step 3 of prep. Shown the way you buy: by the case, bag or box, rounded up to whole ones. Tap "how do you buy it?" under an item to set its pack. Par and Have are in the same packs. It also adds what this week's Prep plan needs (marked "for prep"). Tap a par to change it.</p><div id="og"><p class="mut">Loading…</p></div>`);
   let prods=[],count=null,vendors={},plan={};
   // This week's prep plan: ingredients it says to order (from Recipes & Costing), on top of pars.
   growthApi('prepPlan',{}).then(p=>{plan={};(p.ingredients||[]).forEach(g=>{if(g.short>0)plan[g.productId]=g.short;});draw();}).catch(()=>{});
@@ -672,11 +689,11 @@ export function showOrderGuide(){
     const g={};prods.forEach(p=>{const v=p.vendor||'No vendor';(g[v]=g[v]||[]).push(p);});
     const head=count?`<div class="card"><b>Based on the count from ${esc(dlabel(count.date))}</b><div class="mut small">by ${esc(count.by||'')} · do a new count in Count On Hand → Shelf stock for a fresh order</div></div>`:'<div class="card"><b>No inventory count yet.</b><div class="mut small">Do one in Prep → Count On Hand → Shelf stock. Until then, order amounts assume nothing on hand.</div></div>';
     $('#og').innerHTML=prods.length?head+Object.keys(g).sort().map(v=>{
-      const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,fp=plan[p.id]||0,need=Math.max(0,Math.ceil((par-h)*100)/100,Math.ceil(fp*100)/100);return {p,h,par,need,fp};});
-      const order=rows.filter(r=>r.need>0);
-      const total=order.reduce((a,r)=>a+r.need*(r.p.lastPrice||0),0);
-      const text=`${v} order from {{brand.name}}:\n`+order.map(r=>`- ${r.p.name}: ${r.need} ${r.p.unit||''}`.trim()).join('\n');
-      return `<div class="sec">${esc(v)}</div><div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Par</th><th class="r">Have</th><th class="r">Order</th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<div class="mut small">${esc(r.p.unit||'')}</div></td><td class="r"><button class="link" data-par="${r.p.id}">${r.par||'set'}</button></td><td class="r">${r.h}</td><td class="r"><b class="${r.need?'':'mut'}">${r.need||'—'}</b>${r.fp&&r.fp>=r.need&&r.need?'<div class="mut small">for prep</div>':''}</td></tr>`).join('')}</table>
+      const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,fp=plan[p.id]||0,need=Math.max(0,par-h,fp);return {p,h,par,need,fp,b:buy(p,need)};});
+      const order=rows.filter(r=>r.b.n>0);
+      const total=order.reduce((a,r)=>a+r.b.cost,0);
+      const text=`${v} order from {{brand.name}}:\n`+order.map(r=>`- ${r.p.name}: ${r.b.label}`).join('\n');
+      return `<div class="sec">${esc(v)}</div><div class="card"><table class="bo-t"><tr><th>Item</th><th class="r">Par</th><th class="r">Have</th><th class="r">Order</th></tr>${rows.map(r=>`<tr><td>${esc(r.p.name)}<div class="mut small">${packOf(r.p)?`by the ${esc(buyUnit(r.p))}`:`by the ${esc(r.p.unit||'unit')}`} · <button class="link small" data-pack="${r.p.id}">${packOf(r.p)?'change':'how do you buy it?'}</button></div></td><td class="r"><button class="link" data-par="${r.p.id}">${r.par?showAmt(r.p,r.par):'set'}</button></td><td class="r">${showAmt(r.p,r.h)}</td><td class="r"><b class="${r.b.n?'':'mut'}">${r.b.label||'—'}</b>${r.b.sub?`<div class="mut small">${esc(r.b.sub)}</div>`:''}${r.fp&&r.fp>=r.par-r.h&&r.b.n?'<div class="mut small">for prep</div>':''}</td></tr>`).join('')}</table>
         ${order.length?`<div class="ih" style="margin-top:8px"><span class="mut small">About ${money(total)} at last prices</span><span><button class="btn ghost sm" data-copy="${esc(encodeURIComponent(text))}">Copy</button> <button class="btn sm" data-send="${esc(v)}">Email order</button></span></div>`:'<p class="mut small">Nothing to order.</p>'}
         ${v!=='No vendor'?`<p class="mut small" style="margin:6px 0 0">Vendor email: ${vendors[vkey(v)]?.email?esc(vendors[vkey(v)].email):'not set'} · <button class="link" data-vmail="${esc(v)}">${vendors[vkey(v)]?.email?'change':'add'}</button>${vendors[vkey(v)]?.lastSent?` · last emailed ${new Date(vendors[vkey(v)].lastSent).toLocaleDateString()}`:''}</p>`:''}</div>`;
     }).join(''):'<p class="mut">No products yet. They\'re added when you enter invoices.</p>';
@@ -691,7 +708,7 @@ export function showOrderGuide(){
     if(sb){const v=sb.dataset.send,em=vendors[vkey(v)]?.email;
       if(!em){alert(`Add ${v}'s email first (tap "add" under the list).`);return;}
       const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});
-      const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>({name:p.name,unit:p.unit||'',qty:Math.max(0,Math.ceil(((Number(p.par)||0)-(have[p.id]??0))*100)/100,Math.ceil((plan[p.id]||0)*100)/100)})).filter(l=>l.qty>0);
+      const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>{const b=buy(p,Math.max(0,(Number(p.par)||0)-(have[p.id]??0),plan[p.id]||0));const k=packOf(p);return {name:p.name,unit:k&&b.sub?plural(k.name,b.n):(p.unit||''),qty:b.n};}).filter(l=>l.qty>0);
       const note=prompt(`Email this order (${lines.length} item${lines.length>1?'s':''}) to ${em}?\n\nAdd a note (delivery day, etc.) or leave blank:`,'');
       if(note===null)return;
       sb.disabled=true;sb.textContent='Sending…';
@@ -699,7 +716,16 @@ export function showOrderGuide(){
       catch(x){alert(x.message);sb.disabled=false;sb.textContent='Email order';}
       return;}
     const pb=e.target.closest('[data-par]');
-    if(pb){const p=prods.find(x=>x.id===pb.dataset.par);const v=prompt(`Par for ${p.name} (in ${p.unit||'units'})`,p.par??'');if(v===null)return;await updateDoc(doc(db,'boProducts',p.id),{par:num(v)});return;}
+    if(pb){const p=prods.find(x=>x.id===pb.dataset.par);const k=packOf(p);
+      const v=prompt(k?`How many ${plural(k.name,2)} of ${p.name} do you want on hand? (1 ${k.name} = ${k.qty} ${k.unit})`:`Par for ${p.name} (in ${p.unit||'units'})`,p.par?showAmt(p,p.par):'');if(v===null)return;
+      await updateDoc(doc(db,'boProducts',p.id),{par:k&&inPacks(p,1)!==null?r2(fromPacks(p,num(v))):num(v)});return;}
+    const pk=e.target.closest('[data-pack]');
+    if(pk){const p=prods.find(x=>x.id===pk.dataset.pack);const k=packOf(p);
+      const name=prompt(`How do you buy ${p.name}? (case, bag, box, flat, sleeve… or leave empty to buy by the ${p.unit||'unit'})`,k?k.name:'case');if(name===null)return;
+      if(!name.trim()){await updateDoc(doc(db,'boProducts',p.id),{packName:'',packQty:0,packUnit:''});return;}
+      const q=prompt(`How many ${p.unit||'units'} come in one ${name.trim()}?`,k?k.qty:'');if(q===null)return;
+      if(!(num(q)>0)){alert('Type a number, like 30.');return;}
+      await updateDoc(doc(db,'boProducts',p.id),{packName:normU(name.trim())||name.trim().toLowerCase(),packQty:num(q),packUnit:normU(p.unit)});return;}
     const c=e.target.closest('[data-copy]');
     if(c){const t=decodeURIComponent(c.dataset.copy);try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);c.textContent='Copied!';}}catch(x){}}
   };
