@@ -27,11 +27,22 @@ async function setSettings(emails, enabled, by) {
   return getSettings();
 }
 
+// Paid orders still open on the kitchen screen (never bumped). They stay OPEN in Square, which keeps them
+// out of sales and the forecast. Flag only: a manager bumps them or closes them in Square.
+async function notBumped(nowMs = Date.now()) {
+  const s = await db().collection("kdsOrders").where("status", "==", "open").get();
+  return s.docs.filter((d) => d.id !== "_webhookDebug").map((d) => d.data())
+    .filter((t) => !(t.dueAt && Date.parse(t.dueAt) > nowMs)) // future catering and scheduled orders aren't late
+    .filter((t) => { const c = Date.parse(t.createdAt || ""); return !c || nowMs - c > 30 * 60000; }) // give fresh orders a moment
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    .map((t) => ({ label: t.label || "", customer: t.customer || "", source: t.source || "", where: t.locationName || "", createdAt: t.createdAt || "" }));
+}
+
 async function build(day) {
   const lastWeek = addDays(day, -7);
   const tomorrow = addDays(day, 1);
   const startMs = Date.parse(day + "T00:00:00-05:00") - 3600000 * 2; // generous window, filtered by local day below
-  const [s, sPrev, lab, inv, tossed, e86, members, events] = await Promise.all([
+  const [s, sPrev, lab, inv, tossed, e86, members, events, open] = await Promise.all([
     sales(day, day),
     sales(lastWeek, lastWeek).catch(() => null),
     labor(day, day).catch((e) => ({ error: e.message })),
@@ -40,6 +51,7 @@ async function build(day) {
     db().collection("eighty6").get(),
     db().collection("loyalty").where("joinedAt", ">=", new Date(startMs)).get().catch(() => ({ docs: [] })),
     db().collection("events").where("date", "==", tomorrow).get(),
+    notBumped().catch(() => []),
   ]);
   const net = s.days.reduce((a, d) => a + d.sales, 0);
   const orders = s.days.reduce((a, d) => a + d.orders, 0);
@@ -51,7 +63,7 @@ async function build(day) {
   const outNow = e86.docs.map((d) => d.data()).filter((e) => !e.until || e.until > Date.now());
   const newMembers = members.docs.filter((d) => { const j = d.data().joinedAt; return j && localDay(j.toMillis ? j.toMillis() : j) === day; }).length;
   const tmr = events.docs.map((d) => d.data()).filter((e) => e.active !== false).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  return { day, net, orders, prev, top: s.items.slice(0, 5).map((it) => ({ ...it, name: it.size ? it.name + " · " + it.size : it.name })), lab, laborCents, purchases, waste, outNow, newMembers, tmr, tomorrow };
+  return { day, net, orders, prev, top: s.items.slice(0, 5).map((it) => ({ ...it, name: it.size ? it.name + " · " + it.size : it.name })), lab, laborCents, purchases, waste, outNow, newMembers, tmr, tomorrow, open };
 }
 
 function html(r) {
@@ -68,6 +80,7 @@ function html(r) {
   ${r.top.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Top sellers</h3><p style="margin:0">${r.top.map((i) => `${i.qty}× ${mail.esc(i.name)}`).join("<br>")}</p>` : ""}
   <h3 style="margin:18px 0 6px;font-size:15px">Waste</h3><p style="margin:0">${r.waste.length ? r.waste.map((w) => mail.esc(w.name) + (w.amount ? ` (${mail.esc(w.amount)})` : "")).join(", ") : "Nothing tossed 🎉"}</p>
   ${r.outNow.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Still 86'd</h3><p style="margin:0">${r.outNow.map((e) => mail.esc(e.name)).join(", ")}</p>` : ""}
+  ${(r.open || []).length ? `<h3 style="margin:18px 0 6px;font-size:15px">Not bumped on the kitchen screen (${r.open.length})</h3><p style="margin:0">${r.open.slice(0, 15).map((t) => `${mail.esc(t.label)}${t.customer ? " · " + mail.esc(t.customer) : ""} · ${mail.esc(t.source)}${t.where ? " · " + mail.esc(t.where) : ""}`).join("<br>")}${r.open.length > 15 ? "<br>…" : ""}</p><p style="margin:4px 0 0;font-size:13px;color:#7A7064">Paid but still open, so they don't count in sales or the forecast. Bump them on the kitchen screen (or close them in Square) if they went out.</p>` : ""}
   <h3 style="margin:18px 0 6px;font-size:15px">BBL Rewards</h3><p style="margin:0">${r.newMembers} new member${r.newMembers === 1 ? "" : "s"} today</p>
   <h3 style="margin:18px 0 6px;font-size:15px">Tomorrow · ${dayName(r.tomorrow)}</h3>
   <p style="margin:0">${r.tmr.length ? r.tmr.map((e) => `${e.time ? t12(e.time) + " · " : ""}<b>${mail.esc(e.title)}</b>${e.location ? " · " + mail.esc(e.location) : ""}`).join("<br>") : "No events or catering on the calendar."}</p>

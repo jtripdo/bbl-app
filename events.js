@@ -8,6 +8,12 @@ import {watchCal,conflictsFor,conflictLine,conflictChips,whenTxt} from './ownerc
 // Same rule as the server (functions/online.js kitchenFor): pop-ups at Pasta Packs are Pasta Packs orders
 // (Pasta Packs menu, sales and kitchen screen).
 const atCounter=e=>e.kds==='counter'||(e.kds!=='popups'&&/pasta\s*packs|4334\s+s\.?\s+manhattan/i.test(`${e.location||''} ${e.title||''}`));
+// Catering items typed one per line ("2 x The BBL Dozen", "1 x Biscuit tray (Half)") <-> event lineItems.
+// Prep counts catering from lineItems, so a hand-added catering event is counted like a website order.
+const itemsToText=li=>(li||[]).map(l=>`${l.qty} x ${l.name}${l.size?` (${l.size})`:''}`).join('\n');
+function textToItems(t){
+  return String(t||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(\d+(?:\.\d+)?)\s*[x×]?\s+(.+?)(?:\s*\(([^)]+)\))?$/i);return m?{name:m[2].trim(),size:(m[3]||'').trim(),qty:Number(m[1])}:{name:x,size:'',qty:1};}).slice(0,40);
+}
 export function showEvents(){
   setView(topbar('Events')+`<p class="small"><button class="link" data-go="poptemplate">Pop-up load out template</button></p>${S.role==='owner'||S.role==='manager'?`<details class="add" id="slotBox"><summary>Pop-up pre-order limit</summary><div><p class="mut small">Most pre-orders allowed per 15-minute pickup time at pop-ups. When a time fills up, it disappears from online ordering. 0 = no limit.</p><div class="two"><input id="slotN" type="number" min="0" max="200" inputmode="numeric" placeholder="e.g. 8"><button class="btn" id="slotSave">Save</button></div><p id="slotMsg" class="small"></p></div></details>`:''}<details class="add"><summary>+ Add an event</summary><div>
   <input id="et" placeholder="Event name" maxlength="120">
@@ -15,6 +21,8 @@ export function showEvents(){
   <div class="two"><span class="mut small" style="align-self:center">Ends at (optional)</span><input id="ete" type="time" aria-label="End time"></div>
   <input id="el" placeholder="Location" maxlength="150">
   <textarea id="en" rows="2" placeholder="Notes (optional, never shown on the website)" maxlength="500"></textarea>
+  <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="ecat" style="width:auto"> Catering order (counts in prep)</label>
+  <textarea id="ecitems" rows="3" placeholder="Catering items, one per line (e.g. 2 x The BBL Dozen)" maxlength="1500" hidden></textarea>
   <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="epu" style="width:auto"> Show on website pop-up calendar</label>
   <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="epre" style="width:auto" checked> Customers can pre-order online</label>
   <div class="two"><span class="mut small" style="align-self:center">Repeat</span><select id="erep" style="margin:0"><option value="">Doesn't repeat</option><option value="w1">Every week</option><option value="w2">Every 2 weeks</option><option value="mw">Every month (same weekday)</option><option value="md">Every month (same date)</option></select></div>
@@ -86,6 +94,8 @@ export function showEvents(){
       <div class="two"><div><label class="small mut">Ends</label><input id="xte" type="time" value="${esc(ev.endTime||'')}"></div><div></div></div>
       <label class="small mut">Location</label><input id="xl" maxlength="150" value="${esc(ev.location||'')}">
       <label class="small mut">Notes (never shown on the website)</label><textarea id="xn" rows="3" maxlength="500">${esc(ev.notes||'')}</textarea>
+      <label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="xcat" style="width:auto" ${ev.catering?'checked':''}> Catering order (counts in prep)</label>
+      <textarea id="xcitems" rows="3" placeholder="Catering items, one per line (e.g. 2 x The BBL Dozen)" maxlength="1500" ${ev.catering?'':'hidden'}>${esc(itemsToText(ev.lineItems))}</textarea>
       <label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="xpu" style="width:auto" ${ev.popup?'checked':''}> Show on website pop-up calendar</label>
       <label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="xpre" style="width:auto" ${ev.preorder!==false?'checked':''}> Customers can pre-order online</label>
       ${mgr?`<label class="small mut">Orders for this pop-up</label><select id="xk"><option value="" ${kdsVal===''?'selected':''}>Automatic (Pasta Packs if it's at Pasta Packs)</option><option value="counter" ${kdsVal==='counter'?'selected':''}>Pasta Packs order (Pasta Packs menu, sales, KDS)</option><option value="popups" ${kdsVal==='popups'?'selected':''}>Regular pop-up</option></select>`:''}
@@ -125,12 +135,14 @@ export function showEvents(){
         close();
       }
     });
+    $w('#xcat').onchange=e=>{$w('#xcitems').hidden=!e.target.checked;};
     $w('#xsave').onclick=async()=>{
       const title=$w('#xt').value.trim(),date=$w('#xd').value;
       if(!title||!date){alert('Please enter an event name and date.');return;}
       const popup=$w('#xpu').checked,preorder=$w('#xpre').checked;
       if(popup&&preorder&&!$w('#xtm').value){alert('Add a start time so customers can pre-order pickup times for this pop-up.');return;}
       const shared={title,time:$w('#xtm').value,endTime:$w('#xte').value,location:$w('#xl').value.trim(),notes:$w('#xn').value.trim(),popup,preorder};
+      const cat=$w('#xcat').checked;shared.catering=cat;shared.lineItems=cat?textToItems($w('#xcitems').value):(ev.lineItems||[]);
       if($w('#xk'))shared.kds=$w('#xk').value;
       if(LIMITED.length){const on=[...w.querySelectorAll('[data-xi]:checked')].map(c=>c.dataset.xi);shared.extraItems=[...new Set([...(ev.extraItems||[]).filter(id=>!LIMITED.some(l=>l.id===id)),...on])];}
       const wasOn=!!ev.popup;
@@ -161,6 +173,7 @@ export function showEvents(){
     const[y,m,d]=ev.date.split('-').map(Number);$('#ed').value=new Date(Date.UTC(y,m-1,d)+7*864e5).toISOString().slice(0,10);
     prefillExtras=ev.extraItems||[];prefillKds=ev.kds||'';$('#erep').value='w1';$('#eunt').value='';showRep();box.scrollIntoView({behavior:'smooth'});
   };
+  $('#ecat').onchange=e=>{$('#ecitems').hidden=!e.target.checked;};
   $('#ea').onclick=()=>{
     const title=$('#et').value.trim(),date=$('#ed').value;
     if(!title||!date){alert('Please enter an event name and date.');return;}
@@ -172,9 +185,10 @@ export function showEvents(){
     if(rule&&!confirm(`Add ${dates.length} dates, ${dlabel(dates[0])} through ${dlabel(dates[dates.length-1])}?`))return;
     const seriesId=rule?Date.now().toString(36)+Math.random().toString(36).slice(2,6):null;
     const base={...(prefillKds?{kds:prefillKds}:{}),extraItems:prefillExtras,title,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,preorder:$('#epre').checked,by:S.me,active:true};
+    if($('#ecat').checked){base.catering=true;base.lineItems=textToItems($('#ecitems').value);if(!base.lineItems.length&&!confirm('No catering items typed, so prep won\'t count anything for it. Add anyway?'))return;}
     // Only the first date of a series sends the "new pop-up" email, so customers don't get one per date.
     dates.forEach((d,i)=>addDoc(collection(db,'events'),{...base,date:d,needsAnnounce:base.popup&&i===0,...(seriesId?{seriesId,repeat:rule}:{}),at:serverTimestamp()}));
-    prefillExtras=[];prefillKds='';['et','ed','etm','ete','el','en','eunt'].forEach(i=>$('#'+i).value='');$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';$('#eConf').innerHTML='';
+    prefillExtras=[];prefillKds='';['et','ed','etm','ete','el','en','eunt','ecitems'].forEach(i=>$('#'+i).value='');$('#ecat').checked=false;$('#ecitems').hidden=true;$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';$('#eConf').innerHTML='';
     $('#et').closest('details').open=false;
   };
 }

@@ -107,6 +107,28 @@ async function sendThanks({ email, name, company, key }, kind) {
   return { code, expiresAt };
 }
 
+// Kitchen ticket for catering paid by check (no Square payment, so no webhook makes one).
+// Same shape tickets.js gives a catering order: catering location, due 90 minutes before pickup.
+async function kitchenTicket(q, quoteId, items) {
+  const id = "q_" + String(quoteId).replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
+  const tref = db().collection("kdsOrders").doc(id);
+  if ((await tref.get()).exists) return;
+  const loc = await require("./catering").cateringLocation();
+  const { CATERING_READY_MIN } = require("./tickets");
+  let dueAt = "";
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(q.date || ""), tm = /^(\d{1,2}):(\d{2})/.exec(q.time || "");
+  if (dm) { const ts = require("./online").zoned(+dm[1], +dm[2], +dm[3], tm ? +tm[1] : 11, tm ? +tm[2] : 0, TZ); dueAt = new Date(ts - CATERING_READY_MIN * 60000).toISOString(); }
+  await tref.set({
+    squareOrderId: id, locationId: loc.id, squareLocationId: loc.id, locationName: loc.name || "",
+    label: clean(q.company || q.name || "Catering", 24), source: "BBL Catering", customer: clean(q.name || "", 60),
+    fulfillmentType: q.method === "delivery" ? "DELIVERY" : "PICKUP", dueAt,
+    note: [`Paid by check`, q.people ? `${q.people} people` : "", q.method === "delivery" ? `DELIVER to ${q.address || ""}` : "Pickup", q.notes || ""].filter(Boolean).join(" · ").slice(0, 400),
+    createdAt: new Date().toISOString(),
+    items: items.map((l) => ({ name: l.name || "Item", qty: String(l.qty || 1), variation: l.size || "", modifiers: [], note: "" })),
+    status: "open", paidBy: "check", quoteId, receivedAt: FieldValue.serverTimestamp(),
+  });
+}
+
 // ---------- team: mark a quote paid by check ----------
 async function paidByCheck(b, who) {
   const ref = quoteRef(b.id);
@@ -139,6 +161,8 @@ async function paidByCheck(b, who) {
     catering: true, quoteId: ref.id, paidBy: "check", contactName: q.name || "", contactPhone: q.phone || "", contactEmail: (q.email || "").toLowerCase(), company: q.company || "",
     total: total / 100, people: Number(q.people) || 0, lineItems: items, active: true, popup: false, by: who.name || "", at: new Date(),
   }, { merge: true });
+  // 3b) Kitchen screen: the same ticket a card-paid catering order gets (made once).
+  await kitchenTicket(q, ref.id, items).catch((e) => console.warn("Check-paid catering ticket not made", e.message));
   // 4) The card pay link is no longer needed.
   if (q.linkId) await require("./square").square("DELETE", `/online-checkout/payment-links/${encodeURIComponent(q.linkId)}`).catch(() => {});
   // 5) Same 15% catering credit a card-paid order earns.

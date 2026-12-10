@@ -80,7 +80,7 @@ async function start({ locationId, name, cart, key, rewards, giftCode, cashier }
   const lineItems = kiosk.buildLineItems(menu, cart);
   const who = kiosk.cleanName(name);
   const extra = await loyalty.forCheckout(rewards && { ...rewards, source: "kiosk" }, menu, cart);
-  const draft = kiosk.orderDraft(locationId, who, lineItems);
+  const draft = await kiosk.kitchenDraft(locationId, who, lineItems);
   if (extra.metadata) draft.metadata = { ...(draft.metadata || {}), ...extra.metadata };
   if (extra.discounts) draft.discounts = extra.discounts;
   kiosk.tagCashier(draft, cashier);
