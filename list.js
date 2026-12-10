@@ -1,4 +1,4 @@
-import {db,S,$,esc,sub,today,fmt,dd,setView,topbar,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,where,serverTimestamp} from './core.js';
+import {db,S,$,esc,sub,today,fmt,dd,setView,topbar,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,where,serverTimestamp,growthApi} from './core.js';
 import {getDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {sendReport} from './report.js';
 import {takePhoto,viewPhoto} from './photo.js';
@@ -54,17 +54,22 @@ export function showList(scope,title,opt={}){
     if(rm){if(confirm('Remove this item from the list?'))updateDoc(doc(db,'listItems',rm.dataset.rm),{active:false});return;}
     const row=e.target.closest('[data-t]');if(!row)return;
     const id=row.dataset.t,ref=doc(db,'checks',pre+id);
-    if(checks[id]){if(confirm('Undo this check?'))deleteDoc(ref);}
+    const it0=items.find(x=>x.id===id);
+    if(checks[id]){if(confirm('Undo this check?'+(it0&&it0.stockId?' What was made comes back off on hand.':''))){await deleteDoc(ref);if(it0&&it0.stockId)growthApi('stockMade',{listItemId:id,undo:true}).catch(e=>alert('Undone here, but on hand did not update: '+e.message));}}
     else{
-      const it=items.find(x=>x.id===id);
+      const it=it0;
+      // Prep flow: a prep amount checked off adds what was made to on hand.
+      let made=null;
+      if(it&&it.stockId){const v=prompt(`How many ${it.unit||''} did you make?`.replace('  ',' '),it.qty);if(v===null)return;made=parseFloat(v);if(!isFinite(made)||made<0){alert('Type a number.');return;}}
+      const addMade=()=>{if(made!=null)growthApi('stockMade',{listItemId:id,qty:made}).catch(e=>alert('Checked off, but on hand did not update: '+e.message));};
       if(it&&it.photo){
         let img;try{img=await takePhoto();}catch(err){alert(err.message);return;}
         if(!img)return; // canceled: stays unchecked
         await setDoc(doc(db,'checkPhotos',pre+id),{img,key:scope+'|'+key,itemId:id,by:S.me,at:serverTimestamp()});
-        touched=true;setDoc(ref,{key:scope+'|'+key,itemId:id,by:S.me,at:serverTimestamp(),hasPhoto:true});
+        touched=true;await setDoc(ref,{key:scope+'|'+key,itemId:id,by:S.me,at:serverTimestamp(),hasPhoto:true});addMade();
         return;
       }
-      touched=true;setDoc(ref,{key:scope+'|'+key,itemId:id,by:S.me,at:serverTimestamp()});
+      touched=true;await setDoc(ref,{key:scope+'|'+key,itemId:id,by:S.me,at:serverTimestamp(),...(made!=null?{made}:{})});addMade();
     }
   };
   $('#rb').onclick=emailIt;

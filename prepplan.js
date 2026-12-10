@@ -37,14 +37,14 @@ export function showPrepPlan(){
     const comp = Object.fromEntries(p.comps.map(c => [c.id, c]));
     const any = p.comps.some(c => c.make > 0);
     // 1) What to make
-    const make = `<div class="sec">What to make for ${short_(p.weekStart)} – ${short_(plusDays(p.weekStart, 6))}</div>
+    const make = `<div class="card small" style="margin-bottom:10px">This is the <b>forecast</b>: what past sales, pop-ups and weather say the week needs. The prep sheet itself comes from each item's <b>par minus on hand</b>. Use this to set pars: Prep → Count On Hand → Set up shows the forecast's suggested pars. <button class="link" data-go="prepcount">Open Count On Hand</button></div><div class="sec">Forecast for ${short_(p.weekStart)} – ${short_(plusDays(p.weekStart, 6))}</div>
       ${p.comps.map(c => `<div class="card pp-c"><div><b>${esc(c.name)}</b><div class="small mut">${c.sold||c.catering ? [c.sold?`${c.sold} expected to sell + ${p.cushion}% cushion`:'', c.catering?`${c.catering} for catering`:'', c.extra?`${c.extra} extra`:'', c.onHand?`− ${c.onHand} on hand`:''].filter(Boolean).join(' + ').replace('+ −','−') : c.extra ? `${c.extra} extra` : 'Nothing expected this week'}</div>${c.learn&&c.learn!==1?`<div class="small mut">Past weeks ran ${c.learn>1?'short':'over'}, so the forecast is ${c.learn>1?'up':'down'} ${Math.abs(Math.round((c.learn-1)*100))}%</div>`:''}</div>
         <div style="text-align:right"><div class="pp-big">${c.make}</div><div class="small mut">${esc(c.unit)}${c.batches?` · ${c.batches} ${esc(c.batchName)}${c.batches>1?(/(ch|sh|s|x)$/.test(c.batchName)?'es':'s'):''}`:''}</div></div></div>`).join('')}
       <p class="small mut">${p.counted?`On hand from ${p.counted.by==='plan'?'the numbers typed below':esc(p.counted.by)+'\'s count'}, ${new Date(p.counted.atMs).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})}.`:'No prep count yet this week, so on hand is zero.'} <button class="link" data-go="prepcount">Count prep on hand</button></p>`;
     // 2) The week's routine with amounts
     const sched = cfg.week || {};
     const line = t => { const c = t.c && comp[t.c]; const n = c ? c.make : 0;
-      if (t.c && !n) return ''; // only what's needed
+      if (t.c || t.any) return ''; // prep amounts are on the prep sheet (par minus on hand)
       if (t.any && !any) return '';
       return `<li>${esc(t.text)}${n ? ` <b>${n} ${esc(c.unit)}</b>${c.batches?` <span class="mut">(${c.batches} ${esc(c.batchName)}${c.batches>1?(/(ch|sh|s|x)$/.test(c.batchName)?'es':'s'):''})</span>`:''}` : ''}${t.go?` <button class="link" data-go="${t.go}">open</button>`:''}</li>`; };
     const payroll = d => { const a = new Date((cfg.payrollAnchor||'2026-12-08') + 'T12:00:00'), x = new Date(d + 'T12:00:00'); return Math.round((x - a) / 86400000) % 14 === 0; };
@@ -62,9 +62,9 @@ export function showPrepPlan(){
       <table class="pp-t"><tr><th>Item</th><th class="n">${s.kind==='catering'?'Ordered':'Avg sold'}</th></tr>${s.items.map(i => `<tr><td>${esc(i.name)}</td><td class="n">${i.qty}</td></tr>`).join('')}</table></details>`).join('');
     const cat = p.sources.filter(s => s.kind === 'catering');
     // 4) Extra (catering, special orders)
-    const extra = `<div class="sec">What you have, and extra to add</div><p class="small mut">The plan starts as if you have nothing. Type what's already made (On hand), and anything extra on top, like catering or special orders.</p>
+    const extra = `<div class="sec">Extra to add</div><p class="small mut">On hand comes from Count On Hand. Add anything extra the forecast can't see, like special orders. Paid catering is already counted.</p>
       ${cat.filter(s => !s.items.length).length ? `<p class="small mut">Catering with no items found: ${cat.filter(s => !s.items.length).map(s => esc(s.title) + ' (' + short_(s.date) + ')').join(', ')}. Add what they need under Extra.</p>` : ''}
-      <div class="card"><table class="pp-t"><tr><th></th><th class="n">On hand</th><th class="n">Extra</th></tr>${p.comps.map(c => `<tr><td>${esc(c.name)}<div class="small mut">${esc(c.unit)}</div></td><td class="n"><input type="number" inputmode="numeric" min="0" data-h="${c.id}" value="${c.onHand||''}" placeholder="0" style="width:76px"></td><td class="n"><input type="number" inputmode="numeric" min="0" data-x="${c.id}" value="${c.extra||''}" placeholder="0" style="width:76px"></td></tr>`).join('')}</table>
+      <div class="card"><table class="pp-t"><tr><th></th><th class="n">On hand</th><th class="n">Extra</th></tr>${p.comps.map(c => `<tr><td>${esc(c.name)}<div class="small mut">${esc(c.unit)}</div></td><td class="n">${c.onHand||0}<input type="hidden" data-h="${c.id}" value="${c.onHand||''}"></td><td class="n"><input type="number" inputmode="numeric" min="0" data-x="${c.id}" value="${c.extra||''}" placeholder="0" style="width:76px"></td></tr>`).join('')}</table>
       <button class="btn sm full" id="ppX" style="margin-top:8px">Save and update the plan</button></div>`;
     // 5) Ingredients from Recipes & Costing vs the last inventory count
     const short = (p.ingredients||[]).filter(g => g.short > 0);
@@ -92,7 +92,7 @@ export function showPrepPlan(){
         ${Object.keys(cfg.items||{}).length?`<div class="small mut" style="margin-top:6px">Set by hand: ${Object.entries(cfg.items).map(([k,v]) => esc(k) + ' (' + Object.entries(v).map(([a,b]) => b + ' ' + a).join(', ') + ')').join('; ')}</div>`:''}</div>
       </details>`;
     el.innerHTML = make + `<div class="sec">This week, day by day</div>` + days
-      + `<button class="btn full" id="ppFill" style="margin:6px 0 4px">Put these on the prep lists</button><p class="small mut" style="margin:0 0 10px">This happens by itself every morning at 4:30 for today and tomorrow. Anything already checked off stays.</p>`
+      + `<button class="btn full" id="ppFill" style="margin:6px 0 4px">Put these on the prep lists</button><p class="small mut" style="margin:0 0 10px">Updates today's and tomorrow's prep sheets from par minus on hand (and the routine's other tasks). This happens by itself every morning at 4:30. Anything already checked off stays.</p>`
       + (src ? `<div class="sec">Where the numbers come from</div>${src}<p class="small mut">Use the same event name every time (for example "Armature Works Market") so the app matches it to past sales.</p>` : '<p class="mut small">No pop-ups or counter days with past sales this week yet.</p>')
       + extra + ing + lw + set + `<button class="btn ghost sm full" id="ppR" style="margin-top:12px">Recalculate now</button>`;
   }
@@ -106,7 +106,7 @@ export function showPrepPlan(){
     else if (t.id === 'ppX') { t.disabled = true; const extra = {}, onHand = {}; document.querySelectorAll('[data-x]').forEach(i => extra[i.dataset.x] = Number(i.value) || 0); document.querySelectorAll('[data-h]').forEach(i => onHand[i.dataset.h] = Number(i.value) || 0);
       try { p = await growthApi('prepExtra', {week, extra, onHand}); draw(); } catch(x) { alert(x.message); t.disabled = false; } }
     else if (t.id === 'ppFill') { t.disabled = true; t.textContent = 'Updating…';
-      try { await growthApi('prepFill', {}); t.textContent = '✓ Prep lists updated'; } catch(x) { alert(x.message); t.disabled = false; t.textContent = 'Put these on the prep lists'; } }
+      try { await growthApi('prepFill', {}); await growthApi('stockFill', {}); t.textContent = '✓ Prep lists updated'; } catch(x) { alert(x.message); t.disabled = false; t.textContent = 'Put these on the prep lists'; } }
     else if (t.dataset.cs) { const id = t.dataset.cs; t.disabled = true;
       try { await growthApi('prepCompSet', {id, batch: Number($(`[data-cb="${id}"]`).value) || 0, keepIngredients: true}); cfg = null; await load(true); } catch(x) { alert(x.message); t.disabled = false; } }
     else if (t.id === 'ppIs') { const name = $('#ppIn').value.trim(); if (!name) return alert('Type the menu item name.');

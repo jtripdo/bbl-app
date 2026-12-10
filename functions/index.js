@@ -21,6 +21,7 @@ const mail = require("./mail");
 const team = require("./team");
 const growth = require("./growth");
 const prepplan = require("./prepplan");
+const stock = require("./stock");
 const marketing = require("./marketing");
 const clock = require("./clock");
 const recipecards = require("./recipecards");
@@ -475,9 +476,11 @@ exports.dailyReport = onSchedule({ schedule: "0 22 * * *", timeZone: "{{brand.ti
   await require("./report").send().catch((e) => logger.error("Daily report failed", { err: e.message }));
 });
 
-// Prep plan: every morning, fill today's and tomorrow's prep lists with the weekly routine and amounts.
+// Prep: every morning, the routine's other tasks and what's needed (par minus on hand) go on today's and tomorrow's prep lists.
 exports.prepDaily = onSchedule({ schedule: "30 4 * * *", timeZone: "{{brand.timezone}}", timeoutSeconds: 300, memory: "512MiB" }, async () => {
   await prepplan.fillAhead().catch((e) => logger.error("Prep plan fill failed", { err: e.message }));
+  // Prep flow: yesterday's sales come off on hand (if switched on), then what's needed goes on the prep sheets.
+  await stock.daily().catch((e) => logger.error("Prep stock fill failed", { err: e.message }));
 });
 
 // 17) Monday summary email to the owner (8 AM).
@@ -573,6 +576,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "pushOff") return res.json(await push.unregister(who, b.token));
     if (b.action === "pushTest") return res.json(await push.testOne(String(b.token || "")));
     if (b.action === "alert") return res.json(await push.alertFor(who, b.kind, b.id));
+    if (stock.STOCK_ACTIONS.has(b.action)) { try { return res.json(await stock.handle(b, who)); } catch (e) { if (e instanceof stock.StockError || e instanceof prepplan.PrepError) return res.status(400).json({ error: e.message }); throw e; } }
     if (prepplan.PREP_ACTIONS.has(b.action)) { try { return res.json(await prepplan.handle(b, who)); } catch (e) { if (e instanceof prepplan.PrepError) return res.status(400).json({ error: e.message }); throw e; } }
     if (b.action === "popupForecast") return res.json(await growth.popupForecast());
     // Gift cards at the counter: any team member.

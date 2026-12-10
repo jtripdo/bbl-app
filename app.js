@@ -115,7 +115,7 @@ function go(v,arg,title){
       showList('prep_'+d,tmr?'Prep Sheet: Tomorrow':'Prep Sheet',tmr?{key:d,ph:'Add a prep task for tomorrow'}:{ph:'Add a prep task (e.g. 4 lb butter, cubed)',note:'This list is just for today. Tomorrow starts fresh.'});
       const top=document.querySelector('#view .top');
       if(top)top.insertAdjacentHTML('afterend',`<div class="two" style="margin:4px 0 8px"><button class="btn ${tmr?'ghost ':''}sm" data-go="prep">Today</button><button class="btn ${tmr?'':'ghost '}sm" data-go="prep" data-arg="tomorrow">Tomorrow</button></div>
-        <p class="mut small" style="margin:0 0 8px">Only what's needed: the plan's amounts minus what's on hand, plus prep items under par. Count first to keep it right.</p>
+        <p class="mut small" style="margin:0 0 8px">Only what's needed: each item's par for the day minus what's on hand. Checking a line off adds what you made to on hand.</p>
         <div style="display:flex;gap:8px;margin:0 0 10px"><button class="btn ghost sm" data-go="prepcount" style="flex:1">1. Count on hand</button>${seePage('boorder')?'<button class="btn ghost sm" data-go="boorder" style="flex:1">3. Order guide</button>':''}${canSee('prepplan')?'<button class="btn ghost sm" data-go="prepplan" style="flex:1">Prep plan</button>':''}</div>`);
     },
     prepplan:showPrepPlan,prepcount:()=>showPrepCount(seePage),

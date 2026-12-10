@@ -58,6 +58,8 @@ service cloud.firestore {
     match /needs/{id}       { allow read, write: if isTeam(); }
     match /parItems/{id}    { allow read, write: if isTeam(); }
     match /parSheets/{id}   { allow read, write: if isTeam(); }
+    // Prep flow: everyone reads the prepped items and on hand; only the server changes them (so every change is logged).
+    match /stockItems/{id}  { allow read: if isTeam(); allow write: if false; }
     match /mpParItems/{id}  { allow read, write: if isTeam(); }
     match /mpParSheets/{id} { allow read, write: if isTeam(); }
     match /menu/{id}        { allow read, write: if isTeam(); }
