@@ -98,7 +98,7 @@ export function showShift(canSee){
         + step(5, '', 'events', 'This week', week.length ? `${week.length} event${week.length>1?'s':''} in the next 7 days` : 'No events in the next 7 days',
             week.length ? `<ul class="sh-list">${week.slice(0,4).map(evLine).join('')}</ul>` : '');
     } else {
-      html = step(1, '', 'par', 'Prep for tomorrow', tmr.length ? `${tmr.length} event${tmr.length>1?'s':''} tomorrow · count pars` : 'Count pars for tomorrow',
+      html = step(1, '', 'prepcount', 'Count on hand for tomorrow', tmr.length ? `${tmr.length} event${tmr.length>1?'s':''} tomorrow · count so tomorrow's prep sheet is right` : "Count so tomorrow's prep sheet is right",
             tmr.length ? `<ul class="sh-list">${tmr.map(evLine).join('')}</ul>` : '')
         + listStep(2, 'cleaning', 'cleaning', 'Cleaning', 'No cleaning items yet')
         + listStep(3, 'closing', 'closing', 'Closing checklist', 'No closing items yet')

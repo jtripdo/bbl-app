@@ -7,7 +7,7 @@ const HOME = () => S.role === 'owner' ? 'owner' : 'shift';
 
 const PAGES = [
   ['owner','Owner home'],['shift','My shift / Today'],['clock','Time clock'],['opening','Opening checklist'],['closing','Closing checklist'],['cleaning','Cleaning list'],
-  ['prep','Prep sheet'],['prepplan','Prep plan (forecast)'],['prepcount','Prep on hand count / toss'],['par','Par sheets'],['labels','Labels'],['training','Recipes and training'],['temps','Temp log'],['eightysix','86 board'],
+  ['prepcount','Count on hand (prep items, par, shelf stock, toss)'],['prep','Prep sheet (what is needed)'],['prepplan','Prep plan (forecast)'],['parhist','Past counts (par sheets)'],['labels','Labels'],['training','Recipes and training'],['temps','Temp log'],['eightysix','86 board'],
   ['handoff','Shift handoff notes'],['chat','Team chat'],['needs','Needs and wants'],['events','Events and pop-ups'],['ownercal','Our calendars'],
   ['boorder','Order guide'],['inbox','Inbox'],['marketing','Marketing'],['loyalty','Rewards'],['gifts','Gift cards'],['backoffice','Back office'],
   ['people','Team'],['aiteam','AI Team'],['website','Website'],['mode','Device mode'],['alerts','Phone alerts'],['mealprep','Meal prep'],
