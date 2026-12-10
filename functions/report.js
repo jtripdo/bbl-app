@@ -34,6 +34,7 @@ async function notBumped(nowMs = Date.now()) {
   return s.docs.filter((d) => d.id !== "_webhookDebug").map((d) => d.data())
     .filter((t) => !(t.dueAt && Date.parse(t.dueAt) > nowMs)) // future catering and scheduled orders aren't late
     .filter((t) => { const c = Date.parse(t.createdAt || ""); return !c || nowMs - c > 30 * 60000; }) // give fresh orders a moment
+    .filter((t) => { const c = Date.parse(t.dueAt || t.createdAt || ""); return c && nowMs - c < 48 * 3600000; }) // only the last 2 days
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
     .map((t) => ({ label: t.label || "", customer: t.customer || "", source: t.source || "", where: t.locationName || "", createdAt: t.createdAt || "" }));
 }
@@ -119,7 +120,7 @@ function html(r) {
   ${r.top.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Top sellers</h3><p style="margin:0">${r.top.map((i) => `${i.qty}× ${mail.esc(i.name)}`).join("<br>")}</p>` : ""}
   <h3 style="margin:18px 0 6px;font-size:15px">Waste</h3><p style="margin:0">${r.waste.length ? r.waste.map((w) => mail.esc(w.name) + (w.amount ? ` (${mail.esc(w.amount)})` : "")).join(", ") : "Nothing tossed 🎉"}</p>
   ${r.outNow.length ? `<h3 style="margin:18px 0 6px;font-size:15px">Still 86'd</h3><p style="margin:0">${r.outNow.map((e) => mail.esc(e.name)).join(", ")}</p>` : ""}
-  ${(r.open || []).length ? `<h3 style="margin:18px 0 6px;font-size:15px">Not bumped on the kitchen screen (${r.open.length})</h3><p style="margin:0">${r.open.slice(0, 15).map((t) => `${mail.esc(t.label)}${t.customer ? " · " + mail.esc(t.customer) : ""} · ${mail.esc(t.source)}${t.where ? " · " + mail.esc(t.where) : ""}`).join("<br>")}${r.open.length > 15 ? "<br>…" : ""}</p><p style="margin:4px 0 0;font-size:13px;color:#7A7064">Paid but still open, so they don't count in sales or the forecast. Bump them on the kitchen screen (or close them in Square) if they went out.</p>` : ""}
+  ${(r.open || []).length ? `<h3 style="margin:18px 0 6px;font-size:15px">Not bumped on the kitchen screen (${r.open.length})</h3><p style="margin:0">${r.open.slice(0, 15).map((t) => `${mail.esc(t.label)}${t.customer ? " · " + mail.esc(t.customer) : ""} · ${mail.esc(t.source)}${t.where ? " · " + mail.esc(t.where) : ""}`).join("<br>")}${r.open.length > 15 ? "<br>…" : ""}</p><p style="margin:4px 0 0;font-size:13px;color:#7A7064">Paid in the last 2 days but still open on the kitchen screen. If they went out, bump them so they're marked done (orders still open in Square don't count in sales).</p>` : ""}
   <h3 style="margin:18px 0 6px;font-size:15px">BBL Rewards</h3><p style="margin:0">${r.newMembers} new member${r.newMembers === 1 ? "" : "s"} today</p>
   <h3 style="margin:18px 0 6px;font-size:15px">Tomorrow · ${dayName(r.tomorrow)}</h3>
   <p style="margin:0">${r.tmr.length ? r.tmr.map((e) => `${e.time ? t12(e.time) + " · " : ""}<b>${mail.esc(e.title)}</b>${e.location ? " · " + mail.esc(e.location) : ""}`).join("<br>") : "No events or catering on the calendar."}</p>

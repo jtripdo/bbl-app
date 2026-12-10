@@ -708,7 +708,7 @@ export function showOrderGuide(){
     const sb=e.target.closest('[data-send]');
     if(sb){const v=sb.dataset.send,em=vendors[vkey(v)]?.email;
       if(!em){alert(`Add ${v}'s email first (tap "add" under the list).`);return;}
-      const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});if(run)Object.assign(have,run);if(run)Object.assign(have,run);
+      const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});if(run)Object.assign(have,run);
       const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>{const b=buy(p,Math.max(0,(Number(p.par)||0)-(have[p.id]??0),plan[p.id]||0));const k=packOf(p);return {name:p.name,unit:k&&b.sub?plural(k.name,b.n):(p.unit||''),qty:b.n};}).filter(l=>l.qty>0);
       const note=prompt(`Email this order (${lines.length} item${lines.length>1?'s':''}) to ${em}?\n\nAdd a note (delivery day, etc.) or leave blank:`,'');
       if(note===null)return;

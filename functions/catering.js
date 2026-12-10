@@ -256,8 +256,8 @@ async function syncEvent(db, order) {
   if (meta.quoteId && data.active) await db.collection("quotes").doc(String(meta.quoteId).slice(0, 40)).update({ status: "paid", paidAt: Date.now() }).catch(() => {});
   if (cur.exists) {
     // After the event exists, staff may have fixed its title, notes, place, items or time.
-    // Square only updates payment and status, so those edits stay.
-    await ref.update({ total: data.total, active: data.active, squareOrderId: data.squareOrderId, ...(order.state === "COMPLETED" && !cur.data().completedAt ? { completedAt: Date.now() } : {}) });
+    // Square only updates payment and status, so those edits stay. It can cancel an event, never bring a removed one back.
+    await ref.update({ total: data.total, ...(data.active ? {} : { active: false }), squareOrderId: data.squareOrderId, ...(order.state === "COMPLETED" && !cur.data().completedAt ? { completedAt: Date.now() } : {}) });
   } else {
     await ref.set({ ...data, popup: false, by: "Website", at: new Date() });
     if (data.active) await require("./push").notify("catering", "🧺 New catering order", `${name} · $${data.total} · ${date} ${time.slice(0, 5)}`, "/app.html");

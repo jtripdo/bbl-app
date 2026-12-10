@@ -55,7 +55,7 @@ export function showList(scope,title,opt={}){
     const row=e.target.closest('[data-t]');if(!row)return;
     const id=row.dataset.t,ref=doc(db,'checks',pre+id);
     const it0=items.find(x=>x.id===id);
-    if(checks[id]){if(confirm('Undo this check?'+(it0&&it0.stockId?' What was made comes back off on hand.':''))){await deleteDoc(ref);if(it0&&it0.stockId)growthApi('stockMade',{listItemId:id,undo:true}).catch(e=>alert('Undone here, but on hand did not update: '+e.message));}}
+    if(checks[id]){if(confirm('Undo this check?'+(it0&&it0.stockId?' What was made comes back off on hand.':''))){await deleteDoc(ref);if(it0&&it0.stockId)growthApi('stockMade',{listItemId:id,undo:true}).then(r=>{if(r&&r.kept)alert('Unchecked. On hand stays as last counted (the count already included it).');}).catch(e=>alert('Undone here, but on hand did not update: '+e.message));}}
     else{
       const it=it0;
       // Prep flow: a prep amount checked off adds what was made to on hand.

@@ -162,15 +162,29 @@ async function fillDay(date) {
     db().collection("checks").where("key", "==", scope + "|" + date).get(),
   ]);
   const done = new Set(checks.docs.map((d) => d.data().itemId));
-  const mine = li.docs.filter((d) => ["stock", "par"].includes(d.data().auto) || (d.data().auto === "prepplan" && /: \d/.test(d.data().text || "")));
+  // Old routine lines with amounts (before this flow) and old par-sheet lines are replaced by this flow's lines.
+  const cfg = await pp.settings();
+  const oldTexts = Object.values(cfg.week || {}).flat().filter((t) => t.c || t.any).map((t) => t.text);
+  const old = li.docs.filter((d) => !done.has(d.id) && (d.data().auto === "par" || (d.data().auto === "prepplan" && oldTexts.some((x) => String(d.data().text || "").startsWith(x)))));
+  // This flow's lines are updated in place (same line, new amount), so a line someone is checking off never vanishes.
+  const mine = li.docs.filter((d) => d.data().auto === "stock");
   const doneItems = new Set(mine.filter((d) => done.has(d.id)).map((d) => d.data().stockId).filter(Boolean));
+  const open = Object.fromEntries(mine.filter((d) => !done.has(d.id) && d.data().stockId).map((d) => [d.data().stockId, d]));
   const batch = db().batch();
-  mine.filter((d) => !done.has(d.id)).forEach((d) => batch.delete(d.ref));
+  old.forEach((d) => batch.delete(d.ref));
+  const keep = new Set();
   needs.forEach((n, i) => {
     if (doneItems.has(n.itemId)) return;
-    batch.set(db().collection("listItems").doc(), { scope, text: taskText(n), auto: "stock", stockId: n.itemId, qty: n.need, unit: n.unit, order: i, by: "Prep flow", at: FieldValue.serverTimestamp(), active: true });
+    const line = { scope, text: taskText(n), auto: "stock", stockId: n.itemId, qty: n.need, unit: n.unit, order: i, by: "Prep flow", active: true };
+    if (open[n.itemId]) { keep.add(open[n.itemId].id); batch.update(open[n.itemId].ref, line); }
+    else batch.set(db().collection("listItems").doc(), { ...line, at: FieldValue.serverTimestamp() });
   });
-  if (unset.length) batch.set(db().collection("listItems").doc(), { scope, text: `Count on hand first: ${unset.slice(0, 6).join(", ")}${unset.length > 6 ? "…" : ""} (Prep → Count On Hand)`, auto: "stock", order: 99, by: "Prep flow", at: FieldValue.serverTimestamp(), active: true });
+  // Lines no longer needed (or the old "count first" note) go; checked lines always stay.
+  mine.filter((d) => !done.has(d.id) && !keep.has(d.id)).forEach((d) => batch.delete(d.ref));
+  const sw = await switches();
+  const note = unset.length ? `Count on hand first: ${unset.slice(0, 6).join(", ")}${unset.length > 6 ? "…" : ""} (Prep → Count On Hand)`
+    : !sw.sales && needs.length ? "Count on hand before you start, so these amounts are right (sales aren't taken off automatically yet)" : "";
+  if (note) batch.set(db().collection("listItems").doc(), { scope, text: note, auto: "stock", order: -1, by: "Prep flow", at: FieldValue.serverTimestamp(), active: true });
   await batch.commit();
   return { date, tasks: needs.length, unset };
 }
@@ -308,7 +322,7 @@ async function count(b, who) {
   const entries = items.filter((i) => counts[i.id] != null).map((i) => ({ itemId: i.id, item: i.name, section: i.section || "Prepped", unit: i.unit || "", par: Number((i.par || {})[pp.dow(pp.todayKey())]) || 0, onHand: counts[i.id], need: Math.max(0, r2((Number((i.par || {})[pp.dow(pp.todayKey())]) || 0) - counts[i.id])) }));
   if (entries.length) batch.set(db().collection("parSheets").doc(), { by: who.name || "", at: FieldValue.serverTimestamp(), entries, fromCount: true, stock: true });
   await batch.commit();
-  if (sw.tossed) for (const [k, n] of Object.entries(tossed)) if (counts[k] == null) await move(k, "tossed", -n, who, { reason });
+  if (sw.tossed) for (const [k, n] of Object.entries(tossed)) if (counts[k] == null && byId[k].onHand != null) await move(k, "tossed", -n, who, { reason });
   await fillAhead();
   return { ok: true, counted: Object.keys(counts).length, tossed: Object.keys(tossed).length, tossedOff: sw.tossed };
 }
@@ -318,13 +332,21 @@ async function made(b, who) {
   const lid = clean(b.listItemId, 60); if (!lid) throw new StockError("Missing the prep task.");
   const mid = "made_" + lid;
   if (b.undo) {
-    const m = await db().collection("stockMoves").doc(mid).get(); if (!m.exists) return { ok: true, undone: false };
-    const mv = m.data();
-    await move(mv.itemId, "made", -mv.qty, who, { ref: lid, undo: true });
-    await db().collection("stockMoves").doc(mid).delete();
+    const mref = db().collection("stockMoves").doc(mid);
+    const res = await db().runTransaction(async (tx) => {
+      const m = await tx.get(mref); if (!m.exists) return { undone: false };
+      const mv = m.data(), iref = db().collection("stockItems").doc(mv.itemId), it = await tx.get(iref);
+      tx.delete(mref);
+      // Counted since it was made? The count already includes it, so on hand stays as counted.
+      if (!it.exists || (it.data().countedAt || 0) > mv.atMs) return { undone: true, kept: true };
+      const before = Number(it.data().onHand) || 0, after = Math.max(0, r2(before - mv.qty)), now = Date.now();
+      tx.update(iref, { onHand: after, onHandAt: now });
+      tx.set(db().collection("stockMoves").doc(), { itemId: mv.itemId, kind: "made", qty: r2(after - before), before, after, by: who.name || "", uid: who.uid || "", atMs: now, date: pp.todayKey(), ref: lid, undo: true });
+      return { undone: true };
+    });
     const used = await db().collection("ingMoves").where("ref", "==", lid).get();
     const bt = db().batch(); used.docs.forEach((d) => bt.delete(d.ref)); await bt.commit();
-    return { ok: true, undone: true };
+    return { ok: true, ...res };
   }
   const li = await db().collection("listItems").doc(lid).get();
   if (!li.exists || !li.data().stockId) throw new StockError("That task isn't a prep amount.");

@@ -569,10 +569,10 @@ async function orderConfirmed(order) {
   const f = (order.fulfillments || [])[0] || {};
   const d = f.pickup_details || {};
   const ref = db().collection("orderEmails").doc(order.id);
-  if ((await ref.get()).exists) return;
+  // Claim this order first: Square sends several notices at once, and only one should send the email.
+  try { await ref.create({ at: FieldValue.serverTimestamp() }); } catch (e) { return; }
   const m = await orderContact(order);
-  if (!m) return;
-  await ref.set({ at: FieldValue.serverTimestamp() });
+  if (!m) { await ref.set({ noEmail: true }, { merge: true }); return; }
   if (catering) {
     const n = String(order.id).slice(-4).toUpperCase(), ts = Date.parse(d.pickup_at);
     const when = ts ? new Date(ts).toLocaleString("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
