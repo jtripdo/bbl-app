@@ -50,7 +50,7 @@
     },
     {
      "target": ".sh-step@0",
-     "say": "Step one. Prep for tomorrow. Count your pars, and check for tomorrow's events."
+     "say": "Step one. Count what's on hand, so tomorrow's prep sheet is right. And check for tomorrow's events."
     },
     {
      "target": ".sh-step@1",
@@ -149,7 +149,7 @@
    "steps": [
     {
      "target": "#items",
-     "say": "This is today's prep sheet. Everything that needs to get made today."
+     "say": "This is the prep sheet. It only shows what's needed, worked out from the count and the plan."
     },
     {
      "target": "#items .row@0",
@@ -205,32 +205,32 @@
   },
   {
    "id": "par-sheet",
-   "title": "Fill out the par sheet",
+   "title": "Count what's on hand",
    "before": [
     {
-     "go": "par"
+     "go": "prepcount"
     }
    ],
    "steps": [
     {
-     "target": "#pb .card@0",
-     "say": "The par sheet. Each item shows its par, which is how much we want on hand."
+     "target": "#ctBody .card@0",
+     "say": "This is Count On Hand, step one of prep. Start with the prepped food: biscuits, eggs, sausage. Type how many are good."
     },
     {
      "do": [
       {
        "fill": [
-        "#pb [data-in]",
+        "[data-p]",
         "2"
        ]
       }
      ],
-     "target": "#pb .card@0",
-     "say": "Count what you have and type it in. The app tells you how much you need to make."
+     "target": "#ctBody .card@1",
+     "say": "Then the prep items. Each one shows its par, which is how much we want. Type what you have and it tells you what you need."
     },
     {
-     "target": "#pSub",
-     "say": "When every item is counted, tap Submit Par Sheet."
+     "target": "#pcGo",
+     "say": "Tap Save count. Anything under par goes right on the prep sheet, and the order guide updates too."
     }
    ]
   },
@@ -327,7 +327,7 @@
     },
     {
      "target": ".bo-t@0",
-     "say": "The order column is figured out from the last inventory count and each item's par."
+     "say": "The order column is figured out from the last count on hand and each item's par."
     },
     {
      "target": "[data-send]@0",
