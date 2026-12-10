@@ -27,11 +27,15 @@
     },
     {
      "target": ".sh-step@3",
-     "say": "Step four. Today's prep. This is what needs to get made before we open."
+     "say": "Step four. Temps and labels. Log your temps, and use anything that expires today first."
     },
     {
      "target": ".sh-step@4",
-     "say": "Step five. This week. Events and caterings coming up, so nothing sneaks up on you."
+     "say": "Step five. Today's prep. This is what needs to get made."
+    },
+    {
+     "target": ".sh-step@5",
+     "say": "Step six. This week. Events and caterings coming up, so nothing sneaks up on you."
     },
     {
      "say": "Every green check means that step is done. That's it. Let's make some biscuits!"
@@ -58,14 +62,18 @@
     },
     {
      "target": ".sh-step@2",
-     "say": "Step three. The closing checklist."
+     "say": "Step three. Temps and labels. Last temp check, and toss anything past its date."
     },
     {
      "target": ".sh-step@3",
-     "say": "Step four. Leave a note for the next shift. Running low on something? Say it here."
+     "say": "Step four. The closing checklist."
     },
     {
      "target": ".sh-step@4",
+     "say": "Step five. Leave a note for the next shift. Running low on something? Say it here."
+    },
+    {
+     "target": ".sh-step@5",
      "say": "And last, clock out. Great work today!"
     }
    ]
@@ -81,7 +89,7 @@
     },
     {
      "target": "#qbar [data-go=shift]",
-     "say": "Lost? Tap Today to come right back to your shift."
+     "say": "Lost? Tap My Shift to come right back to your shift."
     },
     {
      "target": "#qbSearch",

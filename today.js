@@ -9,7 +9,7 @@ export function showToday(){
   const lists=[['opening','Opening','sun','opening'],['closing','Closing','moon','closing'],['cleaning','Cleaning','sparkles','cleaning'],['prep_'+t,'Prep Sheet','chef','prep']];
   const scopes=lists.map(l=>l[0]);
   let items=[],checks=[],events=[],needs=0,lastPar=null;
-  setView(`<div class="top"><button class="back" data-go="dash">← Menu</button><h2>Today</h2></div>
+  setView(`<div class="top"><button class="back" data-go="${S.home||'dash'}">← Back</button><h2>Today</h2></div>
   <p class="mut">${new Date().toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'})}</p><div id="orderSwitch"></div>
   <div id="ha"></div>
   <div class="sec">Events</div><div id="te"><p class="mut small">Loading...</p></div>

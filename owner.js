@@ -3,6 +3,7 @@
 // Every row opens the page it's about. "Team view" shows the My Shift screen staff see.
 import {db,S,$,esc,sub,today,dstr,dd,dlabel,t12,setView,growthApi,collection,onSnapshot,query,where,orderBy,limit} from './core.js';
 import {weather,WX} from './shift.js';
+import {payrollDue} from './payday.js';
 
 export function showOwner(canSee){
   const t = today();
@@ -53,9 +54,10 @@ export function showOwner(canSee){
     const el = $('#owIss'); if (!el) return;
     const now = Date.now(), r = [];
     const waiting = D.ai.filter(c => ['waiting','final'].includes(c.status));
-    const wd = new Date().getDay(), days = Math.round((new Date(t + 'T12:00:00') - new Date('2026-12-08T12:00:00')) / 86400000);
-    if (wd === 2 && ((days % 14) + 14) % 14 === 0) r.push(row('bopay','💵','Payroll is due today','Every other Tuesday',0,true));
-    else if (wd === 1 && (((days + 1) % 14) + 14) % 14 === 0) r.push(row('bopay','💵','Payroll is tomorrow','Every other Tuesday'));
+    // Payday follows the time clock's pay periods (payday.js).
+    const pd = payrollDue(t, D.period && D.period.from);
+    if (pd === 'today') r.push(row('bopay','💵','Payroll is due today','Every other Tuesday',0,true));
+    else if (pd === 'tomorrow') r.push(row('bopay','💵','Payroll is tomorrow','Every other Tuesday'));
     if (D.drafts.length) r.push(row('inbox','✉️','Email drafts to approve', D.drafts.slice(0,2).map(d=>esc(d.subject||d.to||'')).join(' · '), D.drafts.length));
     if (waiting.length && canSee('aiteam')) r.push(row('aiteam','🤖','AI Team is waiting on you', waiting.slice(0,2).map(c=>esc(c.title||'')).join(' · '), waiting.length));
     const badT = D.temps.filter(l => l.ok === false);
@@ -99,5 +101,6 @@ export function showOwner(canSee){
   watch(collection(db,'events'), 'events', l => l.filter(e => e.active !== false));
   watch(query(collection(db,'listItems'), where('scope','in',scopes)), 'items', l => l.filter(i => i.active !== false));
   watch(query(collection(db,'checks'), where('key','in',scopes.map(s => s + '|' + t))), 'checks');
+  growthApi('clockStatus').then(c => { D.period = c && c.period; drawIssues(); }).catch(() => {});
   if (canSee('clock')) growthApi('clockBoard').then(b => { D.board = b; drawToday(); }).catch(() => {});
 }
