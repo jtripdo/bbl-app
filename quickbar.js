@@ -38,6 +38,10 @@ export function mountQuickBar(canSee, go){
   }
   draw();
   bar.addEventListener('click', e => { if (e.target.closest('#qbSearch')) openSearch(canSee, go); });
+  // While typing, get the bar out of the way (it covers search lists and sits on top of the keyboard).
+  const typing = el => el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select');
+  document.addEventListener('focusin', e => { if (typing(e.target)) bar.style.display = 'none'; });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) bar.style.display = ''; }, 150));
 }
 export function hideQuickBar(hide){
   const b = document.getElementById('qbar'); if (!b) return;

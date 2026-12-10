@@ -501,6 +501,8 @@ export function showRecipeForm(id){
   </div>
   <div class="sec">Ingredients for one batch</div>
   <div class="bo-ing u mut small" style="font-weight:700"><span>Product or batch recipe</span><span>Amount</span><span>Unit</span><span></span></div>
+  <style>.bo-sugg{grid-column:1/-1;margin:2px 0 6px;background:var(--card,#1c1915);border:1px solid var(--line,#3A3128);border-radius:12px;max-height:300px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+    .bo-sugg button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line,#3A3128);color:inherit;font:inherit;padding:9px 12px;cursor:pointer}.bo-sugg button:first-child{border-top:0}</style>
   <div id="ings"></div><datalist id="pl"></datalist>
   <button class="link" id="addi">+ Add an ingredient</button>
   <div class="card" style="margin-top:12px" id="sum"></div>
@@ -541,7 +543,7 @@ export function showRecipeForm(id){
   const defUnit=p=>{const u=normU(p&&p.unit);const fam=UNITS[u]&&UNITS[u][0];return fam==='w'?prefW:fam==='v'?prefV:u;};
   const ALLU=['g','kg','oz','lb','mL','L','tsp','tbsp','cup','floz','qt','gal','each','dozen'].map(normU);
   const unitCell=(p,b,cur,name)=>{if(b){if(!(Number(b.eachG)>0))return `<span class="un">${esc(yUnit(b))}</span>`;const c=normU(cur)||'';return `<select class="un" data-f="unit"><option value="">${esc(yUnit(b))}</option>${['g','kg','oz','lb'].map(u=>`<option value="${u}" ${u===c?'selected':''}>${u}</option>`).join('')}</select>`;}if(!p&&name){const c=normU(cur)||prefW;return `<select class="un" data-f="unit" title="New item">${ALLU.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}</select>`;}const ch=unitChoices(p);if(!p||!ch.length)return `<span class="un">${esc(p&&p.unit||'')}</span>`;let c=normU(cur)||defUnit(p),fix=false;if(!ch.includes(c)){c=normU(p.unit)||ch[0];fix=true;}return `<select class="un" data-f="unit" ${fix?'style="border-color:#e0a020" title="Changed to match how this product is priced; check the amount"':''}>${ch.map(u=>`<option value="${u}" ${u===c?'selected':''}>${esc(uLabel(u))}</option>`).join('')}</select>`;};
-  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" list="pl" placeholder="Product or batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}">${unitCell(p,b,b?i.unit:(i.unit||(p&&p.unit)),i.name)}<button class="x" data-rmi>✕</button></div>`;};
+  const ingHtml=(i={})=>{const p=prods.find(x=>x.id===i.productId),b=i.recipeId&&recs.find(x=>x.id===i.recipeId);return `<div class="bo-ing u" data-i><input data-f="name" autocomplete="off" placeholder="Search what you buy, or a batch" maxlength="80" value="${esc(b?b.name:p?p.name:(i.name||''))}"><input data-f="qty" inputmode="decimal" placeholder="0" value="${i.qty??''}">${unitCell(p,b,b?i.unit:(i.unit||(p&&p.unit)),i.name)}<button class="x" data-rmi>✕</button></div>`;};
   const read=()=>[...document.querySelectorAll('[data-i]')].map(r=>{const name=r.querySelector('[data-f=name]').value.trim();const p=findProd(prods,name),b=!p&&findBat(name);const us=r.querySelector('[data-f=unit]');return {name,productId:p?p.id:null,recipeId:b?b.id:null,qty:num(r.querySelector('[data-f=qty]').value),unit:p?(us?us.value:normU(p.unit)):(b?(us?us.value:''):(us?us.value:''))};}).filter(i=>i.name);
   const cur=()=>({id,waste:num($('#rw').value),type:batch?'batch':'menu',ingredients:read(),portions:batch?(num($('#ryq').value)||1):(num($('#rpo').value)||1),yieldUnit:$('#ryu').value.trim()||'units',eachG:batch?num($('#rew').value)||0:0});
   const scale=()=>{
@@ -584,11 +586,30 @@ export function showRecipeForm(id){
   $('#ings').addEventListener('input',e=>{
     const rows=[...document.querySelectorAll('[data-i]')];
     if(rows[rows.length-1].querySelector('[data-f=name]').value.trim())$('#ings').insertAdjacentHTML('beforeend',ingHtml());
-    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);{const cu=r.querySelector('[data-f=unit]');r.querySelector('.un').outerHTML=unitCell(p,b,p?defUnit(p):(cu?cu.value:''),e.target.value.trim());}}
+    const r=e.target.closest('[data-i]');if(r&&e.target.dataset.f==='name')suggest(r,e.target);if(r&&e.target.dataset.f==='name'){const p=findProd(prods,e.target.value),b=!p&&findBat(e.target.value);{const cu=r.querySelector('[data-f=unit]');r.querySelector('.un').outerHTML=unitCell(p,b,p?defUnit(p):(cu?cu.value:''),e.target.value.trim());}}
     calc();
   });
   $('#ings').addEventListener('change',e=>{const u=e.target.closest('[data-f=unit]');if(u){const f=UNITS[u.value]&&UNITS[u.value][0];try{if(f==='w')localStorage.setItem('boRecipeW',u.value);if(f==='v')localStorage.setItem('boRecipeV',u.value);}catch(err){}if(f==='w')prefW=u.value;if(f==='v')prefV=u.value;calc();}});
-  $('#ings').addEventListener('click',e=>{if(e.target.closest('[data-rmi]')){e.target.closest('[data-i]').remove();calc();}});
+  $('#ings').addEventListener('click',e=>{
+    const pick=e.target.closest('[data-pick]');
+    if(pick){const r=pick.closest('[data-i]'),inp=r.querySelector('[data-f=name]');const [kind,pid]=pick.dataset.pick.split(':');
+      const p=kind==='p'&&prods.find(x=>x.id===pid),b=kind==='b'&&recs.find(x=>x.id===pid);
+      inp.value=p?p.name:b?b.name:inp.value;r.querySelector('.un').outerHTML=unitCell(p,b,p?defUnit(p):'',inp.value);
+      closeSugg();const q=r.querySelector('[data-f=qty]');if(q&&!q.value)q.focus();calc();return;}
+    if(e.target.closest('[data-rmi]')){e.target.closest('[data-i]').remove();calc();}});
+  $('#ings').addEventListener('focusin',e=>{if(e.target.dataset.f==='name'){const r=e.target.closest('[data-i]');suggest(r,e.target);setTimeout(()=>r.scrollIntoView({block:'start',behavior:'smooth'}),250);}});
+  document.addEventListener('click',e=>{if(!e.target.closest('[data-i]'))closeSugg();});
+  // Search list of everything bought (Products & Prices, from invoices) and batch recipes, by any word.
+  function closeSugg(){document.querySelectorAll('.bo-sugg').forEach(x=>x.remove());}
+  function suggest(r,inp){
+    closeSugg();const q=inp.value.trim().toLowerCase(),words=q.split(/\s+/).filter(Boolean);
+    const hit=(t)=>words.every(w=>t.includes(w));
+    const P=prods.map(p=>({p,t:[p.name,p.vendor,...(p.aliases||[])].join(' ').toLowerCase()})).filter(x=>!words.length||hit(x.t))
+      .sort((a,b)=>(b.p.name.toLowerCase().startsWith(q)-a.p.name.toLowerCase().startsWith(q))||a.p.name.localeCompare(b.p.name)).slice(0,words.length?8:40);
+    const B=bats().filter(b=>!words.length||hit(String(b.name).toLowerCase())).slice(0,4);
+    if(!P.length&&!B.length){if(q)r.insertAdjacentHTML('beforeend',`<div class="bo-sugg"><div class="mut small" style="padding:8px">Nothing bought matches "${esc(inp.value)}". It'll be added as a new product.</div></div>`);return;}
+    r.insertAdjacentHTML('beforeend',`<div class="bo-sugg">${B.map(b=>`<button type="button" data-pick="b:${b.id}"><b>${esc(b.name)}</b><span class="mut small">Batch recipe · ${esc(yUnit(b))}</span></button>`).join('')}${P.map(({p})=>`<button type="button" data-pick="p:${p.id}"><b>${esc(p.name)}</b><span class="mut small">${esc([p.vendor,p.unit?'by the '+p.unit:'',p.lastPrice?money(p.lastPrice)+'/'+(p.unit||'unit'):''].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>`);
+  }
   ['rp','rpo','ryq','ryu','rw','rew'].forEach(i=>$('#'+i).oninput=()=>{make=null;calc();});
   $('#sx').oninput=()=>{make=num($('#sx').value);scale();};
   $('#sxo').onchange=scale;
