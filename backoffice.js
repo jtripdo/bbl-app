@@ -701,9 +701,11 @@ const showAmt=(p,amt)=>{const pk=inPacks(p,amt);return pk===null?`${r2(amt)}`:`$
 const buyUnit=p=>{const k=packOf(p);return k?`${k.name} (${k.qty} ${k.unit})`:(p.unit||'units');};
 export function showOrderGuide(){
   setView(STYLE+topbar('Order Guide')+`<button class="btn ghost sm full" data-go="prepcount" style="margin:0 0 8px">1. Count on hand first (shelf stock)</button><p class="mut small">Step 3 of prep. Shown the way you buy: by the case, bag or box, rounded up to whole ones. Tap "how do you buy it?" under an item to set its pack. Par and Have are in the same packs. It also adds the ingredients today's and tomorrow's prep sheet needs and we don't have (marked "for prep"). Tap a par to change it.</p><div id="og"><p class="mut">Loading…</p></div>`);
-  let prods=[],count=null,vendors={},plan={},forWhat={},run=null,noRecipe=[];
+  let prods=[],count=null,vendors={},plan={},forWhat={},run=null,noRecipe=[],flag={};
   // Prep flow: ingredients that today's and tomorrow's prep needs (batch recipes) beyond what we have, on top of pars.
-  growthApi('stockOrder',{}).then(p=>{plan={};forWhat={};(p.ingredients||[]).forEach(g=>{if(g.short>0){plan[g.productId]=g.short;forWhat[g.productId]=g.for;}});run=p.running?Object.fromEntries(p.ingredients.map(g=>[g.productId,g.have])):null;noRecipe=p.noRecipe||[];draw();}).catch(()=>{});
+  // Order = par + what prep still needs − running on hand (last count + invoices − prep, sales and waste since).
+  growthApi('stockOrder',{}).then(p=>{forWhat={};(p.ingredients||[]).forEach(g=>{forWhat[g.productId]=g.for;});noRecipe=p.noRecipe||[];draw();}).catch(()=>{});
+  growthApi('stockIngState',{}).then(x=>{plan={};run={};flag={};(x.items||[]).forEach(i=>{run[i.id]=i.onHand;if(i.prepNeed>0)plan[i.id]=i.prepNeed;if(i.needsCount)flag[i.id]=1;});draw();}).catch(()=>{});
   const vkey=v=>v.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,60)||'none';
   const draw=()=>{
     const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});if(run)Object.assign(have,run);
@@ -711,7 +713,7 @@ export function showOrderGuide(){
     const head=count?`<div class="card"><b>Based on the count from ${esc(dlabel(count.date))}</b><div class="mut small">by ${esc(count.by||'')} · do a new count in Count On Hand → Shelf stock for a fresh order</div></div>`:'<div class="card"><b>No inventory count yet.</b><div class="mut small">Do one in Prep → Count On Hand → Shelf stock. Until then, order amounts assume nothing on hand.</div></div>';
     const nr=noRecipe.length?`<p class="mut small">No batch recipe linked yet, so their ingredients aren't counted: ${esc(noRecipe.join(', '))}. Link them in Prep → Count On Hand → Set up.</p>`:'';
     $('#og').innerHTML=prods.length?head+nr+Object.keys(g).sort().map(v=>{
-      const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,fp=plan[p.id]||0,need=Math.max(0,par-h,fp);return {p,h,par,need,fp,b:buy(p,need)};});
+      const rows=g[v].map(p=>{const h=have[p.id]??0,par=Number(p.par)||0,fp=plan[p.id]||0,need=Math.max(0,par+fp-h);return {p,h,par,need,fp,b:buy(p,need)};});
       const order=rows.filter(r=>r.b.n>0);
       const total=order.reduce((a,r)=>a+r.b.cost,0);
       const text=`${v} order from {{brand.name}}:\n`+order.map(r=>`- ${r.p.name}: ${r.b.label}`).join('\n');
@@ -730,7 +732,7 @@ export function showOrderGuide(){
     if(sb){const v=sb.dataset.send,em=vendors[vkey(v)]?.email;
       if(!em){alert(`Add ${v}'s email first (tap "add" under the list).`);return;}
       const have={};(count?count.lines:[]).forEach(l=>{have[l.productId]=l.qty;});if(run)Object.assign(have,run);
-      const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>{const b=buy(p,Math.max(0,(Number(p.par)||0)-(have[p.id]??0),plan[p.id]||0));const k=packOf(p);return {name:p.name,unit:k&&b.sub?plural(k.name,b.n):(p.unit||''),qty:b.n};}).filter(l=>l.qty>0);
+      const lines=prods.filter(p=>(p.vendor||'No vendor')===v).map(p=>{const b=buy(p,Math.max(0,(Number(p.par)||0)+(plan[p.id]||0)-(have[p.id]??0)));const k=packOf(p);return {name:p.name,unit:k&&b.sub?plural(k.name,b.n):(p.unit||''),qty:b.n};}).filter(l=>l.qty>0);
       const note=prompt(`Email this order (${lines.length} item${lines.length>1?'s':''}) to ${em}?\n\nAdd a note (delivery day, etc.) or leave blank:`,'');
       if(note===null)return;
       sb.disabled=true;sb.textContent='Sending…';
