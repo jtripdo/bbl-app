@@ -1,7 +1,7 @@
 // Owner calendars: each owner's personal dates (separate from BBL events). Every owner sees every owner's
 // calendar, each person in their own color, and BBL events are checked against them for conflicts.
 // Only owners can read these (database rules); each owner can only add, change or remove their own.
-import {db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc,addDoc,updateDoc,deleteDoc,setDoc,onSnapshot,serverTimestamp,growthApi} from './core.js';
+import {db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,overlay,collection,doc,addDoc,updateDoc,deleteDoc,setDoc,onSnapshot,serverTimestamp,growthApi} from './core.js';
 
 // Gold is BBL's own color (BBL events), so people get other colors.
 export const PALETTE=['#7BC47F','#5BB5D9','#E07A9A','#B58BE0','#F08A4B','#4FD1C5'];
@@ -47,7 +47,14 @@ async function ensureMe(people){
   await setDoc(doc(db,'ownerCalPeople',S.uid),{name:S.me||'Owner',color}).catch(()=>{});
 }
 
-export function showOwnerCal(){
+// Links in an entry: its email first, then any https links in the notes, as buttons.
+function calLinks(i){
+  const urls=[...new Set([i.emailLink,...String(i.note||'').match(/https:\/\/[^\s<>"']+/g)||[]].filter(u=>u&&/^https:\/\//.test(u)))].slice(0,5);
+  return urls.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">${urls.map(u=>{let h='';try{h=new URL(u).hostname.replace(/^www\./,'');}catch(e){}
+    return `<a class="btn ${u===i.emailLink||h==='mail.google.com'?'':'ghost '}sm" href="${esc(u)}" target="_blank" rel="noopener">${h==='mail.google.com'?'✉️ Open the email':'🔗 '+esc(h)}</a>`;}).join('')}</div>`:'';
+}
+
+export function showOwnerCal(openId){
   let month=today().slice(0,7),items=[],people={},events=[],hide=new Set(),selDay=null,ensured=false;
   setView(topbar('Our Calendars')+`<div id="ocPage"><p class="mut small">Personal dates for the owners, separate from BBL events. You all see each other's calendars here, each person in their own color. The Events page warns you when a BBL event lands on one of these.</p>
   <div id="ocLegend" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"></div>
@@ -57,7 +64,7 @@ export function showOwnerCal(){
     <div class="two"><div><label class="small mut">Date</label><input id="ocD" type="date"></div><div><label class="small mut">Until (trips, optional)</label><input id="ocE" type="date"></div></div>
     <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="ocAll" style="width:auto" checked> All day</label>
     <div class="two" id="ocTimes" hidden><div><label class="small mut">From</label><input id="ocS" type="time"></div><div><label class="small mut">To</label><input id="ocTo" type="time"></div></div>
-    <textarea id="ocN" rows="2" maxlength="300" placeholder="Notes (optional)"></textarea>
+    <textarea id="ocN" rows="3" maxlength="1500" placeholder="Notes (optional)"></textarea>
     <p class="small" id="ocWarn"></p>
     <button class="btn" id="ocSave">Add</button> <button class="link" id="ocCancel" hidden>Cancel</button>
   </div></details><p class="small" id="ocMsg"></p>
@@ -107,12 +114,28 @@ export function showOwnerCal(){
 
   const onDay=(d,list)=>list.filter(i=>!hide.has(i.uid)&&d>=i.date&&d<=(i.endDate&&i.endDate>i.date?i.endDate:i.date));
   const evOn=d=>events.filter(e=>e.date===d);
+  const short=t=>{const x=String(t||'').replace(/https:\/\/\S+/g,'').replace(/\s+/g,' ').trim();return x.length>90?x.slice(0,88)+'…':x;};
   const row=i=>{const mine=i.uid===S.uid;const hit=bblHits(i);
-    return `<div class="card" style="box-shadow:inset 5px 0 0 ${i.color},var(--shadow);padding:10px 12px;margin:6px 0">
+    return `<div class="card" data-oc="${esc(i.id)}" style="box-shadow:inset 5px 0 0 ${i.color},var(--shadow);padding:10px 12px;margin:6px 0;cursor:pointer">
       <div class="small"><span class="tag" style="background:${i.color};color:#1F1A14">${esc(i.who)}</span> <span class="mut">${i.endDate&&i.endDate>i.date?'':dlabel(i.date)+' · '}${esc(whenTxt(i))}</span></div>
-      <b style="display:block;margin-top:4px">${esc(i.title)}</b>${i.note?`<div class="mut small">${esc(i.note)}</div>`:''}
+      <b style="display:block;margin-top:4px">${esc(i.title)}</b>${i.location?`<div class="mut small">📍 ${esc(i.location)}</div>`:''}${i.note&&short(i.note)?`<div class="mut small">${esc(short(i.note))}</div>`:''}
       ${hit.length?`<div class="small bad" style="margin-top:4px">⚠️ Conflicts with BBL: ${hit.map(e=>`${esc(e.title)} (${dlabel(e.date)}${e.time?' '+t12(e.time):''})`).join(', ')}</div>`:''}
-      ${mine?`<div style="margin-top:6px;display:flex;gap:14px"><button class="link" data-ed="${i.id}">Edit</button><button class="link" data-rm="${i.id}" style="color:#e07a6a">Remove</button></div>`:''}</div>`;};
+      <div style="margin-top:6px;display:flex;gap:14px;align-items:center"><span class="small" style="color:var(--acc,#E0A04A)">${i.emailLink?'✉️ ':''}Tap for details ›</span>${mine?`<button class="link" data-ed="${i.id}">Edit</button><button class="link" data-rm="${i.id}" style="color:#e07a6a">Remove</button>`:''}</div></div>`;};
+  // One entry, everything about it: when, where, whose, full notes and the email about it.
+  const openItem=i=>{const mine=i.uid===S.uid;const hit=bblHits(i);
+    const w=document.createElement('div');
+    w.innerHTML=`<div style="max-width:460px;margin:auto;background:var(--bg,#12110f);border-radius:20px;padding:16px">
+      <div class="small"><span class="tag" style="background:${i.color};color:#1F1A14">${esc(i.who)}</span></div>
+      <h2 style="margin:8px 0 4px">${esc(i.title)}</h2>
+      <div>${i.endDate&&i.endDate>i.date?'':esc(dlabel(i.date))+' · '}${esc(whenTxt(i))}</div>
+      ${i.location?`<div class="mut" style="margin-top:4px">📍 ${esc(i.location)}</div>`:''}
+      ${calLinks(i)}
+      ${i.note?`<label class="small mut" style="display:block;margin-top:10px">Notes</label><div style="white-space:pre-wrap;word-break:break-word;margin-top:4px">${esc(i.note)}</div>`:''}
+      ${hit.length?`<div class="small bad" style="margin-top:10px">⚠️ Conflicts with BBL: ${hit.map(e=>`${esc(e.title)} (${dlabel(e.date)}${e.time?' '+t12(e.time):''})`).join(', ')}</div>`:''}
+      ${mine?`<div style="margin-top:16px;display:flex;gap:14px"><button class="btn ghost sm" data-ed="${i.id}">Edit</button><button class="link" data-rm="${i.id}" style="color:#e07a6a">Remove</button></div>`:''}</div>`;
+    document.body.appendChild(w);overlay(w);
+    w.addEventListener('click',x=>{const b=x.target.closest('[data-ed],[data-rm]');if(!b)return;w.remove();act(b);});
+  };
   const evRow=e=>{const c=conflictsFor(e,items.filter(i=>!hide.has(i.uid)));
     return `<div class="card" style="border:2px solid ${c.length?'#e0604a':'var(--acc,#F4B931)'};padding:10px 12px;margin:6px 0"><div class="small"><span class="tag" style="background:transparent;border:1px solid var(--acc,#F4B931);color:var(--acc,#F4B931)">BBL</span> <span class="mut">${dlabel(e.date)}${e.time?' · '+t12(e.time):''}${e.endTime?' – '+t12(e.endTime):''}</span> ${conflictChips(c)}</div><b style="display:block;margin-top:4px">${esc(e.title)}</b>${c.length?`<div class="small bad">${c.map(x=>esc(conflictLine(x))).join('<br>')}</div>`:''}</div>`;};
 
@@ -149,14 +172,20 @@ export function showOwnerCal(){
       ...up.filter(e=>e.date<=end).map(e=>({k:e.date+(e.time||''),h:evRow(e)}))].sort((a,b)=>a.k.localeCompare(b.k));
     $('#ocList').innerHTML=list.length?list.map(x=>x.h).join(''):'<p class="mut small">Nothing coming up.</p>';
   }
+  async function act(b){
+    if(b.dataset.ed){const i=items.find(z=>z.id===b.dataset.ed);if(!i)return;editId=i.id;
+      $('#ocT').value=i.title||'';$('#ocD').value=i.date||'';$('#ocE').value=i.endDate||'';$('#ocAll').checked=!!i.allDay||!i.start;$('#ocTimes').hidden=$('#ocAll').checked;$('#ocS').value=i.start||'';$('#ocTo').value=i.end||'';$('#ocN').value=i.note||'';
+      $('#ocSave').textContent='Save changes';$('#ocSum').textContent='Edit: '+(i.title||'');$('#ocCancel').hidden=false;$('#ocAdd').open=true;warn();$('#ocAdd').scrollIntoView({behavior:'smooth'});return;}
+    if(b.dataset.rm){if(!confirm('Remove this from your calendar?'))return;await deleteDoc(doc(db,'ownerCal',b.dataset.rm)).catch(e=>alert(e.message));}
+  }
   $('#ocPage').addEventListener('click',async x=>{
     const w=x.target.closest('[data-who]');if(w){const u=w.dataset.who;hide.has(u)?hide.delete(u):hide.add(u);draw();return;}
     const d=x.target.closest('[data-day]');if(d){selDay=d.dataset.day===selDay?null:d.dataset.day;draw();if(selDay)$('#ocDay').scrollIntoView({behavior:'smooth',block:'nearest'});return;}
-    const ed=x.target.closest('[data-ed]');if(ed){const i=items.find(z=>z.id===ed.dataset.ed);if(!i)return;editId=i.id;
-      $('#ocT').value=i.title||'';$('#ocD').value=i.date||'';$('#ocE').value=i.endDate||'';$('#ocAll').checked=!!i.allDay||!i.start;$('#ocTimes').hidden=$('#ocAll').checked;$('#ocS').value=i.start||'';$('#ocTo').value=i.end||'';$('#ocN').value=i.note||'';
-      $('#ocSave').textContent='Save changes';$('#ocSum').textContent='Edit: '+(i.title||'');$('#ocCancel').hidden=false;$('#ocAdd').open=true;warn();$('#ocAdd').scrollIntoView({behavior:'smooth'});return;}
-    const rm=x.target.closest('[data-rm]');if(rm){if(!confirm('Remove this from your calendar?'))return;await deleteDoc(doc(db,'ownerCal',rm.dataset.rm)).catch(e=>alert(e.message));}
+    const b=x.target.closest('[data-ed],[data-rm]');if(b){act(b);return;}
+    const o=x.target.closest('[data-oc]');if(o){const i=items.find(z=>z.id===o.dataset.oc);if(i)openItem(i);}
   });
-  watchCal((list,p,loaded)=>{items=list;people=p;if(loaded&&!ensured){ensured=true;ensureMe(p);}draw();});
+  watchCal((list,p,loaded)=>{items=list;people=p;if(loaded&&!ensured){ensured=true;ensureMe(p);}draw();
+    // Opened from a phone alert or from Events: show that entry once it has loaded.
+    if(openId&&loaded){const i=items.find(z=>z.id===openId);if(i){openId=null;if(i.date>=today()){selDay=i.date;month=i.date.slice(0,7);draw();}openItem(i);}}});
   sub(onSnapshot(collection(db,'events'),s=>{events=s.docs.map(dd).filter(e=>e.active!==false&&e.date);draw();},()=>{}));
 }

@@ -1,26 +1,27 @@
-// Events by email: Claude (or an owner) emails a confirmed date to EVENTS_ADDR and it lands on the
-// team app's Events calendar right away, so nobody has to type it in.
+// Dates by email: Claude (or an owner) emails a confirmed date to EVENTS_ADDR and it lands on the
+// owners' "Our Calendars" page right away (Joe's calendar unless the email names another owner), so nobody
+// has to type it in. Tapping it in the app shows the details and a button to open the email about it.
 // Brevo receives mail for reply.<domain> and posts it to quoteInbound, which hands it here.
 //
-// Only the owners' own Workspace mailboxes can add events, and the mail must be signed by our domain
+// Only the owners' own Workspace mailboxes can add dates, and the mail must be signed by our domain
 // when the receiving server reports it. The email body holds one or more blocks like:
 //
 //   BBL-EVENT-BEGIN
 //   Title: Swell Coffee tasting with Will and Sarah
 //   Date: 2026-12-15
-//   Start: 10:00 AM
+//   Start: 10:00 AM          (optional; no start = all day)
 //   End: 11:00 AM            (optional)
 //   Location: Swell Coffee, Starkey Road, Largo
-//   Popup: no                (optional; only "yes" puts it on the website pop-up calendar)
-//   Catering: no             (optional; "yes" counts it in prep)
-//   Notes: anything for the team (optional, never on the website)
+//   For: Joe                 (optional; whose calendar, by first name. Joe if left out)
+//   Notes: anything for the owners (optional; may run over several lines)
 //   Email: https://mail.google.com/... (optional; the email thread about it, shown as a tappable button)
-//   Key: swell-tasting       (optional; same key = same event, so a later email can move or fix it)
-//   Cancel: no               (optional; "yes" takes the event off the calendar)
+//   Key: swell-tasting       (optional; same key = same entry, so a later email can move or fix it)
+//   Cancel: no               (optional; "yes" takes it off the calendar)
 //   BBL-EVENT-END
 //
-// Sending the same event twice changes nothing. An event the team already typed in by hand
-// (same date, same name) is left alone instead of being added a second time.
+// Sending the same date twice changes nothing. A date the owner already typed in by hand
+// (same day, same name, same person) is left alone instead of being added a second time.
+// Nothing here touches the BBL Events page, the website or customers.
 const crypto = require("crypto");
 const { getFirestore } = require("firebase-admin/firestore");
 
@@ -31,6 +32,12 @@ const clip = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().sl
 const yes = (v) => /^(y|yes|true|1|on)$/i.test(String(v || "").trim());
 // Only links to our own mail or our own site are kept as the event's email link.
 const okLink = (u) => /^https:\/\/(mail\.google\.com|(www\.)?{{brand.site}}|(www\.)?{{brand.domain}})\/[^\s<>"']*$/i.test(String(u || "").trim()) && String(u).trim().length <= 400;
+// Gmail sometimes rewrites a link as https://www.google.com/url?q=<the real link>&...: use the real link.
+function unwrap(u) {
+  const t = String(u || "").trim().replace(/^<|>$/g, "");
+  if (!/^https:\/\/(www\.)?google\.com\/url\?/i.test(t)) return t;
+  try { return new URL(t).searchParams.get("q") || ""; } catch (e) { return ""; }
+}
 const norm = (t) => String(t || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
 
 // Who may add events, and whether their domain signature was checked and passed.
@@ -73,7 +80,7 @@ function parseTime(s) {
 
 // Body text -> list of { fields } from each BBL-EVENT block.
 // Only these names start a field, so a note line like "https://…" or "Parking: back lot" stays in the notes.
-const FIELDS = ["title", "name", "event", "date", "start", "time", "starts", "end", "ends", "endtime", "location", "where", "popup", "catering", "preorder", "notes", "email", "emaillink", "link", "key", "id", "cancel"];
+const FIELDS = ["title", "name", "event", "date", "start", "time", "starts", "end", "ends", "endtime", "location", "where", "popup", "catering", "preorder", "notes", "email", "emaillink", "link", "key", "id", "cancel", "for", "who", "calendar", "owner"];
 function blocks(body) {
   const out = [];
   const re = /BBL-EVENT-BEGIN([\s\S]*?)BBL-EVENT-END/g;
@@ -102,12 +109,12 @@ function toEvent(f) {
   if (!date) return { error: `Date not readable ("${clip(f.date, 40)}")` };
   if (time === null) return { error: `Start not readable ("${clip(f.start || f.time, 20)}")` };
   if (endTime === null) return { error: `End not readable ("${clip(f.end, 20)}")` };
-  const link = String(f.email || f.emaillink || f.link || "").trim();
+  const link = unwrap(f.email || f.emaillink || f.link);
   return {
     title, date, time, endTime: endTime || "",
     location: clip(f.location || f.where, 150),
-    notes: String(f.notes || "").replace(/\r/g, "").trim().slice(0, 500),
-    popup: yes(f.popup), catering: yes(f.catering), preorder: f.preorder == null || f.preorder === "" ? true : yes(f.preorder),
+    notes: String(f.notes || "").replace(/\r/g, "").trim().slice(0, 1500),
+    owner: clip(f.for || f.who || f.calendar || f.owner, 40),
     emailLink: okLink(link) ? link : "",
     cancel: yes(f.cancel), key: clip(f.key || f.id, 60),
   };
@@ -117,44 +124,60 @@ function toEvent(f) {
 // Same id = same event, so sending it again updates it instead of adding a copy.
 const idFor = (e) => "mail_" + crypto.createHash("sha256").update(e.key ? `key|${e.key.toLowerCase()}` : `${e.date}|${norm(e.title)}`).digest("hex").slice(0, 20);
 
-async function save(e, by, signed) {
-  const ref = db().collection("events").doc(idFor(e));
+// Whose calendar: the owner whose first name matches For:, or the main owner (the first team mailbox's name).
+const DEFAULT_OWNER = "{{brand.teamEmail}}".split("@")[0];
+const first = (n) => String(n || "").trim().split(/\s+/)[0].toLowerCase();
+async function ownerFor(name) {
+  const want = first(name) || first(DEFAULT_OWNER);
+  const people = await db().collection("ownerCalPeople").get();
+  const hit = people.docs.find((d) => first(d.data().name) === want);
+  return hit ? { uid: hit.id, who: hit.data().name } : null;
+}
+
+async function save(e, by) {
+  const ref = db().collection("ownerCal").doc(idFor(e));
   const cur = await ref.get();
+  // Older emails put this date on the BBL Events page: take that copy off so it's in one place only.
+  const moveOff = async () => {
+    const old = db().collection("events").doc(idFor(e)), o = await old.get();
+    if (o.exists && o.data().source === "email") { await old.delete(); return true; }
+    return false;
+  };
   if (e.cancel) {
-    if (!cur.exists) return { what: "nothing to cancel", e };
-    await ref.update({ active: false, cancelledAt: Date.now(), cancelledBy: by });
+    const moved = await moveOff();
+    if (!cur.exists) return moved ? { what: "cancelled", e } : { what: "nothing to cancel", e };
+    await ref.delete();
     return { what: "cancelled", e };
   }
+  const who = cur.exists && !e.owner ? { uid: cur.data().uid, who: cur.data().who } : await ownerFor(e.owner);
+  if (!who) return { what: `skipped: no owner named "${clip(e.owner || DEFAULT_OWNER, 40)}" on Our Calendars`, e };
   if (!cur.exists) {
-    // Already on the calendar, typed in by hand (same day, same name)? Leave it alone.
-    const same = await db().collection("events").where("date", "==", e.date).get();
-    const dup = same.docs.find((d) => d.data().active !== false && norm(d.data().title) === norm(e.title));
-    if (dup) return { what: "already on the calendar", e };
+    // Already on that owner's calendar, typed in by hand (same day, same name)? Leave it alone.
+    const same = await db().collection("ownerCal").where("date", "==", e.date).get();
+    const dup = same.docs.find((d) => d.data().uid === who.uid && norm(d.data().title) === norm(e.title));
+    if (dup) { await moveOff(); return { what: "already on the calendar", e }; }
   }
-  // Website pop-ups only from a mailbox whose signature was checked; the new-pop-up alert to customers
-  // is never sent from here (an owner taps "Send pop-up alert now" on the event).
-  const popup = e.popup && signed;
   const data = {
-    title: e.title, date: e.date, time: e.time, endTime: e.endTime, location: e.location, notes: e.notes, emailLink: e.emailLink,
-    popup, preorder: popup ? e.preorder : true, catering: e.catering, active: true,
+    title: e.title, date: e.date, endDate: "", allDay: !e.time, start: e.time, end: e.time ? e.endTime : "",
+    location: e.location, note: e.notes, emailLink: e.emailLink, uid: who.uid, who: who.who,
     source: "email", by, updatedAt: Date.now(),
-    ...(cur.exists ? {} : { at: new Date(), needsAnnounce: false, ...(e.catering ? { lineItems: [] } : {}) }),
   };
+  const moved = await moveOff();
   if (cur.exists) {
     const c = cur.data();
-    const same = ["title", "date", "time", "endTime", "location", "notes", "emailLink", "popup", "catering"].every((k) => (c[k] ?? "") === (data[k] ?? "")) && c.active !== false;
-    if (same) return { what: "no change", e };
+    const same = ["title", "date", "allDay", "start", "end", "location", "note", "emailLink", "uid"].every((k) => (c[k] ?? "") === (data[k] ?? ""));
+    if (same) return { what: moved ? "moved to Our Calendars" : "no change", e, who: who.who };
     await ref.set(data, { merge: true });
-    return { what: "updated", e, popupHeld: e.popup && !popup };
+    return { what: moved ? "moved to Our Calendars" : "updated", e, who: who.who };
   }
-  await ref.set(data);
-  return { what: "added", e, popupHeld: e.popup && !popup };
+  await ref.set({ ...data, at: new Date() });
+  return { what: moved ? "moved to Our Calendars" : "added", e, who: who.who };
 }
 
 const t12 = (t) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const when = (e) => `${new Date(e.date + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" })}${e.time ? " " + t12(e.time) : ""}`;
 
-// From quoteInbound. Returns how many events were added, changed or cancelled.
+// From quoteInbound. Returns how many dates were added, changed or cancelled.
 async function inbound(it) {
   const note = (why, extra) => db().collection("settings").doc("eventsInbound").set({ at: Date.now(), why, from: String((it.From && it.From.Address) || ""), subject: clip(it.Subject, 160), ...(extra || {}) }).catch(() => {});
   const ok = check(it);
@@ -168,17 +191,18 @@ async function inbound(it) {
   for (const f of list) {
     const e = toEvent(f);
     if (e.error) { results.push({ what: "skipped: " + e.error }); continue; }
-    results.push(await save(e, by, ok.signed).catch((x) => ({ what: "failed: " + clip(x.message, 120), e })));
+    results.push(await save(e, by).catch((x) => ({ what: "failed: " + clip(x.message, 120), e })));
   }
   await note("ok", { results: results.map((r) => `${r.what}${r.e ? ` · ${r.e.title} · ${r.e.date}` : ""}`).slice(0, 10) });
-  const changed = results.filter((r) => ["added", "updated", "cancelled"].includes(r.what));
+  const changed = results.filter((r) => ["added", "updated", "cancelled", "moved to Our Calendars"].includes(r.what));
   if (changed.length) {
-    const r = changed[0], held = changed.some((x) => x.popupHeld);
-    const title = changed.length > 1 ? `📅 ${changed.length} events updated on the calendar` : `📅 ${r.what === "added" ? "On the calendar" : r.what === "cancelled" ? "Taken off the calendar" : "Calendar updated"}: ${r.e.title}`;
-    const text = changed.length > 1 ? changed.map((x) => `${x.e.title} (${when(x.e)})`).join(" · ") : `${when(r.e)}${r.e.location ? " · " + r.e.location : ""}${held ? " · kept off the website, check it" : ""}`;
-    await require("./push").notify("catering", title, clip(text, 140), "/app.html?go=events").catch(() => {});
+    const r = changed[0];
+    const title = changed.length > 1 ? `📅 ${changed.length} dates updated on Our Calendars` : `📅 ${r.what === "added" ? "On your calendar" : r.what === "cancelled" ? "Taken off your calendar" : "Calendar updated"}: ${r.e.title}`;
+    const text = changed.length > 1 ? changed.map((x) => `${x.e.title} (${when(x.e)})`).join(" · ") : `${when(r.e)}${r.e.location ? " · " + r.e.location : ""}${r.who ? " · " + r.who : ""}`;
+    const link = changed.length === 1 && r.what !== "cancelled" ? `/app.html?go=ownercal&arg=${idFor(r.e)}` : "/app.html?go=ownercal";
+    await require("./push").notify("catering", title, clip(text, 140), link).catch(() => {});
   }
   return changed.length;
 }
 
-module.exports = { EVENTS_ADDR, inbound, blocks, toEvent, parseDate, parseTime, idFor, check, okLink };
+module.exports = { EVENTS_ADDR, inbound, blocks, toEvent, parseDate, parseTime, idFor, check, okLink, unwrap };
