@@ -32,12 +32,22 @@ const clip = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().sl
 const yes = (v) => /^(y|yes|true|1|on)$/i.test(String(v || "").trim());
 // Only links to our own mail or our own site are kept as the event's email link.
 const okLink = (u) => /^https:\/\/(mail\.google\.com|(www\.)?{{brand.site}}|(www\.)?{{brand.domain}})\/[^\s<>"']*$/i.test(String(u || "").trim()) && String(u).trim().length <= 400;
-// Gmail sometimes rewrites a link as https://www.google.com/url?q=<the real link>&...: use the real link.
+// The email link, however mail software mangled it on the way: Gmail rewrites links as
+// https://www.google.com/url?q=<real link>&..., some mail adds <...> around them, and long lines get split.
+// A Gmail thread id ("thread-f:123…") anywhere in the value is enough to build the link ourselves.
 function unwrap(u) {
-  const t = String(u || "").trim().replace(/^<|>$/g, "");
-  if (!/^https:\/\/(www\.)?google\.com\/url\?/i.test(t)) return t;
-  try { return new URL(t).searchParams.get("q") || ""; } catch (e) { return ""; }
+  const t = String(u || "").replace(/=\r?\n/g, "").replace(/\s*\r?\n\s*/g, "").trim();
+  // A Gmail thread id anywhere in it: build the link ourselves, so it always opens.
+  let dec = t; try { dec = decodeURIComponent(t); } catch (e) {}
+  const th = dec.match(/thread-f:(\d{6,25})(?:\|msg-f:(\d{6,25}))?/);
+  if (th) return `https://mail.google.com/mail/?authuser=${GMAIL_USER}#all/thread-f:${th[1]}${th[2] ? "|msg-f:" + th[2] : ""}`;
+  const g = t.match(/https:\/\/(?:www\.)?google\.com\/url\?[^\s<>"']+/i);
+  let real = t;
+  if (g) { try { real = new URL(g[0].replace(/&amp;/g, "&")).searchParams.get("q") || ""; } catch (e) { real = ""; } }
+  const direct = real.match(/https:\/\/[^\s<>"']+/);
+  return direct ? direct[0] : "";
 }
+const GMAIL_USER = "{{brand.teamEmail}}";
 const norm = (t) => String(t || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
 
 // Who may add events, and whether their domain signature was checked and passed.
@@ -93,6 +103,7 @@ function blocks(body) {
       const kv = line.match(/^([A-Za-z ]{2,20}):\s*(.*)$/), k = kv && kv[1].toLowerCase().replace(/\s+/g, "");
       if (kv && FIELDS.includes(k)) { last = k; f[last] = kv[2].trim(); }
       else if (last === "notes" && line.trim()) f.notes += "\n" + line.trim(); // notes may run over several lines
+      else if (["email", "emaillink", "link"].includes(last) && line.trim()) f[last] += "\n" + line.trim(); // a long link split over lines
     }
     out.push(f);
   }
@@ -116,6 +127,7 @@ function toEvent(f) {
     notes: String(f.notes || "").replace(/\r/g, "").trim().slice(0, 1500),
     owner: clip(f.for || f.who || f.calendar || f.owner, 40),
     emailLink: okLink(link) ? link : "",
+    linkDropped: !okLink(link) && (f.email || f.emaillink || f.link) ? clip(f.email || f.emaillink || f.link, 160) : "",
     cancel: yes(f.cancel), key: clip(f.key || f.id, 60),
   };
 }
@@ -191,6 +203,7 @@ async function inbound(it) {
   for (const f of list) {
     const e = toEvent(f);
     if (e.error) { results.push({ what: "skipped: " + e.error }); continue; }
+    if (e.linkDropped) results.push({ what: "email link not used: " + e.linkDropped });
     results.push(await save(e, by).catch((x) => ({ what: "failed: " + clip(x.message, 120), e })));
   }
   await note("ok", { results: results.map((r) => `${r.what}${r.e ? ` · ${r.e.title} · ${r.e.date}` : ""}`).slice(0, 10) });
