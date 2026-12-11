@@ -89,6 +89,18 @@ def fake_api(url, body):
         if a == "quote": return {"subtotal": 900, "tax": 68, "discount": 0, "total": 968}
         if a in ("pay", "checkout"): return {"ok": True, "orderId": "demo"}
         return {"ok": True, "terminal": False}
+    if a == "wsAdmin":
+        return {"hasPrices": True, "accounts": [{"id": "w1", "business": "Sunrise Diner", "contact": "Pat", "phone": "813-555-0100", "email": "pat@example.com", "address": "", "active": True, "link": "https://example.com/wholesale-order.html?k=abc", "orders": 3, "spent": 912.5, "lastDate": "2026-12-01"}],
+                "orders": [{"business": "Sunrise Diner", "date": "2026-12-01", "label": "Tue, Dec 1 · 7:00 AM", "pieces": 300, "total": 525, "method": "delivery"}]}
+    if a == "wsView":
+        t = lambda p: [{"from": 100, "to": 250, "price": p}, {"from": 251, "to": 450, "price": round(p - .75, 2)}, {"from": 451, "to": None, "price": round(p - 1.5, 2)}]
+        return {"business": "Sunrise Diner", "contact": "Pat", "address": "123 Main St, Tampa", "minPieces": 100, "leadHours": 48, "tier": {},
+                "items": [{"key": "biscuit", "name": "Plain biscuit", "note": "Baked fresh, ready to warm and serve", "photo": "wholesale-hero.jpg", "price": 2.5, "tiers": t(2.5)},
+                          {"key": "r2", "name": "Sausage, Egg, Cheese", "note": "Breakfast sandwich, wrapped and ready to warm", "photo": "wholesale-sec.jpg", "price": 4.5, "tiers": t(4.5)}],
+                "last": {"lines": {"biscuit": 200, "r2": 60}, "method": "delivery", "address": "123 Main St, Tampa"}, "recent": [{"date": "2026-12-01", "pieces": 260, "total": 770}]}
+    if a == "wsQuote":
+        return {"lines": [{"name": "Plain biscuit", "qty": 200, "each": 1.75}, {"name": "Sausage, Egg, Cheese", "qty": 60, "each": 3.75}], "pieces": 260, "subtotal": 575, "deliveryFee": 0, "total": 575}
+    if a == "wsSlots": return {"slots": [{"at": "2026-12-15T12:00:00Z", "label": "7:00 AM"}]}
     if a in ("clockIn", "clockOut", "clockStatus"):
         if a == "clockIn": CLOCK["open"] = {"in": FIXED_MS + 60000, "place": "counter", "breaks": []}
         if a == "clockOut": CLOCK["open"] = None

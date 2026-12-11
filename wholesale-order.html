@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#EDE3CC">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Wholesale Order | Buttermilk Biscuit Lab</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="order.css">
+  <link rel="stylesheet" href="catering.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="bbl-font.css">
+  <style>
+    main.wrap{max-width:760px;padding-top:28px;padding-bottom:120px}
+    h1{font-size:clamp(44px,9vw,72px);line-height:.95;margin:12px 0 6px}
+    .sub{font-size:18px;margin:0 0 22px;opacity:.8}
+    .card{border:2px solid var(--ink);border-radius:24px;background:var(--paper);padding:20px 22px;margin:0 0 18px}
+    .card h2{font-size:30px;margin:0 0 12px;line-height:1}
+    .item{display:grid;grid-template-columns:96px 1fr auto;gap:14px;align-items:center;padding:12px 0;border-top:1.5px solid rgba(31,26,20,.15)}
+    .item:first-of-type{border-top:0}
+    .item img{width:96px;height:96px;object-fit:cover;border-radius:16px;border:2px solid var(--ink)}
+    .item b{font-size:22px;display:block;line-height:1.1}
+    .item .n{font-size:15px;opacity:.75}
+    .item .p{font-size:16px;margin-top:4px}
+    .qty{width:96px;font-size:22px;text-align:center;padding:10px;border:2px solid var(--ink);border-radius:14px;background:var(--cream)}
+    .seg{display:flex;gap:8px;margin:0 0 12px}
+    .seg button{flex:1;padding:12px;border:2px solid var(--ink);border-radius:999px;background:var(--cream);font:inherit;font-size:18px;cursor:pointer}
+    .seg button.on{background:var(--ink);color:var(--cream)}
+    label{display:block;font-size:16px;margin:10px 0 4px}
+    input[type=text],input[type=date],select,textarea{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--cream)}
+    .sum{display:flex;justify-content:space-between;font-size:18px;margin:6px 0}
+    .sum.t{font-size:26px;border-top:2px solid var(--ink);padding-top:10px;margin-top:10px}
+    .tiers{font-size:14px;opacity:.75;margin-top:2px}
+    .pay{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--cream);padding:14px 18px calc(14px + env(safe-area-inset-bottom));display:flex;gap:14px;align-items:center;justify-content:center;z-index:5}
+    .pay .tot{font-size:20px}
+    .pay button{font-size:20px;padding:14px 26px;border-radius:999px;border:2px solid var(--butter);background:var(--butter);color:var(--ink);font-family:inherit;cursor:pointer}
+    .pay button:disabled{opacity:.5}
+    .msg{font-size:16px;color:#b3261e;margin:8px 0 0;min-height:1em}
+    .ok{background:var(--butter)}
+    .again{font-size:16px;padding:8px 16px;border:2px solid var(--ink);border-radius:999px;background:var(--cream);cursor:pointer;font-family:inherit}
+    @media (max-width:520px){.item{grid-template-columns:72px 1fr auto}.item img{width:72px;height:72px}.qty{width:80px}}
+  </style>
+</head>
+<body>
+  <header class="site-head"><div class="wrap head-row"><a class="brand" href="./"><img class="brand-logo" src="logo-ink.png" alt="{{brand.name}} home"></a></div></header>
+  <main class="wrap" id="app"><p class="sub">Loading your order page…</p></main>
+  <div class="pay" id="payBar" hidden><span class="tot" id="payTot"></span><button id="payBtn">Pay &amp; place order</button></div>
+  <script type="module">
+    const API = "https://us-central1-{{brand.firebase.projectId}}.cloudfunctions.net/growth";
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const money = (n) => "$" + (Number(n) || 0).toFixed(2);
+    const P = new URLSearchParams(location.search), K = P.get("k") || "";
+    const api = async (action, body = {}) => {
+      const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, k: K, ...body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Something went wrong. Please try again.");
+      return j;
+    };
+    const S = { lines: {}, method: "pickup", address: "", date: "", at: "", notes: "", quote: null };
+    let D = null, qT = null;
+
+    function tierText(i) {
+      return i.tiers.map((t) => `${t.to ? t.from + "–" + t.to : t.from + "+"}: ${money(t.price)}`).join(" · ");
+    }
+    function minDate() { const d = new Date(Date.now() + D.leadHours * 3600000); return d.toLocaleDateString("en-CA"); }
+
+    function draw() {
+      const thanks = P.get("paid") === "1";
+      $("app").innerHTML = `
+        <div class="pill-label">Wholesale · ${esc(D.business)}</div>
+        <h1>${thanks ? "thank you!" : "order biscuits."}</h1>
+        <p class="sub">${thanks ? "Your order is in and paid. We'll have it ready on time. Questions? Call or text {{brand.phone}}." : `Minimum ${D.minPieces} pieces, at least ${D.leadHours} hours ahead. The more you order, the less each piece costs.`}</p>
+        ${D.last && !thanks ? `<p><button class="again" id="again">↺ Same as last time</button></p>` : ""}
+        ${thanks ? `<p><button class="again" id="newOrder">Place another order</button></p>` : `
+        <div class="card"><h2>What you need</h2>
+          ${D.items.length ? D.items.map((i) => `<div class="item"><img src="${esc(i.photo)}" alt=""><div><b>${esc(i.name)}</b><div class="n">${esc(i.note)}</div><div class="tiers">${esc(tierText(i))}</div></div>
+            <input class="qty" type="number" inputmode="numeric" min="0" step="10" placeholder="0" data-k="${esc(i.key)}" value="${S.lines[i.key] || ""}"></div>`).join("") : `<p>We're setting up your items. Call or text {{brand.phone}} to order.</p>`}
+        </div>
+        <div class="card"><h2>When &amp; where</h2>
+          <div class="seg"><button data-m="pickup" class="${S.method === "pickup" ? "on" : ""}">Pickup</button><button data-m="delivery" class="${S.method === "delivery" ? "on" : ""}">Delivery</button></div>
+          ${S.method === "delivery" ? `<label for="addr">Deliver to</label><input type="text" id="addr" value="${esc(S.address)}" autocomplete="street-address">` : `<p class="n" style="margin:0 0 6px">Pick up at Pasta Packs, {{brand.street}}, Tampa.</p>`}
+          <label for="date">Date</label><input type="date" id="date" min="${minDate()}" value="${esc(S.date)}">
+          <label for="time">Time</label><select id="time"><option value="">${S.date ? "Loading times…" : "Pick a date first"}</option></select>
+          <label for="notes">Notes (optional)</label><textarea id="notes" rows="2" maxlength="400">${esc(S.notes)}</textarea>
+        </div>
+        <div class="card ok" id="sumCard" hidden></div>
+        <p class="msg" id="msg"></p>`}
+        ${D.recent.length ? `<p class="n" style="margin-top:28px;font-size:15px;opacity:.7">Your recent orders: ${D.recent.map((o) => `${esc(o.date)} · ${o.pieces} pcs · ${money(o.total)}`).join(" &nbsp;|&nbsp; ")}</p>` : ""}`;
+      $("payBar").hidden = thanks || !D.items.length;
+      if (thanks) { $("newOrder").onclick = () => { history.replaceState(null, "", "?k=" + encodeURIComponent(K)); P.delete("paid"); draw(); }; return; }
+      wire();
+      if (S.date) loadTimes();
+      requote();
+    }
+
+    function wire() {
+      document.querySelectorAll(".qty").forEach((el) => el.oninput = () => { const v = Math.max(0, Math.floor(Number(el.value) || 0)); if (v) S.lines[el.dataset.k] = v; else delete S.lines[el.dataset.k]; requote(); });
+      document.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { keep(); S.method = b.dataset.m; draw(); });
+      if ($("again")) $("again").onclick = () => { S.lines = { ...D.last.lines }; S.method = D.last.method || "pickup"; if (D.last.address) S.address = D.last.address; draw(); };
+      if ($("addr")) $("addr").onchange = () => { S.address = $("addr").value.trim(); requote(); };
+      $("date").onchange = () => { S.date = $("date").value; S.at = ""; loadTimes(); };
+      $("time").onchange = () => { S.at = $("time").value; };
+      $("notes").oninput = () => { S.notes = $("notes").value; };
+    }
+    function keep() { if ($("addr")) S.address = $("addr").value.trim(); if ($("notes")) S.notes = $("notes").value; }
+
+    async function loadTimes() {
+      try {
+        const { slots } = await api("wsSlots", { date: S.date });
+        $("time").innerHTML = slots.length ? `<option value="">Pick a time</option>` + slots.map((s) => `<option value="${esc(s.at)}" ${s.at === S.at ? "selected" : ""}>${esc(s.label)}</option>`).join("") : `<option value="">No times that day. Pick another date.</option>`;
+      } catch (e) { $("time").innerHTML = `<option value="">${esc(e.message)}</option>`; }
+    }
+
+    function pieces() { return Object.values(S.lines).reduce((a, b) => a + b, 0); }
+    function requote() {
+      clearTimeout(qT);
+      const n = pieces();
+      S.quote = null;
+      $("payTot").textContent = n ? `${n} pieces` : "Add your items";
+      $("payBtn").disabled = true;
+      $("sumCard").hidden = true;
+      $("msg").textContent = n && n < D.minPieces ? `Minimum is ${D.minPieces} pieces. ${D.minPieces - n} to go.` : "";
+      if (n < D.minPieces || (S.method === "delivery" && !(S.address || "").trim())) return;
+      qT = setTimeout(async () => {
+        try {
+          const q = await api("wsQuote", { lines: S.lines, method: S.method, address: S.address });
+          S.quote = q;
+          $("sumCard").hidden = false;
+          $("sumCard").innerHTML = `<h2>Your order</h2>${q.lines.map((l) => `<div class="sum"><span>${l.qty} × ${esc(l.name)} <span class="n">@ ${money(l.each)}</span></span><span>${money(l.qty * l.each)}</span></div>`).join("")}
+            ${S.method === "delivery" ? `<div class="sum"><span>Delivery</span><span>${q.deliveryFee ? money(q.deliveryFee) : "Free"}</span></div>` : ""}
+            <div class="sum t"><b>Total</b><b>${money(q.total)}</b></div>`;
+          $("payTot").textContent = `${q.pieces} pcs · ${money(q.total)}`;
+          $("payBtn").disabled = false;
+          $("msg").textContent = "";
+        } catch (e) { $("msg").textContent = e.message; }
+      }, 350);
+    }
+
+    $("payBtn").onclick = async () => {
+      keep();
+      if (!S.date || !S.at) { $("msg").textContent = "Pick a date and time."; $("date").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      const b = $("payBtn"); b.disabled = true; b.textContent = "Opening secure checkout…";
+      try {
+        const key = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)).slice(0, 36);
+        const r = await api("wsOrder", { key, lines: S.lines, method: S.method, address: S.address, date: S.date, at: S.at, notes: S.notes });
+        location.href = r.url;
+      } catch (e) { $("msg").textContent = e.message; b.disabled = false; b.textContent = "Pay & place order"; }
+    };
+
+    (async () => {
+      try {
+        D = await api("wsView");
+        if (D.address) S.address = D.address;
+        draw();
+      } catch (e) { $("app").innerHTML = `<h1>hmm.</h1><p class="sub">${esc(e.message)}</p>`; }
+    })();
+  </script>
+</body>
+</html>

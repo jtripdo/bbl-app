@@ -84,6 +84,7 @@ exports.squareWebhook = onRequest({ minInstances: 1 }, async (req, res) => {
     await online.countSlot(order).catch((e) => logger.warn("Pickup slot count failed", { orderId, err: e.message }));
     await require("./groups").onOrder(order).catch((e) => logger.warn("Group order paid mark failed", { orderId, err: e.message }));
     await stock.fromOrder(order).catch((e) => logger.warn("Prep stock sale not taken off", { orderId, err: e.message }));
+    await require("./wholesale").onOrder(order).catch((e) => logger.error("Wholesale order sync failed", { orderId, err: e.message }));
     res.status(200).send("ok");
   } catch (err) {
     logger.error("Webhook sync failed", { orderId, err: err.message });
@@ -557,10 +558,20 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "groupCheckout") return res.json(await groups.checkout(b));
     if (b.action === "inquiry") return res.json(await growth.inquiry(b));
     if (b.action === "wholesale") return res.json(await growth.wholesale(b));
+    // Wholesale private order link (wholesale-order.html?k=…): the link itself is the key.
+    if (["wsView", "wsSlots", "wsQuote", "wsOrder"].includes(b.action)) {
+      const ws = require("./wholesale");
+      if (b.action === "wsOrder" && !(await rl.allow(req, "ws.order"))) return tooMany(res);
+      if (b.action === "wsView") return res.json(await ws.view(b));
+      if (b.action === "wsSlots") return res.json(await ws.slots(b));
+      if (b.action === "wsQuote") return res.json(await ws.quote(b));
+      return res.json(await ws.order(b));
+    }
     if (b.action === "feedback") return res.json(await growth.feedbackNote(b));
     const who = await team.caller(req);
     if (!who) return res.status(401).json({ error: "Please sign in again." });
     const mgr = who.role === "owner" || who.role === "manager";
+    if (b.action === "wsAdmin") { if (!mgr) return res.status(403).json({ error: "Managers only." }); return res.json(await require("./wholesale").admin(b)); }
     if (b.action === "syncRecipeCards") { if (!mgr) return res.status(403).json({ error: "Managers only." }); return res.json(await recipecards.syncAll()); }
     // Time clock: everyone clocks themselves; managers fix shifts; owners set pay.
     if (b.action === "clockStatus") return res.json(await clock.status(who));
@@ -777,7 +788,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "gbpSyncNow") return res.json(await gbp.sync());
     return res.status(400).json({ error: "Unknown action." });
   } catch (err) {
-    if (err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof clock.ClockError || err instanceof payroll.PayrollError || err instanceof docreader.ReadError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff || err instanceof require("./senddomain").DomainError) return res.status(400).json({ error: err.message });
+    if (err instanceof require("./wholesale").WsError || err instanceof vouchers.VoucherError || err instanceof giftcards.GiftError || err instanceof insta.IgError || err instanceof ai.AiError || err instanceof marketing.MktError || err instanceof clock.ClockError || err instanceof payroll.PayrollError || err instanceof docreader.ReadError || err instanceof appSpecials.SpecialError || err instanceof groups.GroupError || err instanceof kiosk.UserError || err instanceof push.PushError || err instanceof growth.GrowthError || err instanceof gbp.GbpError || err instanceof mail.MailNotReady || err instanceof mail.MailOff || err instanceof require("./senddomain").DomainError) return res.status(400).json({ error: err.message });
     // Owner setup screens: show the real reason so it can be fixed.
     if (/^(sendDomain|quoteReplies|inbox|quoteFollow)/.test(String(b.action || ""))) { logger.error("Setup action failed", { action: b.action, err: err.message }); return res.status(400).json({ error: `Couldn't finish: ${String(err.message || err).slice(0, 200)}` }); }
     logger.error("Growth action failed", { action: b.action, err: err.message });
