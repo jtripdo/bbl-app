@@ -184,8 +184,8 @@ async function fillDay(date) {
   // Lines no longer needed (or the old "count first" note) go; checked lines always stay.
   mine.filter((d) => !done.has(d.id) && !keep.has(d.id)).forEach((d) => batch.delete(d.ref));
   const sw = await switches();
-  const note = unset.length ? `Count on hand first: ${unset.slice(0, 6).join(", ")}${unset.length > 6 ? "…" : ""} (Prep → Count On Hand)`
-    : !sw.sales && needs.length ? "Count on hand before you start, so these amounts are right (sales aren't taken off automatically yet)" : "";
+  // Only items that were never counted need a count (one time). Nobody is asked to count every day.
+  const note = unset.length ? `One-time count needed (never counted yet): ${unset.slice(0, 6).join(", ")}${unset.length > 6 ? "…" : ""} (Prep → Inventory)` : "";
   if (note) batch.set(db().collection("listItems").doc(), { scope, text: note, auto: "stock", order: -1, by: "Prep flow", at: FieldValue.serverTimestamp(), active: true });
   await batch.commit();
   return { date, tasks: needs.length, unset };

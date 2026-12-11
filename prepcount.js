@@ -27,7 +27,6 @@ export function showPrepCount(canSee = () => false, startTab = 'prepped'){
     .ct-days input[type=number]{width:100%;min-width:0;padding:6px 0;font-size:13px;text-align:center;box-sizing:border-box}.ct-days input[type=checkbox]{width:20px;height:20px}
     .ct-item{border-top:1px solid var(--line,#3A3128);padding:8px 0}
   </style>
-  <div class="ct-steps"><span class="on">1. Count</span><span>2. Prep sheet</span>${canSee('boorder') ? '<span>3. Order</span>' : ''}</div>
   <div class="iv-tabs"><button data-tab="prepped">Prepped</button><button data-tab="ingredients">Ingredients</button></div>
   <div id="ctBody"><p class="mut">Loading…</p></div>`);
   let tab = startTab === 'ingredients' ? 'ingredients' : 'prepped', ing = null, ingVals = {}, varc = null;
@@ -52,7 +51,7 @@ export function showPrepCount(canSee = () => false, startTab = 'prepped'){
       <td class="r"><input type="number" inputmode="decimal" min="0" step="any" data-t="${i.id}" value="${esc(toss[i.id] ?? '')}" placeholder="0"></td></tr>`).join('');
     const items = `<div class="sec">Prepped items</div><div class="card">
       ${unset.length ? `<p class="small" style="margin-top:0"><span class="warn">Enter on hand once for each item.</span> After that, checking off prep adds to it. Fix a number any time it's off.</p>` : `${r.switches.sales ? `<p class="small mut" style="margin-top:0">On hand keeps itself current: checking off prep adds to it, and every sale takes off what it used. No daily count needed. Only type a number if something's off.</p>` : `<p class="small" style="margin-top:0"><span class="warn">Count before each prep.</span> Checking off prep adds to on hand, but what sells isn't taken off yet${S.role === 'owner' ? ' (switch it on below)' : ''}, so type what you really have.</p>`}`}
-      <table class="ct-t"><tr><th></th><th class="r">Actual</th><th class="r">Tossing</th></tr>${rows || '<tr><td colspan="3" class="mut">No prepped items yet.</td></tr>'}</table>
+      <table class="ct-t"><tr><th></th><th class="r">Fix count<div class="small mut" style="font-weight:400">only if off</div></th><th class="r">Tossing</th></tr>${rows || '<tr><td colspan="3" class="mut">No prepped items yet.</td></tr>'}</table>
       <label class="small mut" style="display:block;margin-top:8px">Why is it getting tossed? (only if tossing)</label>
       <select id="pcWhy" style="width:100%"><option value="">Pick one</option><option>Past use-by date</option><option>Made too much</option><option>Burnt or messed up</option><option>Dropped or contaminated</option><option>Other</option></select>
       <p class="small mut" style="margin-bottom:0">Tossed food goes on the waste sheet${r.switches.tossed ? ' and comes off on hand' : ''}. If you also type Actual, Actual wins.</p></div>`;
