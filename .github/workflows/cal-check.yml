@@ -18,5 +18,6 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
           PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          SQUARE_ACCESS_TOKEN: ${{ secrets.SQUARE_ACCESS_TOKEN }}
           NODE_PATH: ${{ github.workspace }}/functions/node_modules
         run: node scripts/cal-check.cjs
