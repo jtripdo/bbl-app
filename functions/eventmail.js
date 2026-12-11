@@ -14,6 +14,7 @@
 //   Popup: no                (optional; only "yes" puts it on the website pop-up calendar)
 //   Catering: no             (optional; "yes" counts it in prep)
 //   Notes: anything for the team (optional, never on the website)
+//   Email: https://mail.google.com/... (optional; the email thread about it, shown as a tappable button)
 //   Key: swell-tasting       (optional; same key = same event, so a later email can move or fix it)
 //   Cancel: no               (optional; "yes" takes the event off the calendar)
 //   BBL-EVENT-END
@@ -28,6 +29,8 @@ const SENDERS = ["{{brand.teamEmail}}", "{{brand.teamEmail2}}"].map((x) => x.toL
 const db = () => getFirestore();
 const clip = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
 const yes = (v) => /^(y|yes|true|1|on)$/i.test(String(v || "").trim());
+// Only links to our own mail or our own site are kept as the event's email link.
+const okLink = (u) => /^https:\/\/(mail\.google\.com|(www\.)?{{brand.site}}|(www\.)?{{brand.domain}})\/[^\s<>"']*$/i.test(String(u || "").trim()) && String(u).trim().length <= 400;
 const norm = (t) => String(t || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
 
 // Who may add events, and whether their domain signature was checked and passed.
@@ -69,6 +72,8 @@ function parseTime(s) {
 }
 
 // Body text -> list of { fields } from each BBL-EVENT block.
+// Only these names start a field, so a note line like "https://…" or "Parking: back lot" stays in the notes.
+const FIELDS = ["title", "name", "event", "date", "start", "time", "starts", "end", "ends", "endtime", "location", "where", "popup", "catering", "preorder", "notes", "email", "emaillink", "link", "key", "id", "cancel"];
 function blocks(body) {
   const out = [];
   const re = /BBL-EVENT-BEGIN([\s\S]*?)BBL-EVENT-END/g;
@@ -78,8 +83,8 @@ function blocks(body) {
     let last = "";
     for (const raw of m[1].split(/\r?\n/)) {
       const line = raw.replace(/^[>\s]+/, "").trimEnd();
-      const kv = line.match(/^([A-Za-z ]{2,20}):\s*(.*)$/);
-      if (kv) { last = kv[1].toLowerCase().replace(/\s+/g, ""); f[last] = kv[2].trim(); }
+      const kv = line.match(/^([A-Za-z ]{2,20}):\s*(.*)$/), k = kv && kv[1].toLowerCase().replace(/\s+/g, "");
+      if (kv && FIELDS.includes(k)) { last = k; f[last] = kv[2].trim(); }
       else if (last === "notes" && line.trim()) f.notes += "\n" + line.trim(); // notes may run over several lines
     }
     out.push(f);
@@ -97,11 +102,13 @@ function toEvent(f) {
   if (!date) return { error: `Date not readable ("${clip(f.date, 40)}")` };
   if (time === null) return { error: `Start not readable ("${clip(f.start || f.time, 20)}")` };
   if (endTime === null) return { error: `End not readable ("${clip(f.end, 20)}")` };
+  const link = String(f.email || f.emaillink || f.link || "").trim();
   return {
     title, date, time, endTime: endTime || "",
     location: clip(f.location || f.where, 150),
     notes: String(f.notes || "").replace(/\r/g, "").trim().slice(0, 500),
     popup: yes(f.popup), catering: yes(f.catering), preorder: f.preorder == null || f.preorder === "" ? true : yes(f.preorder),
+    emailLink: okLink(link) ? link : "",
     cancel: yes(f.cancel), key: clip(f.key || f.id, 60),
   };
 }
@@ -128,14 +135,14 @@ async function save(e, by, signed) {
   // is never sent from here (an owner taps "Send pop-up alert now" on the event).
   const popup = e.popup && signed;
   const data = {
-    title: e.title, date: e.date, time: e.time, endTime: e.endTime, location: e.location, notes: e.notes,
+    title: e.title, date: e.date, time: e.time, endTime: e.endTime, location: e.location, notes: e.notes, emailLink: e.emailLink,
     popup, preorder: popup ? e.preorder : true, catering: e.catering, active: true,
     source: "email", by, updatedAt: Date.now(),
     ...(cur.exists ? {} : { at: new Date(), needsAnnounce: false, ...(e.catering ? { lineItems: [] } : {}) }),
   };
   if (cur.exists) {
     const c = cur.data();
-    const same = ["title", "date", "time", "endTime", "location", "notes", "popup", "catering"].every((k) => (c[k] ?? "") === (data[k] ?? "")) && c.active !== false;
+    const same = ["title", "date", "time", "endTime", "location", "notes", "emailLink", "popup", "catering"].every((k) => (c[k] ?? "") === (data[k] ?? "")) && c.active !== false;
     if (same) return { what: "no change", e };
     await ref.set(data, { merge: true });
     return { what: "updated", e, popupHeld: e.popup && !popup };
@@ -174,4 +181,4 @@ async function inbound(it) {
   return changed.length;
 }
 
-module.exports = { EVENTS_ADDR, inbound, blocks, toEvent, parseDate, parseTime, idFor, check };
+module.exports = { EVENTS_ADDR, inbound, blocks, toEvent, parseDate, parseTime, idFor, check, okLink };

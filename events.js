@@ -14,6 +14,9 @@ const itemsToText=li=>(li||[]).map(l=>`${l.qty} x ${l.name}${l.size?` (${l.size}
 function textToItems(t){
   return String(t||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(\d+(?:\.\d+)?)\s*[x×]?\s+(.+?)(?:\s*\(([^)]+)\))?$/i);return m?{name:m[2].trim(),size:(m[3]||'').trim(),qty:Number(m[1])}:{name:x,size:'',qty:1};}).slice(0,40);
 }
+// Tappable links for an event: its email thread, plus any web links typed in its notes.
+const evLinks=ev=>{const l=[...new Set([ev.emailLink,...(String(ev.notes||'').match(/https:\/\/[^\s<>"')]+/g)||[])].filter(u=>/^https:\/\//.test(u||'')))].slice(0,5);
+  return l.length?`<div style="display:flex;flex-direction:column;gap:6px;margin:2px 0 10px">${l.map(u=>`<a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener" style="text-align:center">${/^https:\/\/mail\.google\.com\//.test(u)?'✉️ Open the email':'🔗 '+esc(u.replace(/^https:\/\/(www\.)?/,'').slice(0,40))}</a>`).join('')}</div>`:'';};
 export function showEvents(){
   setView(topbar('Events')+`<p class="small"><button class="link" data-go="poptemplate">Pop-up load out template</button></p>${S.role==='owner'||S.role==='manager'?`<details class="add" id="slotBox"><summary>Pop-up pre-order limit</summary><div><p class="mut small">Most pre-orders allowed per 15-minute pickup time at pop-ups. When a time fills up, it disappears from online ordering. 0 = no limit.</p><div class="two"><input id="slotN" type="number" min="0" max="200" inputmode="numeric" placeholder="e.g. 8"><button class="btn" id="slotSave">Save</button></div><p id="slotMsg" class="small"></p></div></details>`:''}<details class="add"><summary>+ Add an event</summary><div>
   <input id="et" placeholder="Event name" maxlength="120">
@@ -93,7 +96,7 @@ export function showEvents(){
       <div class="two"><div><label class="small mut">Date</label><input id="xd" type="date" value="${esc(ev.date||'')}"></div><div><label class="small mut">Starts</label><input id="xtm" type="time" value="${esc(ev.time||'')}"></div></div>
       <div class="two"><div><label class="small mut">Ends</label><input id="xte" type="time" value="${esc(ev.endTime||'')}"></div><div></div></div>
       <label class="small mut">Location</label><input id="xl" maxlength="150" value="${esc(ev.location||'')}">
-      <label class="small mut">Notes (never shown on the website)</label><textarea id="xn" rows="3" maxlength="500">${esc(ev.notes||'')}</textarea>
+      <label class="small mut">Notes (never shown on the website)</label><textarea id="xn" rows="3" maxlength="500">${esc(ev.notes||'')}</textarea>${evLinks(ev)}
       <label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="xcat" style="width:auto" ${ev.catering?'checked':''}> Catering order (counts in prep)</label>
       <textarea id="xcitems" rows="3" placeholder="Catering items, one per line (e.g. 2 x The BBL Dozen)" maxlength="1500" ${ev.catering?'':'hidden'}>${esc(itemsToText(ev.lineItems))}</textarea>
       <label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="xpu" style="width:auto" ${ev.popup?'checked':''}> Show on website pop-up calendar</label>

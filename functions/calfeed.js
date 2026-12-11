@@ -65,7 +65,7 @@ async function feed(token) {
     const e = d.data();
     if (e.active === false || !e.date) continue;
     const kind = e.catering ? "Catering" : e.popup ? "Pop-up" : "BBL";
-    out.push(vevent({ uid: `ev-${d.id}`, title: `${kind}: ${e.title || "BBL event"}`, date: e.date, start: e.time, end: e.endTime, location: e.location, note: [e.notes || e.note || "", "From the BBL team app"].filter(Boolean).join("\n"), defaultMin: 120 }));
+    out.push(vevent({ uid: `ev-${d.id}`, title: `${kind}: ${e.title || "BBL event"}`, date: e.date, start: e.time, end: e.endTime, location: e.location, note: [e.notes || e.note || "", e.emailLink && !String(e.notes || "").includes(e.emailLink) ? `Email: ${e.emailLink}` : "", "From the BBL team app"].filter(Boolean).join("\n"), defaultMin: 120 }));
   }
   for (const d of cal.docs) {
     const i = d.data();
