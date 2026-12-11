@@ -71,7 +71,7 @@ async function feed(token) {
     const i = d.data();
     if (!i.date || (i.endDate || i.date) < from) continue;
     const who = names[i.uid] || i.who || "Owner";
-    out.push(vevent({ uid: `oc-${d.id}`, title: `${who}: ${i.title || "Busy"}`, date: i.date, endDate: i.endDate, start: i.allDay ? "" : i.start, end: i.allDay ? "" : i.end, note: i.note, defaultMin: 60 }));
+    out.push(vevent({ uid: `oc-${d.id}`, title: `${who}: ${i.title || "Busy"}`, date: i.date, endDate: i.endDate, start: i.allDay ? "" : i.start, end: i.allDay ? "" : i.end, location: i.location, note: [i.note || "", i.emailLink && !String(i.note || "").includes(i.emailLink) ? `Email: ${i.emailLink}` : ""].filter(Boolean).join("\n"), defaultMin: 60 }));
   }
   out.push("END:VCALENDAR");
   return out.join("\r\n") + "\r\n";

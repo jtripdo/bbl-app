@@ -125,7 +125,7 @@ function go(v,arg,title){
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
     popload:()=>showPopLoad(arg,title),
     poptemplate:()=>showList(TEMPLATE,'Pop-up Load Out Template',{key:'template',back:'events',ph:'Add an item every pop-up needs',note:'Every pop-up gets these items on its Load Out Sheet. Mark items "Not needed" on a single pop-up instead of removing them here.'})
-  ,inbox:showInbox,aiteam:showAiTeam,ownercal:showOwnerCal,mycard:showMyCard,franchise:showFranchise,frroad:showRoadmap,frstores:showStores,frstore:()=>showStore(arg),frroy:showRoyalties,frstd:showStandards,frvisit:()=>showVisit(arg),fropen:showOpening,frleads:showLeads,frlead:()=>showLead(arg),frman:showManual,frcal:showCompliance,appspecials:showAppSpecials,marketing:showMarketing,clock:showTimeClock,station:showStation};
+  ,inbox:showInbox,aiteam:showAiTeam,ownercal:()=>showOwnerCal(arg),mycard:showMyCard,franchise:showFranchise,frroad:showRoadmap,frstores:showStores,frstore:()=>showStore(arg),frroy:showRoyalties,frstd:showStandards,frvisit:()=>showVisit(arg),fropen:showOpening,frleads:showLeads,frlead:()=>showLead(arg),frman:showManual,frcal:showCompliance,appspecials:showAppSpecials,marketing:showMarketing,clock:showTimeClock,station:showStation};
   (views[v]||showDash)();
 }
 

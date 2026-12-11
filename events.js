@@ -63,7 +63,7 @@ export function showEvents(){
     let showOwn=true;try{showOwn=localStorage.getItem('bblEvOwn')!=='0';}catch(x){}
     const end=new Date(Date.now()+60*864e5).toLocaleDateString('en-CA');
     const pers=own&&showOwn?CAL.filter(i=>(i.endDate||i.date)>=t&&i.date<=end):[];
-    const persRow=i=>`<button class="card" data-go="ownercal" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;box-shadow:inset 5px 0 0 ${i.color},var(--shadow);padding:10px 12px">
+    const persRow=i=>`<button class="card" data-go="ownercal" data-arg="${esc(i.id)}" style="display:block;width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit;box-shadow:inset 5px 0 0 ${i.color},var(--shadow);padding:10px 12px">
       <div class="small"><span class="tag" style="background:${i.color};color:#1F1A14">${esc(i.who)}</span> <span class="mut">${i.endDate&&i.endDate>i.date?'':dlabel(i.date)+' · '}${esc(whenTxt(i))}</span></div>
       <b style="display:block;margin-top:4px">${esc(i.title)}</b></button>`;
     const mixed=[...rows.map(e=>({k:e.date+(e.time||''),e})),...pers.map(i=>({k:(i.date<t?t:i.date)+(i.start||''),i}))].sort((a,b)=>a.k.localeCompare(b.k));
