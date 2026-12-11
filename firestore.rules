@@ -84,6 +84,7 @@ service cloud.firestore {
     match /boPrices/{id}   { allow read, write: if canBackOffice(); }
     match /boInvoices/{id} { allow read, write: if canBackOffice(); }
     match /boRecipes/{id}  { allow read, write: if canBackOffice(); }
+    match /boWholesale/{id} { allow read, write: if canBackOffice(); }
     match /boCounts/{id}   { allow read, write: if canBackOffice(); }
     match /quotes/{id}     { allow read: if canBackOffice(); }
     match /caterContacts/{id} { allow read: if canBackOffice(); }
