@@ -1,12 +1,17 @@
-// One-time check that AI flyers work (Vertex image model). Prints only success, model and size.
-const fs = require("fs"), path = require("path");
+// One-time fix Joe asked for: these are ingredients, not prepped items. Switch them off the prepped list
+// (not deleted: active false, so they can come back). Prints counts only.
 const admin = require("firebase-admin");
 admin.initializeApp({ projectId: process.env.PROJECT_ID });
-process.env.GCLOUD_PROJECT = process.env.PROJECT_ID;
-const src = fs.readFileSync(path.join(__dirname, "..", "functions", "aiflyer.js"), "utf8").replace(/\{\{brand\.site\}\}/g, "welovebbl.com");
-const tmp = path.join(require("os").tmpdir(), "aiflyer.js"); fs.writeFileSync(tmp, src);
-const M = require("module"), o = M._load; M._load = function (r, ...a) { if (r === "firebase-functions/logger") return { warn: (...x) => console.log("warn", JSON.stringify(x).slice(0, 400)) }; return o.call(this, r, ...a); };
+const db = admin.firestore();
+const NOT_PREPPED = ["baking powder", "jimmy dean sausage", "buttermilk", "flour", "salt", "baking soda", "sugar"];
 (async () => {
-  const r = await require(tmp).make({ text: "New hot honey chicken biscuit. This Saturday only." });
-  console.log("flyer ok:", r.model, Math.round(r.image.length / 1024) + "KB");
-})().catch((e) => { console.error("flyer failed:", e.message); process.exit(1); });
+  const s = await db.collection("stockItems").get();
+  let n = 0;
+  for (const d of s.docs) {
+    const x = d.data();
+    if (x.active === false || !NOT_PREPPED.includes(String(x.name || "").trim().toLowerCase())) continue;
+    await d.ref.update({ active: false, removedWhy: "ingredient", removedBy: "Joe (asked in chat)", removedAt: Date.now() });
+    n++;
+  }
+  console.log("moved off the prepped list:", n, "of", NOT_PREPPED.length);
+})().catch((e) => { console.error(e.message); process.exit(1); });

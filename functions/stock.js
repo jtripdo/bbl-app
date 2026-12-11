@@ -479,7 +479,8 @@ async function itemSave(b, who) {
 
 async function itemRemove(b, who) {
   if (!isMgr(who)) throw new StockError("Managers only.");
-  await db().collection("stockItems").doc(clean(b.id, 60)).update({ active: false });
+  // Not deleted: switched off (with why), so it can come back and its history stays.
+  await db().collection("stockItems").doc(clean(b.id, 60)).update({ active: false, removedWhy: b.why === "ingredient" ? "ingredient" : "removed", removedBy: who.name || "", removedAt: Date.now() });
   await fillAhead();
   return { ok: true };
 }
