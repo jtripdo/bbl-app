@@ -72,6 +72,8 @@ function parseTime(s) {
 }
 
 // Body text -> list of { fields } from each BBL-EVENT block.
+// Only these names start a field, so a note line like "https://…" or "Parking: back lot" stays in the notes.
+const FIELDS = ["title", "name", "event", "date", "start", "time", "starts", "end", "ends", "endtime", "location", "where", "popup", "catering", "preorder", "notes", "email", "emaillink", "link", "key", "id", "cancel"];
 function blocks(body) {
   const out = [];
   const re = /BBL-EVENT-BEGIN([\s\S]*?)BBL-EVENT-END/g;
@@ -81,8 +83,8 @@ function blocks(body) {
     let last = "";
     for (const raw of m[1].split(/\r?\n/)) {
       const line = raw.replace(/^[>\s]+/, "").trimEnd();
-      const kv = line.match(/^([A-Za-z ]{2,20}):\s*(.*)$/);
-      if (kv) { last = kv[1].toLowerCase().replace(/\s+/g, ""); f[last] = kv[2].trim(); }
+      const kv = line.match(/^([A-Za-z ]{2,20}):\s*(.*)$/), k = kv && kv[1].toLowerCase().replace(/\s+/g, "");
+      if (kv && FIELDS.includes(k)) { last = k; f[last] = kv[2].trim(); }
       else if (last === "notes" && line.trim()) f.notes += "\n" + line.trim(); // notes may run over several lines
     }
     out.push(f);
