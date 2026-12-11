@@ -5,6 +5,7 @@ const PLAN='https://claude.ai/artifact/LwnuQvv3ARVa5AmsYtZnaj';
 const TEAM=[
  ['Agent Manager','Checks every proposal before you see it'],
  ['General Manager','Operations, priorities, settling conflicts'],['Financial Director','Sales, food cost, labor, pricing, cash'],
+ ['Growth Manager','More revenue, more visibility, BBL pushed out everywhere'],
  ['Marketing Director','Campaigns, promos, rewards, SEO, local'],['Social Media Manager','Content calendar, post drafts, trends'],
  ['Public Relations Manager','Press pitches, media list, story ideas, awards, press kit'],['Catering Sales Manager','Leads, quotes, follow-ups, offices'],
  ['Food & Beverage Director','Menu mix, new items, specials, suppliers'],['Executive Chef','Recipes, consistency, prep, food safety'],
