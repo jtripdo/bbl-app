@@ -104,6 +104,16 @@ def fake_api(url, body):
     if a == "prepCountGet":
         return {"items": [{"id": "biscuit", "name": "Biscuits", "unit": "biscuits"}, {"id": "egg", "name": "Eggs", "unit": "portions"}, {"id": "sausage", "name": "Sausage", "unit": "patties"}, {"id": "bacon", "name": "Bacon", "unit": "portions"}, {"id": "breadpudding", "name": "Bread pudding", "unit": "portions"}], "last": None, "prepDay": DEMO_DAY.isoformat(),
                 "pars": [{"id": "p1", "section": "Walk-in", "item": "Biscuit dough", "unit": "batch", "par": 6, "last": None}, {"id": "p2", "section": "Walk-in", "item": "Buttermilk", "unit": "gal", "par": 4, "last": None}, {"id": "p3", "section": "Dry storage", "item": "Flour", "unit": "bag", "par": 5, "last": None}]}
+    if a == "stockIngState":
+        return {"running": True, "countDate": DEMO_DAY.isoformat(), "items": [
+            {"id": "b1", "name": "Buttermilk", "unit": "gal", "category": "Dairy", "pack": None, "par": 6, "onHand": 2, "needsCount": False, "prepNeed": 3, "lastCount": {"date": DEMO_DAY.isoformat(), "by": "Sam"}},
+            {"id": "b2", "name": "Butter", "unit": "lb", "category": "Dairy", "pack": {"name": "case", "qty": 36, "unit": "lb"}, "par": 36, "onHand": 50, "needsCount": False, "prepNeed": 10, "lastCount": None},
+            {"id": "b3", "name": "Biscuit flour", "unit": "lb", "category": "Dry", "pack": {"name": "bag", "qty": 50, "unit": "lb"}, "par": 100, "onHand": 0, "needsCount": True, "prepNeed": 25, "lastCount": None}]}
+    if a == "stockGet":
+        return {"items": [{"id": "s1", "name": "Biscuits", "unit": "biscuits", "par": {str(d): 150 for d in range(7)}, "prepDays": [], "onHand": 100, "countedAt": FIXED_MS, "needsCount": False}], "switches": {"sales": True, "tossed": True, "ingredients": True},
+                "today": {"date": DEMO_DAY.isoformat(), "needs": [{"name": "Biscuits", "need": 50, "unit": "biscuits", "batches": 1}]}, "tomorrow": {"date": DEMO_DAY.isoformat(), "needs": []}, "prepDay": DEMO_DAY.isoformat(), "batches": [], "comps": []}
+    if a == "stockVariance":
+        return {"rows": [{"kind": "prepped", "name": "Biscuits", "unit": "biscuits", "units": -6, "dollars": -4.42}], "missing": -4.42, "unmatched": []}
     if a == "clockBoard": return {"now": FIXED_MS, "period": {"from": DEMO_DAY.isoformat(), "to": DEMO_DAY.isoformat()}, "punches": [], "onNow": [], "team": []}
     return {}
 
