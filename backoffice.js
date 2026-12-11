@@ -142,7 +142,7 @@ export function showBO(){
   <div class="sec">Sales &amp; Money</div><p class="mut small" style="margin:-4px 0 8px">What came in, what went out.</p>
   <div class="grid"><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bosales">Other sales</button><button class="tile" data-go="bopay">Payroll</button></div>
   <div class="sec">Customers</div><p class="mut small" style="margin:-4px 0 8px">Who buys from us and how it went.</p>
-  <div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button><button class="tile" data-go="bopop">Pop-up Profit</button><button class="tile" data-go="bowhole">Wholesale Prices</button><button class="tile" data-go="bofb">Customer Feedback</button></div>
+  <div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button><button class="tile" data-go="bopop">Pop-up Profit</button><button class="tile" data-go="bowhole">Wholesale Prices</button><button class="tile" data-go="bowsacct">Wholesale Accounts</button><button class="tile" data-go="bofb">Customer Feedback</button></div>
   <div class="sec">Reports &amp; Settings</div>
   <div class="grid"><button class="tile" data-go="bodefs">How numbers work</button></div>
   ${S.role==='owner'?`<details class="add" id="rep"><summary>✉️ Owner emails (nightly + Monday)</summary><div>
@@ -490,10 +490,10 @@ export function showRecipeCosts(){
 // Plain biscuits (from the biscuit batch recipe) and the breakfast sandwiches (menu recipes), costed from real invoice prices.
 // Suggested = 3× what it costs to make (ingredients + packaging), rounded up to the next 25¢. Lowest = 2×.
 export function showWholesale(){
-  setView(STYLE+topbar('Wholesale Prices','bo')+`<p class="mut small">What each item costs you to make, from your recipes and latest invoice prices. Type your wholesale price and you'll see what you make on each one. Private: only owners and managers see this page.</p>
+  setView(STYLE+topbar('Wholesale Prices','bo')+`<button class="btn ghost sm full" data-go="bowsacct" style="margin:0 0 8px">Wholesale accounts &amp; order links</button><p class="mut small">Prices you type here are for orders up to 250 pieces. Each 200 more takes $0.75 off, but never below the lowest price. What each item costs you to make, from your recipes and latest invoice prices. Type your wholesale price and you'll see what you make on each one. Private: only owners and managers see this page.</p>
   <div class="card"><label class="small"><b>Packaging per item</b> <span class="mut">(box, wrap, label; leave 0 if they bring their own)</span><input id="wpack" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label></div>
   <div id="wl"><p class="mut">Loading…</p></div>`);
-  let prods=[],recs=[],set={prices:{},pack:0},saveT=null;
+  let prods=[],recs=[],set={prices:{},pack:0,lows:{}},saveT=null,loaded=false;
   const up=n=>Math.ceil(n*4-1e-9)/4;
   const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>setDoc(doc(db,'boWholesale','settings'),{...set,by:S.me||'',at:serverTimestamp()}).catch(e=>alert('Couldn\'t save: '+e.message)),600);};
   const rows=()=>{
@@ -504,6 +504,8 @@ export function showWholesale(){
   };
   const draw=()=>{
     const pk=Number(set.pack)||0,list=rows();
+    // Keep the "lowest we'd go" prices saved: wholesale order links never price below them.
+    if(loaded&&prods.length&&recs.length){const lows={};list.forEach(r=>{if(!r.missing)lows[r.key]=up((r.cost+pk)*2);});if(JSON.stringify(lows)!==JSON.stringify(set.lows||{})){set.lows=lows;save();}}
     if(document.activeElement!==$('#wpack'))$('#wpack').value=pk?pk.toFixed(2):'';
     $('#wl').innerHTML=list.length?list.map(r=>{const all=r.cost+pk,sug=up(all*3),low=up(all*2),p=Number(set.prices[r.key])||0,profit=p-all;
       return `<div class="card"><div class="ih"><b>${esc(r.name)}</b><span class="mut small">${esc(r.sub)}</span></div>
@@ -520,8 +522,44 @@ export function showWholesale(){
     clearTimeout(draw.t);draw.t=setTimeout(()=>{const f=document.activeElement&&document.activeElement.dataset.wp;draw();if(f){const el=document.querySelector(`[data-wp="${f}"]`);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l);}catch(_){}}}},900);};
   watchProducts(l=>{prods=l;draw();});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live).sort(byName);draw();}));
-  getDoc(doc(db,'boWholesale','settings')).then(s=>{if(s.exists()){const d=s.data();set={prices:d.prices||{},pack:Number(d.pack)||0};draw();}}).catch(()=>{});
+  getDoc(doc(db,'boWholesale','settings')).then(s=>{if(s.exists()){const d=s.data();set={prices:d.prices||{},pack:Number(d.pack)||0,lows:d.lows||{}};}loaded=true;draw();}).catch(()=>{});
 }
+
+// ---------- Wholesale accounts ----------
+// Each approved business gets a private order link. Their prices show only inside it.
+export function showWsAccounts(){
+  setView(STYLE+topbar('Wholesale Accounts','bo')+`<p class="mut small">Add a business once you've agreed to sell to them. They get their own private order link: their prices, address and last order are saved, and they pay by card when they order. Paid orders show up on the calendar and send you an alert.</p>
+  <button class="btn full" id="wsNew">+ Add a wholesale account</button><div id="wsl"><p class="mut">Loading…</p></div>`);
+  const form=(a={})=>{const w=overlayBox(`<h3 style="margin:0 0 10px">${a.id?'Edit account':'New wholesale account'}</h3>
+    <label class="small">Business name<input id="wb" value="${esc(a.business||'')}"></label>
+    <label class="small">Contact name<input id="wc" value="${esc(a.contact||'')}"></label>
+    <label class="small">Phone<input id="wp" inputmode="tel" value="${esc(a.phone||'')}"></label>
+    <label class="small">Email<input id="we" inputmode="email" value="${esc(a.email||'')}"></label>
+    <label class="small">Delivery address <span class="mut">(optional)</span><input id="wa" value="${esc(a.address||'')}"></label>
+    ${a.id?`<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="wact" ${a.active!==false?'checked':''} style="width:auto"> Link is active</label>`:''}
+    <div class="two" style="margin-top:12px"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="wsave">Save</button></div>`);
+    w.querySelector('#wsave').onclick=async e=>{e.target.disabled=true;try{await growthApi('wsAdmin',{op:'save',id:a.id,business:w.querySelector('#wb').value,contact:w.querySelector('#wc').value,phone:w.querySelector('#wp').value,email:w.querySelector('#we').value,address:w.querySelector('#wa').value,active:a.id?w.querySelector('#wact').checked:true});w.remove();load();}catch(err){alert(err.message);e.target.disabled=false;}};};
+  let accts=[];
+  const load=async()=>{try{const r=await growthApi('wsAdmin',{op:'list'});accts=r.accounts;
+    $('#wsl').innerHTML=(r.hasPrices?'':`<div class="card warn small">Set your prices first in <a data-go="bowhole" href="#">Wholesale Prices</a>. Order links show only the items you've priced.</div>`)
+      +(accts.length?accts.map((a,i)=>`<div class="card" style="${a.active?'':'opacity:.55'}"><div class="ih"><b>${esc(a.business)}</b><span class="mut small">${a.orders?`${a.orders} order${a.orders>1?'s':''} · ${money(a.spent)}`:'no orders yet'}</span></div>
+        <div class="mut small">${esc([a.contact,a.phone,a.email].filter(Boolean).join(' · '))}${a.active?'':' · link turned off'}</div>
+        <div class="two" style="margin-top:10px"><button class="btn" data-share="${i}">Send order link</button><button class="btn ghost" data-edit="${i}">Edit</button></div></div>`).join('')
+        :'<p class="mut center">No wholesale accounts yet.</p>')
+      +(r.orders.length?`<div class="sec">Recent paid orders</div><div class="card"><table class="bo-t">${r.orders.map(o=>`<tr><td><b>${esc(o.business)}</b><div class="mut small">${esc(o.label||o.date)} · ${o.method==='delivery'?'Delivery':'Pickup'}</div></td><td class="r">${o.pieces} pcs<div class="mut small">${money(o.total)}</div></td></tr>`).join('')}</table></div>`:'');
+  }catch(e){$('#wsl').innerHTML=`<p class="warn">${esc(e.message)}</p>`;}};
+  $('#wsNew').onclick=()=>form();
+  $('#wsl').onclick=async e=>{const s=e.target.closest('[data-share]'),ed=e.target.closest('[data-edit]');
+    if(ed)return form(accts[ed.dataset.edit]);
+    if(s){const a=accts[s.dataset.share];const text=`Here's your private Buttermilk Biscuit Lab wholesale order link. Order anytime, at least 48 hours ahead, and pay right on the page: ${a.link}`;
+      // Joe sends it himself from his phone's share sheet (nothing goes out automatically).
+      try{if(navigator.share){await navigator.share({title:'BBL wholesale order link',text});return;}}catch(_){return;}
+      try{await navigator.clipboard.writeText(text);alert('Link copied. Paste it in a text or email to '+a.business+'.');}catch(_){prompt('Copy this link:',a.link);}}};
+  load();
+}
+function overlayBox(html){const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center';
+  w.innerHTML=`<div class="card" style="width:min(520px,100%);max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;margin:0">${html}</div>`;
+  w.onclick=e=>{if(e.target===w||e.target.closest('[data-close]'))w.remove();};document.body.appendChild(w);return w;}
 
 export function showRecipeForm(id){
   let batch=id==='new-batch';if(batch)id=null;

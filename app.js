@@ -43,7 +43,7 @@ import {showPrepPlan} from './prepplan.js?v=20261210a';
 import {showPrepCount} from './prepcount.js?v=20261210a';
 import {mountQuickBar,hideQuickBar} from './quickbar.js';
 import {watchAlerts} from './alerts.js';
-import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showWholesale,showRecipeForm,showCount,showPL,showNumbersHelp} from './backoffice.js?v=20261210a';
+import {showOrderGuide,showCateringCustomers,showPopupProfit,showFeedback,showBO,showInvoices,showInvoiceForm,showProducts,showRecipeCosts,showWholesale,showWsAccounts,showRecipeForm,showCount,showPL,showNumbersHelp} from './backoffice.js?v=20261210a';
 
 const cur={v:'who'};
 
@@ -52,7 +52,7 @@ function renderBar(){
 }
 
 // Page access by role (set by owners on the Team screen). Owners see everything.
-const PAGE_OF={frroad:'franchise',frstores:'franchise',frstore:'franchise',frroy:'franchise',frstd:'franchise',frvisit:'franchise',fropen:'franchise',frleads:'franchise',frlead:'franchise',frman:'franchise',frcal:'franchise',station:'clock',parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealprep',mpparhist:'mealprep',load:'events',popload:'events',poptemplate:'events',bo:'backoffice',boinv:'backoffice',boinvnew:'backoffice',boprod:'backoffice',bodefs:'backoffice',bopay:'backoffice',bobills:'backoffice',bosales:'backoffice',bostmt:'backoffice',borec:'backoffice',borecedit:'backoffice',bocount:'backoffice',bopl:'backoffice',boforecast:'backoffice',boorder:'backoffice',bocater:'backoffice',boquote:'backoffice',bopop:'backoffice',bowhole:'backoffice',bofb:'backoffice',boardset:'website',prepitems:'labels',prepcount:'prep',par:'prep',parhist:'prep'};
+const PAGE_OF={frroad:'franchise',frstores:'franchise',frstore:'franchise',frroy:'franchise',frstd:'franchise',frvisit:'franchise',fropen:'franchise',frleads:'franchise',frlead:'franchise',frman:'franchise',frcal:'franchise',station:'clock',parhist:'par',mpmenu:'mealprep',mprecipes:'mealprep',mppar:'mealprep',mpparhist:'mealprep',load:'events',popload:'events',poptemplate:'events',bo:'backoffice',boinv:'backoffice',boinvnew:'backoffice',boprod:'backoffice',bodefs:'backoffice',bopay:'backoffice',bobills:'backoffice',bosales:'backoffice',bostmt:'backoffice',borec:'backoffice',borecedit:'backoffice',bocount:'backoffice',bopl:'backoffice',boforecast:'backoffice',boorder:'backoffice',bocater:'backoffice',boquote:'backoffice',bopop:'backoffice',bowhole:'backoffice',bowsacct:'backoffice',bofb:'backoffice',boardset:'website',prepitems:'labels',prepcount:'prep',par:'prep',parhist:'prep'};
 const MANAGER_ONLY=['prepplan','people','backoffice','website','appspecials','marketing','inbox'];
 const OWNER_ONLY=['franchise','ownercal','aiteam','mycard'];
 export const canSee=p=>S.role==='owner'||!OWNER_ONLY.includes(p)&&((S.access&&S.access[p])||(MANAGER_ONLY.includes(p)?['manager']:['manager','staff'])).includes(S.role);
@@ -121,7 +121,7 @@ function go(v,arg,title){
     },
     prepplan:showPrepPlan,prepcount:()=>showPrepCount(seePage,arg),inventory:()=>showPrepCount(seePage,arg),
     chat:showChat,needs:showNeeds,events:showEvents,mode:showMode,
-    backoffice:showBO,bo:showBO,boinv:showInvoices,boinvnew:()=>showInvoiceForm(arg),boprod:showProducts,borec:showRecipeCosts,bowhole:showWholesale,bopay:showPayroll,bobills:showBills,bosales:showOtherSales,bostmt:showStatement,bodefs:showNumbersHelp,borecedit:()=>showRecipeForm(arg),bocount:()=>showPrepCount(seePage,'ingredients'),bopl:showPL,boorder:showOrderGuide,bocater:showCateringCustomers,boquote:showQuotes,bopop:showPopupProfit,bofb:showFeedback,boforecast:showForecast,labels:showLabels,prepitems:showPrepItems,loyalty:showLoyalty,eightysix:showEightySix,temps:showTemps,handoff:showHandoff,website:showWebsite,boardset:showBoardSettings,gifts:showGifts,training:showTraining,alerts:showPhoneAlerts,
+    backoffice:showBO,bo:showBO,boinv:showInvoices,boinvnew:()=>showInvoiceForm(arg),boprod:showProducts,borec:showRecipeCosts,bowhole:showWholesale,bowsacct:showWsAccounts,bopay:showPayroll,bobills:showBills,bosales:showOtherSales,bostmt:showStatement,bodefs:showNumbersHelp,borecedit:()=>showRecipeForm(arg),bocount:()=>showPrepCount(seePage,'ingredients'),bopl:showPL,boorder:showOrderGuide,bocater:showCateringCustomers,boquote:showQuotes,bopop:showPopupProfit,bofb:showFeedback,boforecast:showForecast,labels:showLabels,prepitems:showPrepItems,loyalty:showLoyalty,eightysix:showEightySix,temps:showTemps,handoff:showHandoff,website:showWebsite,boardset:showBoardSettings,gifts:showGifts,training:showTraining,alerts:showPhoneAlerts,
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
     popload:()=>showPopLoad(arg,title),
     poptemplate:()=>showList(TEMPLATE,'Pop-up Load Out Template',{key:'template',back:'events',ph:'Add an item every pop-up needs',note:'Every pop-up gets these items on its Load Out Sheet. Mark items "Not needed" on a single pop-up instead of removing them here.'})
