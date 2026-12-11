@@ -490,7 +490,7 @@ export function showRecipeCosts(){
 // Plain biscuits (from the biscuit batch recipe) and the breakfast sandwiches (menu recipes), costed from real invoice prices.
 // Suggested = 3× what it costs to make (ingredients + packaging), rounded up to the next 25¢. Lowest = 2×.
 export function showWholesale(){
-  setView(STYLE+topbar('Wholesale Prices','bo')+`<button class="btn ghost sm full" data-go="bowsacct" style="margin:0 0 8px">Wholesale accounts &amp; order links</button><p class="mut small">Prices you type here are for orders up to 250 pieces. Each 200 more takes $0.75 off, but never below the lowest price. What each item costs you to make, from your recipes and latest invoice prices. Type your wholesale price and you'll see what you make on each one. Private: only owners and managers see this page.</p>
+  setView(STYLE+topbar('Wholesale Prices','bo')+`<button class="btn ghost sm full" data-go="bowsacct" style="margin:0 0 8px">Wholesale accounts &amp; order links</button><p class="mut small">Prices you type here are for orders up to 250 pieces. 251–450 pieces: $0.75 off each. 451 and up: $1.50 off each (the most it ever drops). What each item costs you to make, from your recipes and latest invoice prices. Type your wholesale price and you'll see what you make on each one. Private: only owners and managers see this page.</p>
   <div class="card"><label class="small"><b>Packaging per item</b> <span class="mut">(box, wrap, label; leave 0 if they bring their own)</span><input id="wpack" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label></div>
   <div id="wl"><p class="mut">Loading…</p></div>`);
   let prods=[],recs=[],set={prices:{},pack:0,lows:{}},saveT=null,loaded=false;

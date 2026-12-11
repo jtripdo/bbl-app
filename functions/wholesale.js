@@ -1,7 +1,7 @@
 // Wholesale ordering. Each approved business gets a private link (wholesale-order.html?k=TOKEN).
 // The link shows their prices, remembers their address and last order, and pays on Square checkout.
 // Prices come from Back Office → Wholesale Prices (boWholesale/settings). Tiers: the typed price is for
-// orders up to 250 pieces; it drops $0.75 for each 200 pieces beyond that, never below the "lowest" price.
+// orders up to 250 pieces; it drops $0.75 for each 200 pieces beyond that, at most $1.50 off.
 const crypto = require("crypto");
 const { getFirestore } = require("firebase-admin/firestore");
 const { square } = require("./square");
@@ -13,7 +13,7 @@ const TZ = "{{brand.timezone}}";
 const SITE = "https://{{brand.site}}";
 const SOURCE = "BBL Wholesale";
 const MIN_PIECES = 100, LEAD_HOURS = 48, MAX_DAYS = 120;
-const TIER_BASE = 250, TIER_STEP = 200, TIER_DROP = 0.75;
+const TIER_BASE = 250, TIER_STEP = 200, TIER_DROP = 0.75, MAX_OFF = 1.5; // never more than $1.50 off
 const MAX_QTY = 5000;
 
 class WsError extends Error {}
@@ -45,8 +45,8 @@ async function catalog() {
 // Price each piece at for an order of `pieces` total.
 function tierPrice(item, pieces) {
   const steps = pieces > TIER_BASE ? Math.ceil((pieces - TIER_BASE) / TIER_STEP) : 0;
-  const floor = Math.max(item.low > 0 ? item.low : item.price * 0.5, 0.25);
-  return Math.max(floor, Math.round((item.price - steps * TIER_DROP) * 100) / 100);
+  const off = Math.min(steps * TIER_DROP, MAX_OFF);
+  return Math.max(0.25, Math.round((item.price - off) * 100) / 100);
 }
 function tiersFor(item) {
   const rows = [];
