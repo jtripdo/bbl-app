@@ -46,7 +46,8 @@ async function catalog() {
 function tierPrice(item, pieces) {
   const steps = pieces > TIER_BASE ? Math.ceil((pieces - TIER_BASE) / TIER_STEP) : 0;
   const off = Math.min(steps * TIER_DROP, MAX_OFF);
-  return Math.max(0.25, Math.round((item.price - off) * 100) / 100);
+  const floor = item.key === "biscuit" ? Math.min(1, item.price) : 0.25; // plain biscuits never under $1.00
+  return Math.max(floor, Math.round((item.price - off) * 100) / 100);
 }
 function tiersFor(item) {
   const rows = [];
