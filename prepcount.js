@@ -13,9 +13,12 @@ const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const ORDER = [1,2,3,4,5,6,0];
 const ago = ms => ms ? new Date(ms).toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}) : '';
 
-export function showPrepCount(canSee = () => false){
+export function showPrepCount(canSee = () => false, startTab = 'prepped'){
   const shelfOk = canSee('backoffice');
-  setView(topbar('Count On Hand') + `<style>
+  setView(topbar('Inventory') + `<style>
+    .iv-tabs{display:flex;gap:6px;margin:0 0 12px}.iv-tabs button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line,#3A3128);background:var(--card,#1F1A14);color:inherit;font:inherit;font-weight:700}
+    .iv-tabs button.on{background:var(--acc,#E2A24B);color:#12110f;border-color:transparent}
+    .iv-c input{width:64px}.iv-flag{color:#ef8a6f;font-weight:700}
     .ct-t{width:100%;border-collapse:collapse}.ct-t td,.ct-t th{padding:6px 4px;border-top:1px solid var(--line,#3A3128);text-align:left;vertical-align:middle}
     .ct-t th{font-size:12px;opacity:.7;font-weight:600}.ct-t .r{text-align:right;white-space:nowrap}
     .ct-t input{width:78px}.ct-steps{display:flex;gap:6px;margin:2px 0 12px;font-size:13px}
@@ -25,13 +28,18 @@ export function showPrepCount(canSee = () => false){
     .ct-item{border-top:1px solid var(--line,#3A3128);padding:8px 0}
   </style>
   <div class="ct-steps"><span class="on">1. Count</span><span>2. Prep sheet</span>${canSee('boorder') ? '<span>3. Order</span>' : ''}</div>
+  <div class="iv-tabs"><button data-tab="prepped">Prepped</button><button data-tab="ingredients">Ingredients</button></div>
   <div id="ctBody"><p class="mut">Loading…</p></div>`);
+  let tab = startTab === 'ingredients' ? 'ingredients' : 'prepped', ing = null, ingVals = {}, varc = null;
 
   let r = null, prods = [], shelf = {}, vals = {}, toss = {}, why = '', sug = null, open = null;
   const box = () => $('#ctBody');
 
   function draw(){
-    const el = box(); if (!el || !r) return;
+    const el = box(); if (!el) return;
+    document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    if (tab === 'ingredients') return drawIng();
+    if (!r) return;
     const unset = r.items.filter(i => i.onHand == null);
     const dayWord = d => d === today() ? 'Today' : 'Tomorrow';
     // What the prep sheet says right now (it updates when you save).
@@ -39,7 +47,7 @@ export function showPrepCount(canSee = () => false){
     const preview = `<div class="card small" style="margin-bottom:10px"><b>${dayWord(show.date)}'s prep sheet</b>
       ${show.needs.length ? `<ul style="margin:6px 0 0;padding-left:18px">${show.needs.map(n => `<li>${esc(n.name)}: make <b>${n.need} ${esc(n.unit)}</b>${n.batches ? ` (${n.batches} batch${n.batches > 1 ? 'es' : ''})` : ''}${n.catering ? ` <span class="mut">· ${n.catering} for catering</span>` : ''}</li>`).join('')}</ul>` : `<div class="mut">${show.unset.length ? 'Count on hand first, then it can work out what to make.' : 'Nothing needed. Everything is at par.'}</div>`}
       <div class="mut" style="margin-top:6px">Par for the day minus what's on hand. Only what's needed shows.</div></div>`;
-    const rows = r.items.map(i => `<tr><td><b>${esc(i.name)}</b><div class="small mut">${i.onHand == null ? '<span class="warn">Not counted yet</span>' : `Have <b>${i.onHand}</b> ${esc(i.unit)}${i.countedAt ? ' · counted ' + esc(ago(i.countedAt)) : i.onHandAt ? ' · ' + esc(ago(i.onHandAt)) : ''}`}</div></td>
+    const rows = r.items.map(i => `<tr><td><b>${esc(i.name)}</b><div class="small mut">${i.onHand == null ? '<span class="warn">Not counted yet</span>' : `${i.needsCount ? '<span class="iv-flag">Needs a count</span> · ' : ''}Have <b>${i.onHand}</b> ${esc(i.unit)}${i.par && i.par[new Date().getDay()] ? ` · par ${i.par[new Date().getDay()]}` : ''}${i.countedAt ? ' · counted ' + esc(ago(i.countedAt)) : i.onHandAt ? ' · ' + esc(ago(i.onHandAt)) : ''}`}</div></td>
       <td class="r"><input type="number" inputmode="decimal" min="0" step="any" data-c="${i.id}" value="${esc(vals[i.id] ?? '')}" placeholder="${i.onHand == null ? '?' : i.onHand}"></td>
       <td class="r"><input type="number" inputmode="decimal" min="0" step="any" data-t="${i.id}" value="${esc(toss[i.id] ?? '')}" placeholder="0"></td></tr>`).join('');
     const items = `<div class="sec">Prepped items</div><div class="card">
@@ -53,11 +61,40 @@ export function showPrepCount(canSee = () => false){
       ${prods.length ? Object.keys(cats).sort().map(c => `<div class="small mut" style="margin-top:10px"><b>${esc(c.toUpperCase())}</b></div><table class="ct-t">${cats[c].map(p => `<tr><td>${esc(p.name)}${p.par ? `<div class="small mut">par ${p.par} ${esc(p.unit || '')}</div>` : ''}</td><td class="r"><input data-s="${p.id}" inputmode="decimal" placeholder="${esc(p.unit || 'qty')}" value="${esc(shelf[p.id] ?? '')}"></td></tr>`).join('')}</table>`).join('')
         : '<p class="mut small">No products yet. They\'re added when you enter invoices in Back Office.</p>'}
       <p class="small mut">Blank counts as zero for anything on the order guide${r.switches.ingredients ? '. Between counts, invoices add and prep takes away' : ''}. <button class="link" data-go="bocount">Past shelf counts and value</button></p></details>` : '';
-    el.innerHTML = preview + items + shelfHtml
+    el.innerHTML = (isMgr() ? varianceHtml() : '') + preview + items
       + `<button class="btn full" id="pcGo" style="margin-top:12px">Save</button><p id="pcMsg" class="small" style="margin:6px 0 0"></p>
       <p class="small"><button class="link" data-go="parhist">Past counts</button></p>`
       + (isMgr() ? setupHtml() : '') + (S.role === 'owner' ? switchesHtml() : '');
     const w = $('#pcWhy'); if (w) w.value = why;
+  }
+
+  // ---------- Ingredients tab: running stock everyone can count (in the way we buy it) ----------
+  const fmt = n => Math.round(n * 100) / 100;
+  const inPk = (i, q) => i.pack ? `${fmt(q / i.pack.qty)} ${esc(i.pack.name)}${q / i.pack.qty === 1 ? '' : 's'} <span class="mut">(${fmt(q)} ${esc(i.unit)})</span>` : `${fmt(q)} ${esc(i.unit)}`;
+  function drawIng(){
+    const el = box();
+    if (!ing) { el.innerHTML = '<p class="mut">Loading…</p>'; growthApi('stockIngState').then(x => { ing = x; draw(); }).catch(e => { el.innerHTML = `<p class="bad">${esc(e.message)}</p>`; }); return; }
+    const cats = {}; ing.items.forEach(i => (cats[i.category || 'Other'] = cats[i.category || 'Other'] || []).push(i));
+    const row = i => `<tr><td><b>${esc(i.name)}</b><div class="small mut">${i.needsCount ? '<span class="iv-flag">Needs a count</span> · ' : ''}Have ${inPk(i, i.onHand)}${i.par ? ` · par ${inPk(i, i.par)}` : ''}${i.prepNeed ? ` · prep needs ${inPk(i, i.prepNeed)}` : ''}${i.lastCount ? ` · counted ${esc(i.lastCount.date.slice(5).replace('-', '/'))}` : ''} <button class="link small" data-ih="${i.id}">history</button></div><div class="small" id="ih_${i.id}"></div></td>
+      <td class="r iv-c">${i.pack ? `<input type="number" inputmode="decimal" min="0" step="any" data-ip="${i.id}" placeholder="${esc(i.pack.name)}s" value="${esc((ingVals[i.id] || {}).packs ?? '')}"><div class="small mut">+ <input type="number" inputmode="decimal" min="0" step="any" data-il="${i.id}" placeholder="${esc(i.unit)}" value="${esc((ingVals[i.id] || {}).loose ?? '')}" style="width:52px"></div>` : `<input type="number" inputmode="decimal" min="0" step="any" data-il="${i.id}" placeholder="${esc(i.unit || 'qty')}" value="${esc((ingVals[i.id] || {}).loose ?? '')}">`}</td></tr>`;
+    el.innerHTML = `<p class="small mut" style="margin-top:0">${ing.running ? `Running count: last count${ing.countDate ? ' ' + esc(ing.countDate.slice(5).replace('-', '/')) : ''}, plus invoices, minus prep, sales and tossed since.` : 'Count everything once to start. After that it keeps itself current.'} Count in the way you buy it (cases, bags) plus any loose. Leave blank what you didn't count.</p>
+      ${Object.keys(cats).sort().map(c => `<div class="sec">${esc(c)}</div><div class="card"><table class="ct-t"><tr><th></th><th class="r">Count</th></tr>${cats[c].map(row).join('')}</table></div>`).join('') || '<p class="mut">No ingredients yet. They\'re added when invoices are entered.</p>'}
+      <button class="btn full" id="ivGo" style="margin-top:12px">Save count</button><p id="ivMsg" class="small" style="margin:6px 0 0"></p>
+      <details class="card" style="margin-top:12px"><summary><b>Toss an ingredient</b> <span class="small mut">(goes on the waste sheet)</span></summary>
+        <select id="itP" style="width:100%;margin:8px 0">${ing.items.map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select>
+        <div style="display:flex;gap:8px"><input id="itQ" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount" style="flex:1"><select id="itU" style="flex:1"></select></div>
+        <select id="itW" style="width:100%;margin:8px 0"><option value="">Why?</option><option>Past use-by date</option><option>Spoiled</option><option>Dropped or damaged</option><option>Other</option></select>
+        <button class="btn ghost sm full" id="itGo">Toss it</button><p id="itMsg" class="small"></p></details>`;
+    const sync = () => { const i = ing.items.find(x => x.id === $('#itP').value); $('#itU').innerHTML = (i && i.pack ? `<option value="packs">${esc(i.pack.name)}s</option>` : '') + `<option value="loose">${esc((i && i.unit) || 'units')}</option>`; };
+    sync(); $('#itP').onchange = sync;
+  }
+  function varianceHtml(){
+    if (!varc) { varc = 'loading'; growthApi('stockVariance').then(v => { varc = v; draw(); }).catch(() => { varc = {rows: []}; }); return ''; }
+    if (varc === 'loading' || !varc.rows) return '';
+    const rows = varc.rows.filter(x => x.units);
+    return `<details class="card" style="margin-bottom:10px"><summary><b>This week: expected vs counted</b> <span class="small ${varc.missing < 0 ? 'bad' : 'mut'}">${rows.length ? (varc.missing < 0 ? '$' + Math.abs(varc.missing).toFixed(2) + ' missing' : 'no losses') : 'no counts yet'}</span></summary>
+      ${rows.length ? `<table class="ct-t"><tr><th></th><th class="r">Off by</th><th class="r">$</th></tr>${rows.map(x => `<tr><td>${esc(x.name)}<div class="small mut">${x.kind}</div></td><td class="r">${x.units > 0 ? '+' : ''}${x.units} ${esc(x.unit)}</td><td class="r ${x.dollars < 0 ? 'bad' : ''}">${x.dollars < 0 ? '−' : '+'}$${Math.abs(x.dollars).toFixed(2)}</td></tr>`).join('')}</table><p class="small mut">Minus = less on the shelf than the app expected (waste not logged, over-portioning, mistakes).</p>` : '<p class="small mut">Counts from the last 7 days show here.</p>'}
+      ${(varc.unmatched || []).length ? `<p class="small"><span class="warn">These Square items have no recipe, so they're counted the simple way:</span> ${varc.unmatched.map(esc).join(', ')}. <button class="link" data-go="borec">Link recipes</button></p>` : ''}</details>`;
   }
 
   // ---------- Managers: set up each prepped item ----------
@@ -105,7 +142,8 @@ export function showPrepCount(canSee = () => false){
   }));
 
   const el = box();
-  el.addEventListener('input', e => { const t = e.target; if (t.dataset.c) vals[t.dataset.c] = t.value; if (t.dataset.t) toss[t.dataset.t] = t.value; if (t.dataset.s) shelf[t.dataset.s] = t.value; });
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+  el.addEventListener('input', e => { const t = e.target; if (t.dataset.ip) (ingVals[t.dataset.ip] = ingVals[t.dataset.ip] || {}).packs = t.value; if (t.dataset.il) (ingVals[t.dataset.il] = ingVals[t.dataset.il] || {}).loose = t.value; if (t.dataset.c) vals[t.dataset.c] = t.value; if (t.dataset.t) toss[t.dataset.t] = t.value; if (t.dataset.s) shelf[t.dataset.s] = t.value; });
   el.addEventListener('change', async e => {
     const t = e.target;
     if (t.id === 'pcWhy') why = t.value;
@@ -118,6 +156,29 @@ export function showPrepCount(canSee = () => false){
   el.addEventListener('click', async e => {
     const t = e.target;
     if (t.id === 'pcGo') return save(t);
+    if (t.id === 'ivGo') {
+      const counts = {}; Object.entries(ingVals).forEach(([k, v]) => { if (String(v.packs ?? '').trim() !== '' || String(v.loose ?? '').trim() !== '') counts[k] = {packs: num(v.packs || 0), loose: num(v.loose || 0)}; });
+      const m = $('#ivMsg'); if (!Object.keys(counts).length) { m.innerHTML = '<span class="bad">Type at least one count.</span>'; return; }
+      t.disabled = true; t.textContent = 'Saving…';
+      try { const x = await growthApi('stockIngCount', {counts}); ingVals = {}; ing = null; varc = null; draw(); const mm = $('#ivMsg'); if (mm) mm.innerHTML = `<span class="good">✓ Saved ${x.counted} count${x.counted > 1 ? 's' : ''}. The order guide is updated.</span>`; }
+      catch(x){ m.innerHTML = `<span class="bad">${esc(x.message)}</span>`; t.disabled = false; t.textContent = 'Save count'; }
+      return;
+    }
+    if (t.id === 'itGo') {
+      const q = num($('#itQ').value), u = $('#itU').value, m = $('#itMsg');
+      if (!q) { m.innerHTML = '<span class="bad">Type how much.</span>'; return; }
+      if (!$('#itW').value) { m.innerHTML = '<span class="bad">Pick why.</span>'; return; }
+      t.disabled = true;
+      try { await growthApi('stockIngToss', {productId: $('#itP').value, packs: u === 'packs' ? q : 0, loose: u === 'loose' ? q : 0, reason: $('#itW').value}); ing = null; draw(); }
+      catch(x){ m.innerHTML = `<span class="bad">${esc(x.message)}</span>`; t.disabled = false; }
+      return;
+    }
+    if (t.dataset.ih) {
+      const h = document.getElementById('ih_' + t.dataset.ih); if (!h) return; h.textContent = 'Loading…';
+      try { const m = (await growthApi('stockIngHistory', {productId: t.dataset.ih})).moves; h.innerHTML = m.length ? m.map(x => `<div class="hl">${esc(x.date.slice(5).replace('-', '/'))} · ${esc(x.label)}${x.kind !== 'count' && x.kind !== 'bought' ? ` (${x.qty > 0 ? '+' : ''}${fmt(x.qty)})` : ''} <span class="mut">${esc(x.by || '')}</span></div>`).join('') : '<span class="mut">No changes yet.</span>'; }
+      catch(x){ h.innerHTML = `<span class="bad">${esc(x.message)}</span>`; }
+      return;
+    }
     const f = t.closest('[data-f]');
     if (t.dataset.usesug && f) { const s = sug[t.dataset.usesug] || {}; f.querySelectorAll('[data-par]').forEach(i => i.value = s[i.dataset.par] || 0); f.dataset.fromForecast = '1'; return; }
     if (t.dataset.save && f) {
@@ -133,7 +194,7 @@ export function showPrepCount(canSee = () => false){
     if (t.dataset.rm) { if (!confirm('Remove this item? It comes off the count and the prep sheet.')) return; try { await growthApi('stockItemRemove', {id: t.dataset.rm}); open = null; await load(); } catch(x){ alert(x.message); } return; }
     if (t.dataset.hist) {
       const h = document.getElementById('hist_' + t.dataset.hist); if (!h) return; h.textContent = 'Loading…';
-      const W = {count:'Counted', made:'Made', sold:'Sold', tossed:'Tossed'};
+      const W = {count:'Counted', made:'Made', sold:'Sold', returned:'Refund', tossed:'Tossed'};
       try { const m = (await growthApi('stockHistory', {id: t.dataset.hist})).moves; h.innerHTML = m.length ? m.map(x => `<div class="hl">${esc(ago(x.atMs))} · ${W[x.kind] || esc(x.kind)} ${x.qty > 0 ? '+' : ''}${x.qty} → <b>${x.after}</b> <span class="mut">${esc(x.by || '')}</span></div>`).join('') : '<span class="mut">No changes yet.</span>'; }
       catch(x){ h.innerHTML = `<span class="bad">${esc(x.message)}</span>`; }
     }
