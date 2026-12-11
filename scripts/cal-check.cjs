@@ -1,15 +1,14 @@
-// Read-only: who are the owners on Our Calendars, and can the server find them by email? Writes nothing.
+// Read-only: did the Swell tasting move from Events to Our Calendars? Writes nothing.
 const admin = require("firebase-admin");
 admin.initializeApp({ projectId: process.env.PROJECT_ID });
 const db = admin.firestore();
 (async () => {
-  const p = await db.collection("ownerCalPeople").get();
-  p.docs.forEach((d) => console.log("person", d.id, d.data().name));
-  const s = await db.collection("staff").where("role", "==", "owner").get();
-  s.docs.forEach((d) => { const x = d.data(); console.log("owner staff", d.id, x.name, Object.keys(x).filter((k) => /mail/i.test(k)).map((k) => k + "=" + String(x[k]).replace(/^(.).*@/, "$1…@")).join(",")); });
-  for (const e of ["joe@welovebbl.com", "noel@welovebbl.com"]) {
-    try { const u = await admin.auth().getUserByEmail(e); console.log("auth", e.split("@")[0], u.uid); } catch (x) { console.log("auth", e.split("@")[0], "ERR", x.code || x.message); }
-  }
-  const c = await db.collection("ownerCal").limit(3).get();
-  c.docs.forEach((d) => console.log("cal keys", Object.keys(d.data()).join(",")));
+  const s = await db.collection("settings").doc("eventsInbound").get();
+  console.log("eventsInbound:", JSON.stringify(s.data()).slice(0, 600));
+  const id = "mail_0de6dea15e1fa47121cb";
+  console.log("on Events:", (await db.collection("events").doc(id).get()).exists);
+  const c = await db.collection("ownerCal").doc(id).get();
+  if (!c.exists) return console.log("on Our Calendars: missing");
+  const x = c.data();
+  console.log("on Our Calendars:", JSON.stringify({ title: x.title, date: x.date, start: x.start, who: x.who, location: x.location, emailOk: /^https:\/\/mail\.google\.com\//.test(x.emailLink || ""), noteLen: (x.note || "").length }));
 })().catch((e) => { console.error(e.message); process.exit(1); });
