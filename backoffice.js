@@ -700,7 +700,7 @@ const r1=n=>Math.round(n*10)/10;
 const showAmt=(p,amt)=>{const pk=inPacks(p,amt);return pk===null?`${r2(amt)}`:`${r1(pk)}`;};
 const buyUnit=p=>{const k=packOf(p);return k?`${k.name} (${k.qty} ${k.unit})`:(p.unit||'units');};
 export function showOrderGuide(){
-  setView(STYLE+topbar('Order Guide')+`<button class="btn ghost sm full" data-go="prepcount" style="margin:0 0 8px">1. Count on hand first (shelf stock)</button><p class="mut small">Step 3 of prep. Shown the way you buy: by the case, bag or box, rounded up to whole ones. Tap "how do you buy it?" under an item to set its pack. Par and Have are in the same packs. It also adds the ingredients today's and tomorrow's prep sheet needs and we don't have (marked "for prep"). Tap a par to change it.</p><div id="og"><p class="mut">Loading…</p></div>`);
+  setView(STYLE+topbar('Order Guide')+`<button class="btn ghost sm full" data-go="prepcount" data-arg="ingredients" style="margin:0 0 8px">Inventory: what's on hand now</button><p class="mut small">Step 3 of prep. Shown the way you buy: by the case, bag or box, rounded up to whole ones. Tap "how do you buy it?" under an item to set its pack. Par and Have are in the same packs. It also adds the ingredients today's and tomorrow's prep sheet needs and we don't have (marked "for prep"). Tap a par to change it.</p><div id="og"><p class="mut">Loading…</p></div>`);
   let prods=[],count=null,vendors={},plan={},forWhat={},run=null,noRecipe=[],flag={};
   // Prep flow: ingredients that today's and tomorrow's prep needs (batch recipes) beyond what we have, on top of pars.
   // Order = par + what prep still needs − running on hand (last count + invoices − prep, sales and waste since).

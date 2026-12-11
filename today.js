@@ -35,7 +35,7 @@ export function showToday(){
     }).join('');
 
     const parDone=lastPar&&lastPar.at&&lastPar.at.toDate&&dstr(lastPar.at.toDate())===t;
-    $('#to').innerHTML=`<div class="card" data-go="prepcount"><div class="ih"><b class="ib">${icon('box',18)} Count On Hand</b><span class="small ${parDone?'':'mut'}">${parDone?`<span class="ib okc">${icon('check',16)} Done today</span>`:'Not done yet today'}</span></div>${lastPar?`<div class="who">Last submitted: ${esc(lastPar.by)} · ${fmt(lastPar.at)}</div>`:''}</div>
+    $('#to').innerHTML=`<div class="card" data-go="prepcount"><div class="ih"><b class="ib">${icon('box',18)} Inventory</b><span class="small mut">Keeps itself current</span></div>${lastPar?`<div class="who">Last count: ${esc(lastPar.by)} · ${fmt(lastPar.at)}</div>`:''}</div>
     <div class="card" data-go="needs"><div class="ih"><b class="ib">${icon('cart',18)} Needs and Wants</b><span class="small">${needs} open</span></div></div>`;
   };
 
