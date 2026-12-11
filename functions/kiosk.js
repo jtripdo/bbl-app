@@ -132,7 +132,14 @@ function buildMenu(objects, locationId) {
   };
 }
 
-async function getMenu(locationId) {
+// Catering dozens live at the counter location too, but only the catering screens show them:
+// kiosk, online ordering, register and the rest get the menu without catering-only items.
+const cateringOnly = (i) => (i.categoryNames || []).length > 0 && i.categoryNames.every((n) => /cater/i.test(n));
+async function getMenu(locationId, opts = {}) {
+  const m = await menuWithCatering(locationId);
+  return opts.catering ? m : { ...m, items: m.items.filter((i) => !cateringOnly(i)), categories: (m.categories || []).filter((c) => !/cater/i.test(c.name || "")) };
+}
+async function menuWithCatering(locationId) {
   const hit = cache.get(locationId);
   let menu;
   if (hit && Date.now() - hit.at < MENU_CACHE_MS) menu = hit.menu;

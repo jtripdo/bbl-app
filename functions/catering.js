@@ -44,7 +44,7 @@ let locPick = null;
 async function cateringLocation() {
   if (locPick) return locPick;
   const locs = await getLocations();
-  const want = process.env.CATERING_LOCATION_ID;
+  const want = process.env.CATERING_LOCATION_ID || "{{brand.square.counterLocation}}"; // BBL @ Pasta Packs
   locPick = (want && locs.find((l) => l.id === want))
     || locs.find((l) => /cater|kitchen|commissary/i.test(l.name))
     || locs.find((l) => !online.ONLINE_LOCATIONS.includes(l.id))
@@ -55,7 +55,7 @@ async function cateringLocation() {
 
 async function cateringMenu() {
   const loc = await cateringLocation();
-  const menu = await kiosk.getMenu(loc.id);
+  const menu = await kiosk.getMenu(loc.id, { catering: true });
   const items = menu.items.filter((i) => (i.categoryNames || []).some(catMatch));
   // The BBL Dozen first, then the other dozens, then add-ons.
   const rank = (n) => (/bbl dozen/i.test(n) ? 0 : /dozen/i.test(n) ? 1 : 2);
