@@ -119,7 +119,7 @@ exports.kdsAction = onRequest({ cors: true }, async (req, res) => {
   if (!snap.exists) return res.status(404).json({ error: "ticket not found" });
 
   if (action === "bump") {
-    await ref.update({ status: "done", closedBy: "kds", closedAt: FieldValue.serverTimestamp() });
+    await ref.update({ status: "done", closedBy: "kds", closedAt: FieldValue.serverTimestamp(), pickedUpAt: FieldValue.delete() });
     let squareUpdated = true;
     try {
       await sq.completeFulfillments(orderId);
@@ -130,6 +130,11 @@ exports.kdsAction = onRequest({ cors: true }, async (req, res) => {
     // Rewards members get an "order ready" email with a review link.
     await sq.getOrder(orderId).then((o) => loyalty.orderReady(o)).catch((e) => logger.warn("Ready email skipped", { orderId, err: e.message }));
     return res.json({ ok: true, squareUpdated });
+  }
+  // Handed to the customer: takes the name off the menu board's "ready for pickup" strip right away.
+  if (action === "pickedUp") {
+    await ref.update({ pickedUpAt: FieldValue.serverTimestamp() });
+    return res.json({ ok: true });
   }
   if (action === "recall") {
     await ref.update({ status: "open", recalledAt: FieldValue.serverTimestamp() });

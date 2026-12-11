@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore, collection, query, where, onSnapshot,
+  getFirestore, collection, query, where, onSnapshot, Timestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import * as cfg from "./kds-config.js?v=20261125h";
 import { renderBoard, renderUpcoming, tickTimers, startMs, allDay, renderAllDay } from "./kds-render.js?v=20261125h";
@@ -142,6 +142,41 @@ async function recall() {
   try { await act(id, "recall"); } catch (e) { toast("Couldn't recall: " + e.message); }
 }
 
+// ---------- ready for pickup: names showing on the menu board; tap one when it's handed over ----------
+const READY_MIN = 10; // same as the menu board
+let readyDocs = [], readyUnsub = null;
+const readyGone = new Set(); // tapped, waiting for the server to confirm
+function drawReady() {
+  const now = Date.now(), locId = state.location && state.location.id;
+  const list = !state.location ? [] : readyDocs.filter((t) => t.status === "done" && !t.pickedUpAt && !readyGone.has(t.id)
+    && (!locId || t.locationId === locId || t.squareLocationId === locId)
+    && t.closedAt && now - t.closedAt.toMillis() < READY_MIN * 60000)
+    .sort((a, b) => b.closedAt.toMillis() - a.closedAt.toMillis());
+  $("ready").classList.toggle("hide", list.length === 0);
+  document.body.classList.toggle("ready-on", list.length > 0);
+  $("readyList").innerHTML = list.map((t) => {
+    const nm = (String(t.customer || "").trim().split(/\s+/)[0] || "order").replace(/[&<>"']/g, "");
+    const code = String(t.label || "").slice(-4).toUpperCase().replace(/[&<>"']/g, "");
+    return `<button class="ready-n" type="button" data-ready="${t.id}" aria-label="${nm} ${code} picked up">${nm}<small>#${code}</small><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  }).join("");
+}
+function watchReady() {
+  if (readyUnsub) readyUnsub();
+  readyUnsub = onSnapshot(query(collection(db, "kdsOrders"), where("closedAt", ">=", Timestamp.fromMillis(Date.now() - 60 * 60000))),
+    (snap) => {
+      readyDocs = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+      for (const id of [...readyGone]) { const t = readyDocs.find((x) => x.id === id); if (!t || t.pickedUpAt || t.status !== "done") readyGone.delete(id); }
+      drawReady();
+    }, () => {});
+}
+watchReady(); setInterval(watchReady, 30 * 60000); setInterval(drawReady, 20000);
+$("readyList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-ready]"); if (!b) return;
+  const id = b.dataset.ready;
+  readyGone.add(id); drawReady();
+  try { await act(id, "pickedUp"); } catch (err) { readyGone.delete(id); drawReady(); toast("Couldn't clear: " + err.message); }
+});
+
 board.addEventListener("click", (e) => {
   const b = e.target.closest("[data-bump]");
   if (b) return bump(b.dataset.bump);
@@ -261,6 +296,7 @@ $("startBtn").addEventListener("click", () => {
   keepAwake();
   $("start").classList.add("hide");
   listen();
+  drawReady();
 });
 
 const logo = $("logo");
