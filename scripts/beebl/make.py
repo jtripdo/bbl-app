@@ -67,6 +67,9 @@ def seed():
             {"id": "b3", "name": "Biscuit flour", "vendor": "Dry Goods Co", "unit": "bag", "par": 6, "lastPrice": 18}],
         "boCounts": [{"id": "k1", "date": ds(t), "by": "Sam", "lines": [{"productId": "b1", "qty": 2}, {"productId": "b2", "qty": 12}, {"productId": "b3", "qty": 5}]}],
         "boVendors": [],
+        "boRecipes": [
+            {"id": "r1", "type": "batch", "name": "Biscuit Dough", "portions": 100, "yieldUnit": "biscuits", "ingredients": [{"productId": "b3", "qty": 1, "unit": "bag"}, {"productId": "b2", "qty": 4, "unit": "lb"}, {"productId": "b1", "qty": 1, "unit": "gal"}]},
+            {"id": "r2", "type": "menu", "name": "Sausage, Egg, Cheese", "portions": 1, "price": 9, "ingredients": [{"recipeId": "r1", "qty": 1}, {"productId": "b2", "qty": 0.05, "unit": "lb"}]}],
         "inbox": [{"id": "m1", "status": "new", "name": "Dana R.", "from": "dana@example.com", "subject": "Catering for 30 on Friday?", "at": ms(-45)},
                   {"id": "m2", "status": "new", "name": "Office manager", "from": "office@example.com", "subject": "Can you do a breakfast order next week", "at": ms(-300)}],
         "drafts": [{"id": "d1", "status": "draft", "subject": "Biscuits for your team breakfast", "to": "lead@example.com"}],

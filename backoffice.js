@@ -142,7 +142,7 @@ export function showBO(){
   <div class="sec">Sales &amp; Money</div><p class="mut small" style="margin:-4px 0 8px">What came in, what went out.</p>
   <div class="grid"><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bosales">Other sales</button><button class="tile" data-go="bopay">Payroll</button></div>
   <div class="sec">Customers</div><p class="mut small" style="margin:-4px 0 8px">Who buys from us and how it went.</p>
-  <div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button><button class="tile" data-go="bopop">Pop-up Profit</button><button class="tile" data-go="bofb">Customer Feedback</button></div>
+  <div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button><button class="tile" data-go="bopop">Pop-up Profit</button><button class="tile" data-go="bowhole">Wholesale Prices</button><button class="tile" data-go="bofb">Customer Feedback</button></div>
   <div class="sec">Reports &amp; Settings</div>
   <div class="grid"><button class="tile" data-go="bodefs">How numbers work</button></div>
   ${S.role==='owner'?`<details class="add" id="rep"><summary>✉️ Owner emails (nightly + Monday)</summary><div>
@@ -484,6 +484,43 @@ export function showRecipeCosts(){
   };
   watchProducts(l=>{prods=l;draw();});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live).sort(byName);draw();}));
+}
+
+// ---------- Wholesale prices ----------
+// Plain biscuits (from the biscuit batch recipe) and the breakfast sandwiches (menu recipes), costed from real invoice prices.
+// Suggested = 3× what it costs to make (ingredients + packaging), rounded up to the next 25¢. Lowest = 2×.
+export function showWholesale(){
+  setView(STYLE+topbar('Wholesale Prices','bo')+`<p class="mut small">What each item costs you to make, from your recipes and latest invoice prices. Type your wholesale price and you'll see what you make on each one. Private: only owners and managers see this page.</p>
+  <div class="card"><label class="small"><b>Packaging per item</b> <span class="mut">(box, wrap, label; leave 0 if they bring their own)</span><input id="wpack" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label></div>
+  <div id="wl"><p class="mut">Loading…</p></div>`);
+  let prods=[],recs=[],set={prices:{},pack:0},saveT=null;
+  const up=n=>Math.ceil(n*4-1e-9)/4;
+  const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>setDoc(doc(db,'boWholesale','settings'),{...set,by:S.me||'',at:serverTimestamp()}).catch(e=>alert('Couldn\'t save: '+e.message)),600);};
+  const rows=()=>{
+    const out=[];const bis=recs.find(r=>isBatch(r)&&/biscuit/i.test(r.name));
+    if(bis){const c=recipeCost(bis,prods,recs);out.push({key:'biscuit',name:'Plain biscuit',sub:'from '+bis.name,cost:c.each,missing:c.missing});}
+    recs.filter(r=>!isBatch(r)).forEach(r=>{const c=recipeCost(r,prods,recs);out.push({key:r.id,name:r.name,sub:'breakfast sandwich',cost:c.each,missing:c.missing});});
+    return out;
+  };
+  const draw=()=>{
+    const pk=Number(set.pack)||0,list=rows();
+    if(document.activeElement!==$('#wpack'))$('#wpack').value=pk?pk.toFixed(2):'';
+    $('#wl').innerHTML=list.length?list.map(r=>{const all=r.cost+pk,sug=up(all*3),low=up(all*2),p=Number(set.prices[r.key])||0,profit=p-all;
+      return `<div class="card"><div class="ih"><b>${esc(r.name)}</b><span class="mut small">${esc(r.sub)}</span></div>
+      ${r.missing?`<div class="warn small">${r.missing} ingredient${r.missing>1?'s have':' has'} no price yet, so this cost is low. Add an invoice for ${r.missing>1?'them':'it'}.</div>`:''}
+      <table class="bo-t"><tr><td>Costs you to make</td><td class="r"><b>${money(all)}</b>${pk?`<div class="mut small">${money(r.cost)} food + ${money(pk)} pack</div>`:''}</td></tr>
+      <tr><td><b>Suggested wholesale</b><div class="mut small">lowest we'd go: ${money(low)}</div></td><td class="r"><b>${money(sug)}</b></td></tr>
+      <tr><td>Your price</td><td class="r"><input data-wp="${r.key}" type="number" step="0.05" min="0" inputmode="decimal" style="width:96px;text-align:right" value="${p?p.toFixed(2):''}" placeholder="${sug.toFixed(2)}"></td></tr>
+      ${p?`<tr><td>You make on each</td><td class="r"><b style="color:${profit<all?'#c0392b':'inherit'}">${money(profit)}</b><div class="mut small">cost is ${Math.round(pct(all,p))}% of price</div></td></tr>
+      <tr><td class="mut small">On 100</td><td class="r mut small">${money(p*100)} in, ${money(profit*100)} kept</td></tr>`:''}</table></div>`;}).join('')
+      :'<p class="mut center">Add the biscuit batch recipe and the sandwich recipes in Recipes &amp; Costing first.</p>';
+  };
+  $('#wpack').oninput=e=>{set.pack=Math.max(0,Number(e.target.value)||0);save();draw();};
+  $('#wl').oninput=e=>{const k=e.target.dataset.wp;if(!k)return;const v=Number(e.target.value);if(v>0)set.prices[k]=Math.round(v*100)/100;else delete set.prices[k];save();
+    clearTimeout(draw.t);draw.t=setTimeout(()=>{const f=document.activeElement&&document.activeElement.dataset.wp;draw();if(f){const el=document.querySelector(`[data-wp="${f}"]`);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l);}catch(_){}}}},900);};
+  watchProducts(l=>{prods=l;draw();});
+  sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live).sort(byName);draw();}));
+  getDoc(doc(db,'boWholesale','settings')).then(s=>{if(s.exists()){const d=s.data();set={prices:d.prices||{},pack:Number(d.pack)||0};draw();}}).catch(()=>{});
 }
 
 export function showRecipeForm(id){
