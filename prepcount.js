@@ -47,7 +47,7 @@ export function showPrepCount(canSee = () => false, startTab = 'prepped'){
     const preview = `<div class="card small" style="margin-bottom:10px"><b>${dayWord(show.date)}'s prep sheet</b>
       ${show.needs.length ? `<ul style="margin:6px 0 0;padding-left:18px">${show.needs.map(n => `<li>${esc(n.name)}: make <b>${n.need} ${esc(n.unit)}</b>${n.batches ? ` (${n.batches} batch${n.batches > 1 ? 'es' : ''})` : ''}${n.catering ? ` <span class="mut">· ${n.catering} for catering</span>` : ''}</li>`).join('')}</ul>` : `<div class="mut">${show.unset.length ? 'Count on hand first, then it can work out what to make.' : 'Nothing needed. Everything is at par.'}</div>`}
       <div class="mut" style="margin-top:6px">Par for the day minus what's on hand. Only what's needed shows.</div></div>`;
-    const rows = r.items.map(i => `<tr><td><b>${esc(i.name)}</b><div class="small mut">${i.onHand == null ? '<span class="warn">Not counted yet</span>' : `${i.needsCount ? '<span class="iv-flag">Needs a count</span> · ' : ''}Have <b>${i.onHand}</b> ${esc(i.unit)}${i.par && i.par[new Date().getDay()] ? ` · par ${i.par[new Date().getDay()]}` : ''}${i.countedAt ? ' · counted ' + esc(ago(i.countedAt)) : i.onHandAt ? ' · ' + esc(ago(i.onHandAt)) : ''}`}</div></td>
+    const rows = r.items.map(i => `<tr><td><b>${esc(i.name)}</b>${isMgr() ? ` <button class="link small" data-edit="${i.id}" title="Change or remove">✎</button>` : ''}<div class="small mut">${i.onHand == null ? '<span class="warn">Not counted yet</span>' : `${i.needsCount ? '<span class="iv-flag">Needs a count</span> · ' : ''}Have <b>${i.onHand}</b> ${esc(i.unit)}${i.par && i.par[new Date().getDay()] ? ` · par ${i.par[new Date().getDay()]}` : ''}${i.countedAt ? ' · counted ' + esc(ago(i.countedAt)) : i.onHandAt ? ' · ' + esc(ago(i.onHandAt)) : ''}`}</div></td>
       <td class="r"><input type="number" inputmode="decimal" min="0" step="any" data-c="${i.id}" value="${esc(vals[i.id] ?? '')}" placeholder="${i.onHand == null ? '?' : i.onHand}"></td>
       <td class="r"><input type="number" inputmode="decimal" min="0" step="any" data-t="${i.id}" value="${esc(toss[i.id] ?? '')}" placeholder="0"></td></tr>`).join('');
     const items = `<div class="sec">Prepped items</div><div class="card">
@@ -189,6 +189,15 @@ export function showPrepCount(canSee = () => false, startTab = 'prepped'){
       t.disabled = true;
       try { await growthApi('stockItemSave', {id: t.dataset.save === 'new' ? '' : t.dataset.save, name: v('name'), unit: v('unit'), recipeId: v('recipeId'), par, prepDays, parFrom: f.dataset.fromForecast ? 'forecast' : 'set'}); open = t.dataset.save === 'new' ? null : t.dataset.save; await load(); }
       catch(x){ alert(x.message); t.disabled = false; }
+      return;
+    }
+    if (t.dataset.edit) {
+      const it = r.items.find(x => x.id === t.dataset.edit); if (!it) return;
+      const c = prompt(`${it.name}\n\nType 1 if it's NOT prepped (just an ingredient: it moves off this list; count it on the Ingredients tab)\nType 2 to remove it completely\nType 3 to change its par, unit or recipe`, '1');
+      if (c === null) return;
+      if (c.trim() === '1' || c.trim() === '2') {
+        try { await growthApi('stockItemRemove', {id: it.id, why: c.trim() === '1' ? 'ingredient' : 'removed'}); await load(); } catch(x){ alert(x.message); }
+      } else if (c.trim() === '3') { open = it.id; draw(); const d = document.getElementById('ctSet'); if (d) { d.open = true; const x = d.querySelector(`[data-open="${it.id}"]`); if (x) { x.open = true; x.scrollIntoView({block:'start'}); } } }
       return;
     }
     if (t.dataset.rm) { if (!confirm('Remove this item? It comes off the count and the prep sheet.')) return; try { await growthApi('stockItemRemove', {id: t.dataset.rm}); open = null; await load(); } catch(x){ alert(x.message); } return; }
