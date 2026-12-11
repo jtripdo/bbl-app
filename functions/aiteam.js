@@ -191,7 +191,7 @@ async function ask(b, who) {
 async function polish(b) {
   const q = clip(b.q, 2000);
   if (!q) throw new Error("Type your idea first.");
-  const out = await require("./ai").generate([{ text: `You rewrite a busy restaurant owner's rough note into a clear request for his AI team (marketing, PR, catering sales, social media, chef, finance and a tech crew that can change the website and team app).
+  const out = await require("./ai").generate([{ text: `You rewrite a busy restaurant owner's rough note into a clear request for his AI team (growth, marketing, PR, catering sales, social media, chef, finance and a tech crew that can change the website and team app).
 Business: Buttermilk Biscuit Lab (BBL), scratch biscuit sandwiches in Tampa, FL: a weekend counter at Pasta Packs, pop-ups, catering by the dozen, wholesale. Brand: lead with real food photos, simple, never generic, one clear recommendation, no prices in emails.
 
 Rules:
