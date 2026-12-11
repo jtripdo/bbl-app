@@ -706,6 +706,22 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
       if (!["owner", "manager"].includes(who.role)) return res.status(403).json({ error: "Managers only." });
       try { return res.json(await require("./aiflyer").make(b)); } catch (e) { if (e instanceof require("./aiflyer").FlyerError) return res.status(400).json({ error: e.message }); throw e; }
     }
+    if (b.action === "popSoldOut") {
+      if (!["owner", "manager"].includes(who.role)) return res.status(403).json({ error: "Managers only." });
+      const ref = db.collection("events").doc(String(b.id || "").slice(0, 60)), ev = await ref.get();
+      if (!ev.exists) return res.status(404).json({ error: "That event is gone." });
+      const e = ev.data(), on = b.on !== false;
+      // Sold out: online ordering for this pop-up stops right away (and no "we're out today" alert goes out after).
+      await ref.update(on ? { soldOut: true, soldOutAt: Date.now(), soldOutBy: who.name || "", dayOfSent: true } : { soldOut: false, soldOutAt: 0 });
+      if (on) { // a scheduled Instagram post for this pop-up that hasn't gone out yet would say "come see us": cancel it
+        const posts = await db.collection("igPosts").where("eventId", "==", ref.id).get();
+        for (const p of posts.docs) if (p.data().status === "scheduled") await p.ref.update({ status: "canceled", canceledWhy: "sold out" });
+      }
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "{{brand.timezone}}" });
+      const next = (await db.collection("events").where("popup", "==", true).get()).docs.map((d) => d.data())
+        .filter((x) => x.active !== false && x.date && x.date > (e.date || today) && x.date >= today).sort((a, c) => (a.date + (a.time || "")).localeCompare(c.date + (c.time || "")))[0] || null;
+      return res.json({ ok: true, soldOut: on, next: next ? { title: next.title || "", date: next.date, time: next.time || "", location: next.location || "" } : null });
+    }
     if (b.action === "popAlert") {
       if (!["owner", "manager"].includes(who.role)) return res.status(403).json({ error: "Managers only." });
       const ref = db.collection("events").doc(String(b.id || "").slice(0, 60)), ev = await ref.get();

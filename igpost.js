@@ -62,6 +62,31 @@ export async function drawPost(e,{style='card',photo=null}={}){
   x.fillStyle='rgba(251,248,242,.7)';x.font=`600 30px ${F}`;x.fillText(e.preorder!==false?'Pre-order at {{brand.site}}':'{{brand.site}}',W/2,1295);
   return c;
 }
+// "Sold out" graphic: a real food photo, blurred, with a sorry-you-missed-us note and the next pop-up.
+export async function drawSoldOut(e,next){
+  try{await document.fonts.load('64px "BBL Lab"');}catch(_){}
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.textAlign='center';
+  let food=null;try{food=await img(pickFood(e));}catch(_){try{food=await img('hero-bg.jpg');}catch(__){}}
+  if(food){ // blur that works on every iPhone: shrink a lot, then stretch back up smoothly
+    const t=document.createElement('canvas');t.width=Math.round(W/22);t.height=Math.round(H/22);const tx=t.getContext('2d');tx.imageSmoothingEnabled=true;cover(tx,food,0,0,t.width,t.height);
+    const m=document.createElement('canvas');m.width=Math.round(W/6);m.height=Math.round(H/6);const mx=m.getContext('2d');mx.imageSmoothingEnabled=true;mx.imageSmoothingQuality='high';mx.drawImage(t,0,0,m.width,m.height);
+    x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(m,0,0,W,H);
+  }else{x.fillStyle=KHAKI;x.fillRect(0,0,W,H);}
+  x.fillStyle='rgba(31,26,20,.48)';x.fillRect(0,0,W,H);
+  try{const l=await img('logo-ink.png');const sc=Math.min(220/l.width,150/l.height),lw=l.width*sc,lh=l.height*sc;x.fillStyle=CREAM;rrect(x,W/2-lw/2-26,120,lw+52,lh+40,22);x.fill();x.drawImage(l,W/2-lw/2,140,lw,lh);}catch(_){}
+  // Stamp
+  x.save();x.translate(W/2,560);x.rotate(-0.06);x.fillStyle=BUTTER;rrect(x,-400,-120,800,240,30);x.fill();x.fillStyle=INK;x.font=`800 170px ${F}`;x.fillText('SOLD OUT',0,62);x.restore();
+  x.fillStyle=CREAM;x.font=`800 66px ${F}`;x.fillText('SORRY YOU MISSED US!',W/2,800);
+  x.fillStyle='rgba(251,248,242,.88)';x.font=`600 44px ${F}`;x.fillText('Thank you, Tampa.',W/2,880);x.fillText('We hope to see you next time.',W/2,940);
+  if(next&&next.date){x.fillStyle=BUTTER;x.fillRect(W/2-60,1010,120,4);x.font=`700 40px ${F}`;x.fillStyle=CREAM;x.fillText('NEXT POP-UP',W/2,1080);
+    const line=dayShort(next.date)+(next.location?' / '+next.location:next.title?' / '+next.title:'');x.fillStyle=BUTTER;fit(x,line,980,58,36);x.fillText(ellip(x,line,980),W/2,1150);}
+  x.fillStyle=BUTTER;x.font=`800 50px ${F}`;x.fillText('#{{brand.tagline}}',W/2,H-70);
+  return c;
+}
+export function soldOutCaption(e,next){
+  const where=e.location||e.title||'the pop-up';
+  return `SOLD OUT at ${where}! 🙌 Thank you, Tampa. Sorry if you missed us, we hope to see you next time.${next&&next.date?`\n\nNext pop-up: ${dayLong(next.date)}${next.time?' at '+t12(next.time):''}${next.location?', '+next.location:''}.`:''}\n\n#{{brand.tagline}} #tampa #tampafood #biscuits`;
+}
 // JPEG under Instagram's and our size limits.
 export function toJpeg(c){let q=0.9,u=c.toDataURL('image/jpeg',q);while(u.length>900000&&q>0.5){q-=0.1;u=c.toDataURL('image/jpeg',q);}return u;}
 

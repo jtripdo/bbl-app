@@ -51,7 +51,7 @@ async function load() {
     const CL = (await closedDates()).dates;
     S.events = snap.docs.map((d) => d.data())
       .filter((e) => e.active !== false && /^\d{4}-\d{2}-\d{2}$/.test(e.date || "") && !closedEvent(e, CL))
-      .map((e) => ({ date: e.date, title: e.title || "Pop-up", place: e.location || "", time: e.time || "", endTime: e.endTime || "", preorder: e.preorder !== false }))
+      .map((e) => ({ date: e.date, title: e.title || "Pop-up", place: e.location || "", time: e.time || "", endTime: e.endTime || "", preorder: e.preorder !== false && !e.soldOut, soldOut: !!e.soldOut }))
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     addStructuredData();
   } catch (err) {
@@ -108,7 +108,7 @@ function drawSelected() {
       <div class="ev-name">${esc(e.title)}</div>
       ${e.place ? `<div class="ev-row">${PIN}<a href="${mapLink(e.place)}" target="_blank" rel="noopener">${esc(e.place)}</a></div>` : ""}
       <div class="ev-row">${CLOCK}<span>${esc(timeText(e))}</span></div>
-      ${e.preorder ? "" : `<div class="ev-row"><span>Walk-up only, no online orders for this one.</span></div>`}
+      ${e.soldOut ? `<div class="ev-row"><b>Sold out! Thank you. See you next time.</b></div>` : e.preorder ? "" : `<div class="ev-row"><span>Walk-up only, no online orders for this one.</span></div>`}
       <div class="ev-row" style="gap:8px;flex-wrap:wrap"><button class="btn paper" style="padding:8px 14px" data-ics="${S.events.indexOf(e)}">📅 Add to calendar</button><button class="btn paper" style="padding:8px 14px" data-share="${S.events.indexOf(e)}">↗ Share</button></div>
     </div>`).join("") : `
     <div class="none-title">No pop-up this day.</div>

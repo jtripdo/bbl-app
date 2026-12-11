@@ -2,7 +2,7 @@ import {overlay,db,S,$,esc,sub,today,dd,dlabel,t12,setView,topbar,collection,doc
 import {icon} from './icons.js';
 import {addressAuto} from './addr.js';
 import {growthApi} from './core.js';
-import {showPostMaker,autoSchedule} from './igpost.js';
+import {showPostMaker,autoSchedule,drawSoldOut,soldOutCaption,toJpeg} from './igpost.js';
 import {watchCal,conflictsFor,conflictLine,conflictChips,whenTxt} from './ownercal.js';
 
 // Same rule as the server (functions/online.js kitchenFor): pop-ups at Pasta Packs are Pasta Packs orders
@@ -102,7 +102,8 @@ export function showEvents(){
       ${LIMITED.length?`<div class="small" style="margin-top:8px">Special items here: ${LIMITED.map(it=>`<label class="ib" style="gap:6px;margin:4px 8px 4px 0;display:inline-flex"><input type="checkbox" data-xi="${esc(it.id)}" style="width:auto;margin:0" ${(ev.extraItems||[]).includes(it.id)?'checked':''}> ${esc(it.name)}</label>`).join('')}</div>`:''}
       ${series.length?`<label class="small mut" style="display:block;margin-top:10px">This repeats. Save changes to:</label><select id="xscope"><option value="one">Just this date</option><option value="later">This date and the ${series.length} later date${series.length>1?'s':''}</option></select>`:''}
       <button class="btn" id="xsave" style="width:100%;margin-top:12px">Save changes</button><p class="small" id="xmsg"></p>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px"><button class="btn ghost" data-rpt style="width:100%">🔁 Repeat this event…</button>${mgr&&ev.popup?`<button class="btn" data-alert style="width:100%">📣 Send pop-up alert now</button><div class="small mut" style="margin-top:-4px">${ev.lastAlertAt?'Last alert sent '+new Date(ev.lastAlertAt).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):ev.announced?'The new pop-up alert already went out.':'No alert has gone out for this pop-up yet.'}</div><button class="btn ghost" data-near style="width:100%">🧪 Test pop-up alerts</button>`:''}<button class="btn ghost" data-rme style="width:100%;color:#e07a6a;border-color:#e07a6a">Remove this event</button></div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px"><button class="btn ghost" data-rpt style="width:100%">🔁 Repeat this event…</button>${mgr&&ev.popup&&ev.date>=today()?(ev.soldOut?`<button class="btn ghost" data-soldout="off" style="width:100%">Undo sold out (online ordering back on)</button>`:`<button class="btn" data-soldout="on" style="width:100%;background:#ef8a6f;color:#1F1A14">🚫 We're sold out</button><div class="small mut" style="margin-top:-4px">Turns off online ordering for this pop-up and posts a sold-out flyer to Instagram right away.</div>`):''}
+        ${mgr&&ev.popup?`<button class="btn" data-alert style="width:100%">📣 Send pop-up alert now</button><div class="small mut" style="margin-top:-4px">${ev.lastAlertAt?'Last alert sent '+new Date(ev.lastAlertAt).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):ev.announced?'The new pop-up alert already went out.':'No alert has gone out for this pop-up yet.'}</div><button class="btn ghost" data-near style="width:100%">🧪 Test pop-up alerts</button>`:''}<button class="btn ghost" data-rme style="width:100%;color:#e07a6a;border-color:#e07a6a">Remove this event</button></div>
     </div>`;
     document.body.appendChild(w);overlay(w);
     addressAuto(w.querySelector('#xl'));
@@ -112,6 +113,18 @@ export function showEvents(){
       if(x.target.closest('[data-go]'))return close(); // the app's router opens the Load Out Sheet
       if(x.target.closest('[data-igp]')){close();showPostMaker(ev);return;}
       if(x.target.closest('[data-rpt]')){close();repeatFrom(ev);return;}
+      if(x.target.closest('[data-soldout]')){
+        const b=x.target.closest('[data-soldout]'),on=b.dataset.soldout==='on';
+        if(!confirm(on?'Mark this pop-up sold out?\n\nOnline ordering for it turns off now, and a sold-out flyer posts to Instagram right away.':'Turn online ordering back on for this pop-up? (The Instagram post stays up. Delete it in Instagram if you want.)'))return;
+        b.disabled=true;b.textContent=on?'Turning off ordering…':'Turning ordering back on…';
+        growthApi('popSoldOut',{id:ev.id,on}).then(async r=>{
+          if(!on){b.textContent='✓ Online ordering is back on';return;}
+          b.textContent='Posting to Instagram…';
+          try{const c=await drawSoldOut(ev,r.next);await growthApi('igSave',{id:'soldout_'+ev.id+'_'+Date.now(),now:true,eventId:ev.id,caption:soldOutCaption(ev,r.next),image:toJpeg(c)});b.textContent='✓ Sold out: ordering off, posted to Instagram';}
+          catch(err){b.textContent='✓ Ordering off';alert('Online ordering is off, but the Instagram post didn\'t go out: '+err.message);}
+        }).catch(err=>{b.disabled=false;b.textContent=on?"🚫 We're sold out":'Undo sold out (online ordering back on)';alert(err.message);});
+        return;
+      }
       if(x.target.closest('[data-alert]')){
         const b=x.target.closest('[data-alert]');
         if(!confirm('Send this pop-up alert to customers on pop-up alerts (email and the BBL app), only those near this pop-up?'))return;
