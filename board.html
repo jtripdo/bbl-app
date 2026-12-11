@@ -232,7 +232,7 @@ addEventListener('resize',()=>requestAnimationFrame(fit));
 if(loc){loadMenu().then(loadWall);}else pick();
 setInterval(()=>{if(loc)loadMenu();},60000);       // prices, 86s and new items stay current
 setInterval(()=>{if(loc)loadWall();},10*60000);    // new Instagram posts, special and pop-ups
-// ---------- "ready for pickup": names pop up when the kitchen taps an order done (10 minutes) ----------
+// ---------- "ready for pickup": names pop up when the kitchen taps an order done (10 minutes, or until the kitchen taps the name as picked up) ----------
 import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js').then(async ({initializeApp,getApps})=>{
   const {getFirestore,collection,query,where,onSnapshot,Timestamp}=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
   const CFG={apiKey:"{{brand.firebase.apiKey}}",authDomain:"{{brand.firebase.projectId}}.firebaseapp.com",projectId:"{{brand.firebase.projectId}}",storageBucket:"{{brand.firebase.projectId}}.firebasestorage.app",messagingSenderId:"{{brand.firebase.senderId}}",appId:"{{brand.firebase.appId}}"};
@@ -240,7 +240,7 @@ import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js').then(async 
   const SHOW_MIN=10;let docs=[],seen=new Set(),unsub=null,first=true;
   const draw=()=>{
     const now=Date.now();
-    const list=docs.filter(t=>t.status==='done'&&loc&&(t.locationId===loc||t.squareLocationId===loc)&&t.closedAt&&now-t.closedAt.toMillis()<SHOW_MIN*60000)
+    const list=docs.filter(t=>t.status==='done'&&!t.pickedUpAt&&loc&&(t.locationId===loc||t.squareLocationId===loc)&&t.closedAt&&now-t.closedAt.toMillis()<SHOW_MIN*60000)
       .sort((a,b)=>b.closedAt.toMillis()-a.closedAt.toMillis()).slice(0,5);
     $('ready').classList.toggle('on',list.length>0);
     $('readyList').innerHTML=list.map(t=>{const id=t.squareOrderId||t.label;const isNew=!first&&!seen.has(id);

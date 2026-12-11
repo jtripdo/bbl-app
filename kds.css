@@ -121,3 +121,18 @@ body.ad-on .board, body.ad-on .empty { margin-right: 320px; }
 .e86 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 14px; background: #3a1d17; color: #ffd9cf; font-weight: 700; font-size: 15px; }
 .e86 b { background: #ef8a6f; color: #1a1208; border-radius: 6px; padding: 2px 8px; letter-spacing: .04em; }
 .e86 span { background: rgba(255,255,255,.08); border-radius: 999px; padding: 3px 10px; }
+
+/* "Ready for pickup": names showing on the menu board. Tap one when the order is handed over. */
+.ready { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 14px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: #17171a; border-top: 1px solid var(--line); }
+.ready.hide { display: none; }
+.ready-t { flex: none; color: var(--accent); font-weight: 600; font-size: 15px; line-height: 1.25; }
+.ready-t small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.ready-l { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ready-n { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px;
+  background: #f4f1ea; color: #1f1a14; font: inherit; font-size: 17px; font-weight: 600; text-transform: lowercase; cursor: pointer; }
+.ready-n small { font-size: 12px; font-weight: 500; opacity: .6; text-transform: none; }
+.ready-n svg { opacity: .55; }
+.ready-n:disabled { opacity: .4; }
+body.ready-on .board, body.ready-on .allday { padding-bottom: 84px; }
+body.ready-on .toast { bottom: 96px; }
