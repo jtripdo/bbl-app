@@ -1,13 +1,31 @@
-// Read-only: upcoming pop-up events (public calendar info) and the counter's Square hours.
-const admin = require("firebase-admin");
-admin.initializeApp({ projectId: process.env.PROJECT_ID });
-const db = admin.firestore();
+// One-time (Joe OK'd Dec 12): add 3 menu items in Square. Adds only; changes nothing else.
+const LOCS = ["LTRDX64JHBHYM", "LQZQVWG5RTABM"]; // Pasta Packs, Pop Ups
+const sq = async (p, body) => { const r = await fetch("https://connect.squareup.com/v2" + p, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + process.env.SQUARE_ACCESS_TOKEN, "Square-Version": "2024-10-17", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json(); if (j.errors) throw new Error(JSON.stringify(j.errors).slice(0, 500)); return j; };
 (async () => {
-  const r = await fetch("https://connect.squareup.com/v2/locations/LTRDX64JHBHYM", { headers: { Authorization: "Bearer " + process.env.SQUARE_ACCESS_TOKEN, "Square-Version": "2024-10-17" } });
-  const l = (await r.json()).location || {};
-  console.log("hours:", JSON.stringify((l.business_hours || {}).periods || []));
-  const s = await db.collection("events").where("popup", "==", true).get();
-  const today = new Date().toISOString().slice(0, 10);
-  s.docs.map((d) => d.data()).filter((e) => (e.date || "") >= today && e.date <= "2026-12-31").sort((a, b) => a.date.localeCompare(b.date))
-    .forEach((e) => console.log("ev:", e.date, e.time, "|", e.title, "|", e.location, "| kds:", e.kds || "", "| active:", e.active !== false, "| preorder:", e.preorder !== false));
-})().catch((e) => { console.error(e.message); process.exit(1); });
+  let objs = [], c; do { const r = await sq("/catalog/list?types=ITEM,CATEGORY" + (c ? "&cursor=" + c : "")); objs.push(...(r.objects || [])); c = r.cursor; } while (c);
+  const items = objs.filter((o) => o.type === "ITEM" && !o.is_deleted);
+  const have = (n) => items.some((o) => o.item_data.name.toLowerCase() === n.toLowerCase());
+  const cats = objs.filter((o) => o.type === "CATEGORY");
+  const sec = items.find((o) => /^sausage,?\s*egg\s*(&|and)\s*cheese/i.test(o.item_data.name) && !/dozen/i.test(o.item_data.name));
+  if (!sec) throw new Error("SEC not found");
+  const catName = (id) => (cats.find((x) => x.id === id) || {}).category_data?.name || "";
+  const secCats = (sec.item_data.categories || []).map((x) => x.id).filter((id) => !/cater/i.test(catName(id)));
+  const caterCat = cats.find((x) => /cater/i.test(x.category_data.name));
+  console.log("SEC:", sec.item_data.name, "| its categories:", secCats.map(catName).join(", "), "| catering category:", caterCat ? caterCat.category_data.name : "none", "| taxes:", (sec.item_data.tax_ids || []).length);
+  const mk = (key, name, desc, cents, extraCats = [], mods = false) => ({
+    type: "ITEM", id: "#" + key, present_at_all_locations: false, present_at_location_ids: LOCS,
+    item_data: { name, description: desc, product_type: "FOOD_AND_BEV", tax_ids: sec.item_data.tax_ids || [],
+      categories: [...secCats, ...extraCats].map((id) => ({ id })), ...(secCats[0] ? { reporting_category: { id: secCats[0] } } : {}),
+      ...(mods && sec.item_data.modifier_list_info ? { modifier_list_info: sec.item_data.modifier_list_info } : {}),
+      variations: [{ type: "ITEM_VARIATION", id: "#" + key + "v", present_at_all_locations: false, present_at_location_ids: LOCS,
+        item_variation_data: { item_id: "#" + key, name: "Regular", pricing_type: "FIXED_PRICING", price_money: { amount: cents, currency: "USD" } } }] },
+  });
+  const want = [
+    mk("drizzy", "BBL Drizzy", "Our Sausage, Egg & Cheese with a drizzle of our seasonal jam. Jam of the month: cranberry jalapeño.", 1200, [], true),
+    mk("four", "4-Pack Toasted Biscuits + Jam", "Four BBL buttermilk biscuits, toasted, with a side of our jam of the month. Jam of the month: cranberry jalapeño.", 1000),
+    mk("dozen", "Plain Dozen + Big Jam", "A dozen plain BBL buttermilk biscuits with a big side of our jam of the month. Jam of the month: cranberry jalapeño.", 3000, caterCat ? [caterCat.id] : []),
+  ].filter((o) => { if (have(o.item_data.name)) { console.log("already there:", o.item_data.name); return false; } return true; });
+  if (want.length) await sq("/catalog/batch-upsert", { idempotency_key: "bbl-new-items-dec12", batches: [{ objects: want }] });
+  const after = []; c = null; do { const r = await sq("/catalog/list?types=ITEM" + (c ? "&cursor=" + c : "")); after.push(...(r.objects || [])); c = r.cursor; } while (c);
+  for (const n of ["BBL Drizzy", "4-Pack Toasted Biscuits + Jam", "Plain Dozen + Big Jam"]) { const o = after.find((x) => x.item_data.name === n); console.log("now:", n, "|", o ? "$" + o.item_data.variations[0].item_variation_data.price_money.amount / 100 + " | cats " + (o.item_data.categories || []).length : "MISSING"); }
+})().catch((e) => { console.error("error:", e.message); process.exit(1); });
