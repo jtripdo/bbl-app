@@ -490,10 +490,10 @@ export function showRecipeCosts(){
 // Plain biscuits (from the biscuit batch recipe) and the breakfast sandwiches (menu recipes), costed from real invoice prices.
 // Suggested = 3× what it costs to make (ingredients + packaging), rounded up to the next 25¢. Lowest = 2×.
 export function showWholesale(){
-  setView(STYLE+topbar('Wholesale Prices','bo')+`<button class="btn ghost sm full" data-go="bowsacct" style="margin:0 0 8px">Wholesale accounts &amp; order links</button><p class="mut small">Prices you type here are for orders up to 250 pieces. 251–450 pieces: $0.75 off each. 451 and up: $1.50 off each (the most it ever drops). Plain biscuits never go under $1.00. What each item costs you to make, from your recipes and latest invoice prices. Type your wholesale price and you'll see what you make on each one. Private: only owners and managers see this page.</p>
+  setView(STYLE+topbar('Wholesale Prices','bo')+`<button class="btn ghost sm full" data-go="bowsacct" style="margin:0 0 8px">Wholesale accounts &amp; order links</button><p class="mut small">Type a price for 100–250 pieces. Bigger orders drop $0.75 (251–450) and $1.50 (451+) on their own, or type your own prices for those. Special prices for one customer are set on their account. What each item costs you to make, from your recipes and latest invoice prices. Type your wholesale price and you'll see what you make on each one. Private: only owners and managers see this page.</p>
   <div class="card"><label class="small"><b>Packaging per item</b> <span class="mut">(box, wrap, label; leave 0 if they bring their own)</span><input id="wpack" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00"></label></div>
   <div id="wl"><p class="mut">Loading…</p></div>`);
-  let prods=[],recs=[],set={prices:{},pack:0,lows:{}},saveT=null,loaded=false;
+  let prods=[],recs=[],set={prices:{},pack:0,lows:{},tiers:{}},saveT=null,loaded=false;
   const up=n=>Math.ceil(n*4-1e-9)/4;
   const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>setDoc(doc(db,'boWholesale','settings'),{...set,by:S.me||'',at:serverTimestamp()}).catch(e=>alert('Couldn\'t save: '+e.message)),600);};
   const rows=()=>{
@@ -512,17 +512,19 @@ export function showWholesale(){
       ${r.missing?`<div class="warn small">${r.missing} ingredient${r.missing>1?'s have':' has'} no price yet, so this cost is low. Add an invoice for ${r.missing>1?'them':'it'}.</div>`:''}
       <table class="bo-t"><tr><td>Costs you to make</td><td class="r"><b>${money(all)}</b>${pk?`<div class="mut small">${money(r.cost)} food + ${money(pk)} pack</div>`:''}</td></tr>
       <tr><td><b>Suggested wholesale</b><div class="mut small">lowest we'd go: ${money(low)}</div></td><td class="r"><b>${money(sug)}</b></td></tr>
-      <tr><td>Your price</td><td class="r"><input data-wp="${r.key}" type="number" step="0.05" min="0" inputmode="decimal" style="width:96px;text-align:right" value="${p?p.toFixed(2):''}" placeholder="${sug.toFixed(2)}"></td></tr>
+      <tr><td>Your price <span class="mut small">100–250 pcs</span></td><td class="r"><input data-wp="${r.key}" type="number" step="0.05" min="0" inputmode="decimal" style="width:96px;text-align:right" value="${p?p.toFixed(2):''}" placeholder="${sug.toFixed(2)}"></td></tr>
+      ${p?[1,2].map(i=>{const t=(set.tiers[r.key]||[])[i]||0,auto=Math.max(r.key==='biscuit'?Math.min(1,p):0.25,Math.round((p-Math.min(i*0.75,1.5))*100)/100);return `<tr><td>${i===1?'251–450 pcs':'451+ pcs'}</td><td class="r"><input data-wt="${r.key}:${i}" type="number" step="0.05" min="0" inputmode="decimal" style="width:96px;text-align:right" value="${t?Number(t).toFixed(2):''}" placeholder="${auto.toFixed(2)}"></td></tr>`;}).join(''):''}
       ${p?`<tr><td>You make on each</td><td class="r"><b style="color:${profit<all?'#c0392b':'inherit'}">${money(profit)}</b><div class="mut small">cost is ${Math.round(pct(all,p))}% of price</div></td></tr>
       <tr><td class="mut small">On 100</td><td class="r mut small">${money(p*100)} in, ${money(profit*100)} kept</td></tr>`:''}</table></div>`;}).join('')
       :'<p class="mut center">Add the biscuit batch recipe and the sandwich recipes in Recipes &amp; Costing first.</p>';
   };
   $('#wpack').oninput=e=>{set.pack=Math.max(0,Number(e.target.value)||0);save();draw();};
+  $('#wl').addEventListener('change',e=>{const w=e.target.dataset.wt;if(!w)return;const [k,i]=w.split(':');const v=Number(e.target.value);const t=(set.tiers[k]||[0,0,0]).slice();t[+i]=v>0?Math.round(v*100)/100:0;if(t[1]||t[2])set.tiers[k]=t;else delete set.tiers[k];save();});
   $('#wl').oninput=e=>{const k=e.target.dataset.wp;if(!k)return;const v=Number(e.target.value);if(v>0)set.prices[k]=Math.round(v*100)/100;else delete set.prices[k];save();
     clearTimeout(draw.t);draw.t=setTimeout(()=>{const f=document.activeElement&&document.activeElement.dataset.wp;draw();if(f){const el=document.querySelector(`[data-wp="${f}"]`);if(el){el.focus();const l=el.value.length;try{el.setSelectionRange(l,l);}catch(_){}}}},900);};
   watchProducts(l=>{prods=l;draw();});
   sub(onSnapshot(collection(db,'boRecipes'),s=>{recs=s.docs.map(dd).filter(live).sort(byName);draw();}));
-  getDoc(doc(db,'boWholesale','settings')).then(s=>{if(s.exists()){const d=s.data();set={prices:d.prices||{},pack:Number(d.pack)||0,lows:d.lows||{}};}loaded=true;draw();}).catch(()=>{});
+  getDoc(doc(db,'boWholesale','settings')).then(s=>{if(s.exists()){const d=s.data();set={prices:d.prices||{},pack:Number(d.pack)||0,lows:d.lows||{},tiers:d.tiers||{}};}loaded=true;draw();}).catch(()=>{});
 }
 
 // ---------- Wholesale accounts ----------
@@ -536,14 +538,16 @@ export function showWsAccounts(){
     <label class="small">Phone<input id="wp" inputmode="tel" value="${esc(a.phone||'')}"></label>
     <label class="small">Email<input id="we" inputmode="email" value="${esc(a.email||'')}"></label>
     <label class="small">Delivery address <span class="mut">(optional)</span><input id="wa" value="${esc(a.address||'')}"></label>
+    ${items.length?`<div class="small" style="margin-top:12px"><b>Special pricing</b> <span class="mut">(optional: one price for any amount, only for this account. Leave blank for normal pricing.)</span></div>
+    <table class="bo-t">${items.map(i=>`<tr><td>${esc(i.name)}<div class="mut small">normal ${money(i.price)}</div></td><td class="r"><input data-sp="${esc(i.key)}" type="number" step="0.05" min="0" inputmode="decimal" style="width:96px;text-align:right" value="${(a.special||{})[i.key]?Number(a.special[i.key]).toFixed(2):''}" placeholder="normal"></td></tr>`).join('')}</table>`:''}
     ${a.id?`<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="wact" ${a.active!==false?'checked':''} style="width:auto"> Link is active</label>`:''}
     <div class="two" style="margin-top:12px"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="wsave">Save</button></div>`);
-    w.querySelector('#wsave').onclick=async e=>{e.target.disabled=true;try{await growthApi('wsAdmin',{op:'save',id:a.id,business:w.querySelector('#wb').value,contact:w.querySelector('#wc').value,phone:w.querySelector('#wp').value,email:w.querySelector('#we').value,address:w.querySelector('#wa').value,active:a.id?w.querySelector('#wact').checked:true});w.remove();load();}catch(err){alert(err.message);e.target.disabled=false;}};};
-  let accts=[];
-  const load=async()=>{try{const r=await growthApi('wsAdmin',{op:'list'});accts=r.accounts;
+    w.querySelector('#wsave').onclick=async e=>{e.target.disabled=true;try{await growthApi('wsAdmin',{op:'save',id:a.id,business:w.querySelector('#wb').value,contact:w.querySelector('#wc').value,phone:w.querySelector('#wp').value,email:w.querySelector('#we').value,address:w.querySelector('#wa').value,special:Object.fromEntries([...w.querySelectorAll('[data-sp]')].map(x=>[x.dataset.sp,x.value])),active:a.id?w.querySelector('#wact').checked:true});w.remove();load();}catch(err){alert(err.message);e.target.disabled=false;}};};
+  let accts=[],items=[];
+  const load=async()=>{try{const r=await growthApi('wsAdmin',{op:'list'});accts=r.accounts;items=r.items||[];
     $('#wsl').innerHTML=(r.hasPrices?'':`<div class="card warn small">Set your prices first in <a data-go="bowhole" href="#">Wholesale Prices</a>. Order links show only the items you've priced.</div>`)
       +(accts.length?accts.map((a,i)=>`<div class="card" style="${a.active?'':'opacity:.55'}"><div class="ih"><b>${esc(a.business)}</b><span class="mut small">${a.orders?`${a.orders} order${a.orders>1?'s':''} · ${money(a.spent)}`:'no orders yet'}</span></div>
-        <div class="mut small">${esc([a.contact,a.phone,a.email].filter(Boolean).join(' · '))}${a.active?'':' · link turned off'}</div>
+        <div class="mut small">${esc([a.contact,a.phone,a.email].filter(Boolean).join(' · '))}${a.active?'':' · link turned off'}${Object.keys(a.special||{}).length?' · <b>special pricing</b>':''}</div>
         <div class="two" style="margin-top:10px"><button class="btn" data-share="${i}">Send order link</button><button class="btn ghost" data-edit="${i}">Edit</button></div></div>`).join('')
         :'<p class="mut center">No wholesale accounts yet.</p>')
       +(r.orders.length?`<div class="sec">Recent paid orders</div><div class="card"><table class="bo-t">${r.orders.map(o=>`<tr><td><b>${esc(o.business)}</b><div class="mut small">${esc(o.label||o.date)} · ${o.method==='delivery'?'Delivery':'Pickup'}</div></td><td class="r">${o.pieces} pcs<div class="mut small">${money(o.total)}</div></td></tr>`).join('')}</table></div>`:'');
