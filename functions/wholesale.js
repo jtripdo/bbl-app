@@ -30,26 +30,40 @@ function photoFor(name) {
 }
 
 // Items a wholesale customer can order: the plain biscuit and each breakfast sandwich Joe has priced.
-async function catalog() {
+// acct (optional): a wholesale account; its special prices replace the normal ones.
+async function catalog(acct) {
   const [setS, recS] = await Promise.all([db().collection("boWholesale").doc("settings").get(), db().collection("boRecipes").get()]);
   const set = setS.exists ? setS.data() : {};
-  const prices = set.prices || {}, lows = set.lows || {};
+  const prices = set.prices || {}, lows = set.lows || {}, tiers = set.tiers || {}, special = (acct && acct.special) || {};
   const recs = recS.docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => r.active !== false);
   const out = [];
-  if (prices.biscuit > 0) out.push({ key: "biscuit", name: "Plain biscuit", note: "Baked fresh, ready to warm and serve", photo: photoFor(""), price: prices.biscuit, low: lows.biscuit || 0 });
+  if (prices.biscuit > 0) out.push({ key: "biscuit", name: "Plain biscuit", note: "Baked fresh, ready to warm and serve", photo: photoFor(""), price: prices.biscuit, low: lows.biscuit || 0, tiers: tiers.biscuit, special: special.biscuit });
   recs.filter((r) => r.type !== "batch" && prices[r.id] > 0).sort((a, b) => (a.name || "").localeCompare(b.name || ""))
-    .forEach((r) => out.push({ key: r.id, name: r.name, note: "Breakfast sandwich, wrapped and ready to warm", photo: photoFor(r.name), price: prices[r.id], low: lows[r.id] || 0 }));
+    .forEach((r) => out.push({ key: r.id, name: r.name, note: "Breakfast sandwich, wrapped and ready to warm", photo: photoFor(r.name), price: prices[r.id], low: lows[r.id] || 0, tiers: tiers[r.id], special: special[r.id] }));
   return out;
 }
 
 // Price each piece at for an order of `pieces` total.
+// Typed tier prices (100–250 / 251–450 / 451+) win over the automatic $0.75 steps. A special price for
+// this account is one flat price at any quantity.
+// item.tiers = [unused, price for 251–450, price for 451+]; a blank (0) tier falls back to the automatic step.
+const typedAt = (item, i) => (Array.isArray(item.tiers) && Number(item.tiers[i]) > 0 ? Number(item.tiers[i]) : 0);
+const hasTyped = (item) => typedAt(item, 1) > 0 || typedAt(item, 2) > 0;
 function tierPrice(item, pieces) {
+  if (Number(item.special) > 0) return Number(item.special);
+  const ti = pieces <= TIER_BASE ? 0 : pieces <= TIER_BASE + TIER_STEP ? 1 : 2;
+  if (ti && typedAt(item, ti)) return typedAt(item, ti);
   const steps = pieces > TIER_BASE ? Math.ceil((pieces - TIER_BASE) / TIER_STEP) : 0;
   const off = Math.min(steps * TIER_DROP, MAX_OFF);
   const floor = item.key === "biscuit" ? Math.min(1, item.price) : 0.25; // plain biscuits never under $1.00
   return Math.max(floor, Math.round((item.price - off) * 100) / 100);
 }
 function tiersFor(item) {
+  if (Number(item.special) > 0) return [{ from: MIN_PIECES, to: null, price: Number(item.special), special: true }];
+  if (hasTyped(item)) {
+    const a = MIN_PIECES, b2 = TIER_BASE + 1, c = TIER_BASE + TIER_STEP + 1;
+    return [{ from: a, to: TIER_BASE, price: tierPrice(item, a) }, { from: b2, to: c - 1, price: tierPrice(item, b2) }, { from: c, to: null, price: tierPrice(item, c) }];
+  }
   const rows = [];
   for (let s = 0; s < 6; s++) {
     const from = s === 0 ? MIN_PIECES : TIER_BASE + (s - 1) * TIER_STEP + 1, to = TIER_BASE + s * TIER_STEP;
@@ -81,7 +95,7 @@ async function account(k) {
 // ---------- customer (private link) ----------
 async function view(b) {
   const a = await account(b.k);
-  const items = await catalog();
+  const items = await catalog(a);
   const os = await db().collection("wsOrders").where("accountId", "==", a.id).get();
   const orders = os.docs.map((d) => d.data()).filter((o) => o.status === "paid").sort((x, y) => (y.atMs || 0) - (x.atMs || 0));
   const last = orders[0] || null;
@@ -96,7 +110,7 @@ async function view(b) {
 async function slots(b) { await account(b.k); return { slots: slotsFor(String(b.date || "")) }; }
 
 async function priceOut(b, a) {
-  const items = await catalog();
+  const items = await catalog(a);
   const lines = [];
   let pieces = 0;
   for (const it of items) {
@@ -196,9 +210,10 @@ async function admin(b) {
     return {
       accounts: as.docs.map((d) => { const a = d.data(); const mine = orders.filter((o) => o.accountId === d.id && o.status === "paid");
         return { id: d.id, business: a.business, contact: a.contact || "", phone: a.phone || "", email: a.email || "", address: a.address || "", active: a.active !== false,
-          link: `${SITE}/wholesale-order.html?k=${a.token}`, orders: mine.length, spent: mine.reduce((s, o) => s + (o.total || 0), 0), lastDate: (mine[0] || {}).date || "" }; })
+          special: a.special || {}, link: `${SITE}/wholesale-order.html?k=${a.token}`, orders: mine.length, spent: mine.reduce((s, o) => s + (o.total || 0), 0), lastDate: (mine[0] || {}).date || "" }; })
         .sort((x, y) => x.business.localeCompare(y.business)),
       orders: orders.filter((o) => o.status === "paid").slice(0, 30).map((o) => ({ business: o.business, date: o.date, label: o.label, pieces: o.pieces, total: o.total, method: o.method })),
+      items: (await catalog()).map((i) => ({ key: i.key, name: i.name, price: i.price })),
       hasPrices: (await catalog()).length > 0,
     };
   }
@@ -206,6 +221,9 @@ async function admin(b) {
     const d = { business: clean(b.business, 80), contact: clean(b.contact, 60), phone: clean(b.phone, 20), email: clean(b.email, 80).toLowerCase(), address: clean(b.address, 160) };
     if (!d.business) throw new WsError("Add the business name.");
     if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) throw new WsError("That email doesn't look right.");
+    // Special pricing: { itemKey: price }. Blank or 0 = normal pricing for that item.
+    d.special = {};
+    for (const [k, v] of Object.entries(b.special || {})) { const n = Math.round(Number(v) * 100) / 100; if (/^[A-Za-z0-9_-]{1,40}$/.test(k) && n > 0 && n < 100) d.special[k] = n; }
     if (b.id) { await db().collection("wsAccounts").doc(clean(b.id, 40)).update({ ...d, active: b.active !== false }); return { ok: true }; }
     const ref = await db().collection("wsAccounts").add({ ...d, active: true, token: crypto.randomBytes(16).toString("hex"), createdAt: Date.now() });
     return { ok: true, id: ref.id };

@@ -90,8 +90,8 @@ def fake_api(url, body):
         if a in ("pay", "checkout"): return {"ok": True, "orderId": "demo"}
         return {"ok": True, "terminal": False}
     if a == "wsAdmin":
-        return {"hasPrices": True, "accounts": [{"id": "w1", "business": "Sunrise Diner", "contact": "Pat", "phone": "813-555-0100", "email": "pat@example.com", "address": "", "active": True, "link": "https://example.com/wholesale-order.html?k=abc", "orders": 3, "spent": 912.5, "lastDate": "2026-12-01"}],
-                "orders": [{"business": "Sunrise Diner", "date": "2026-12-01", "label": "Tue, Dec 1 · 7:00 AM", "pieces": 300, "total": 525, "method": "delivery"}]}
+        return {"hasPrices": True, "accounts": [{"id": "w1", "business": "Sunrise Diner", "contact": "Pat", "phone": "813-555-0100", "email": "pat@example.com", "address": "", "active": True, "special": {"biscuit": 1.75}, "link": "https://example.com/wholesale-order.html?k=abc", "orders": 3, "spent": 912.5, "lastDate": "2026-12-01"}],
+                "items": [{"key": "biscuit", "name": "Plain biscuit", "price": 2}, {"key": "r2", "name": "Sausage, Egg, Cheese", "price": 6}], "orders": [{"business": "Sunrise Diner", "date": "2026-12-01", "label": "Tue, Dec 1 · 7:00 AM", "pieces": 300, "total": 525, "method": "delivery"}]}
     if a == "wsView":
         t = lambda p: [{"from": 100, "to": 250, "price": p}, {"from": 251, "to": 450, "price": round(p - .75, 2)}, {"from": 451, "to": None, "price": round(p - 1.5, 2)}]
         return {"business": "Sunrise Diner", "contact": "Pat", "address": "123 Main St, Tampa", "minPieces": 100, "leadHours": 48, "tier": {},
