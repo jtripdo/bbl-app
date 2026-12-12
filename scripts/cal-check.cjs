@@ -6,7 +6,7 @@ const sq = async (p, body) => { const r = await fetch("https://connect.squareup.
   const items = objs.filter((o) => o.type === "ITEM" && !o.is_deleted);
   const have = (n) => items.some((o) => o.item_data.name.toLowerCase() === n.toLowerCase());
   const cats = objs.filter((o) => o.type === "CATEGORY");
-  const sec = items.find((o) => { const n = o.item_data.name; return /sausage/i.test(n) && /egg/i.test(n) && /cheese/i.test(n) && !/bacon|dozen|cater/i.test(n) && (o.item_data.categories || []).some((x) => !/cater/i.test(((objs.find((y) => y.id === x.id) || {}).category_data || {}).name || "")); });
+  const sec = items.find((o) => /^s\.e\.c\.?$/i.test(o.item_data.name.trim()));
   if (!sec) { items.filter((o) => o.present_at_all_locations !== false || (o.present_at_location_ids || []).includes("LTRDX64JHBHYM")).forEach((o) => console.log("cand:", o.item_data.name, "|", (o.item_data.categories || []).map((z) => ((objs.find((y) => y.id === z.id) || {}).category_data || {}).name).join(","), "| locs:", o.present_at_all_locations === false ? (o.present_at_location_ids || []).join(",") : "all")); throw new Error("SEC not found"); }
   const catName = (id) => (cats.find((x) => x.id === id) || {}).category_data?.name || "";
   const secCats = (sec.item_data.categories || []).map((x) => x.id).filter((id) => !/cater/i.test(catName(id)));
@@ -21,11 +21,11 @@ const sq = async (p, body) => { const r = await fetch("https://connect.squareup.
         item_variation_data: { item_id: "#" + key, name: "Regular", pricing_type: "FIXED_PRICING", price_money: { amount: cents, currency: "USD" } } }] },
   });
   const want = [
-    mk("drizzy", "BBL Drizzy", "Our Sausage, Egg & Cheese with a drizzle of our seasonal jam. Jam of the month: cranberry jalapeño.", 1200, [], true),
-    mk("four", "4-Pack Toasted Biscuits + Jam", "Four BBL buttermilk biscuits, toasted, with a side of our jam of the month. Jam of the month: cranberry jalapeño.", 1000),
-    mk("dozen", "Plain Dozen + Big Jam", "A dozen plain BBL buttermilk biscuits with a big side of our jam of the month. Jam of the month: cranberry jalapeño.", 3000, caterCat ? [caterCat.id] : []),
+    mk("drizzy", "bbl drizzy", "Our s.e.c (sausage, egg & cheese) with a drizzle of our seasonal jam. Jam of the month: cranberry jalapeño.", 1200, [], true),
+    mk("four", "4 pack + jam", "Four BBL buttermilk biscuits, toasted, with a side of our jam of the month. Jam of the month: cranberry jalapeño.", 1000),
+    mk("dozen", "plain dozen + big jam", "A dozen plain BBL buttermilk biscuits with a big side of our jam of the month. Jam of the month: cranberry jalapeño.", 3000, caterCat ? [caterCat.id] : []),
   ].filter((o) => { if (have(o.item_data.name)) { console.log("already there:", o.item_data.name); return false; } return true; });
   if (want.length) await sq("/catalog/batch-upsert", { idempotency_key: "bbl-new-items-dec12", batches: [{ objects: want }] });
   const after = []; c = null; do { const r = await sq("/catalog/list?types=ITEM" + (c ? "&cursor=" + c : "")); after.push(...(r.objects || [])); c = r.cursor; } while (c);
-  for (const n of ["BBL Drizzy", "4-Pack Toasted Biscuits + Jam", "Plain Dozen + Big Jam"]) { const o = after.find((x) => x.item_data.name === n); console.log("now:", n, "|", o ? "$" + o.item_data.variations[0].item_variation_data.price_money.amount / 100 + " | cats " + (o.item_data.categories || []).length : "MISSING"); }
+  for (const n of ["bbl drizzy", "4 pack + jam", "plain dozen + big jam"]) { const o = after.find((x) => x.item_data.name === n); console.log("now:", n, "|", o ? "$" + o.item_data.variations[0].item_variation_data.price_money.amount / 100 + " | cats " + (o.item_data.categories || []).length : "MISSING"); }
 })().catch((e) => { console.error("error:", e.message); process.exit(1); });
