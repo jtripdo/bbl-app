@@ -1,14 +1,8 @@
-// Read-only: wholesale prices, encrypted to a one-time key so they never show in the public log.
-const admin = require("firebase-admin"); const crypto = require("crypto");
-admin.initializeApp({ projectId: process.env.PROJECT_ID });
-const db = admin.firestore();
-const PUB = "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlbNAAZ8N2GyMYVmetnnf\nDL5Y5q+ev9Ug9Kr7+It8q/Yqv1P+6kPmT8UG0p1OzDoZQbX/Gtfvrd6HbCkyuVni\n9eQV+wez4DeRtoMY0gj5+nAEF0/r16AnvF2ozYm+3BrxxM+xTWY3PI/2bZBXDncl\nlKglI6A69ILSZP/0U1aCmsE1hfZgfhfR7zqJeJHDqk7roUgtrmN1HMiu+9XkGKMw\n6CoL8y1Clm1EM8hnTjOdedKjAwhRUPpGVqfoe87AGe5Sz/ejwUBI8tlbTZVn0xsD\ndos65/CvF5iwJagY1Njgd0gzHnK58cI8cp29IZgpccuepYIlrNOwhMDnJUxHrj7J\nZwIDAQAB\n-----END PUBLIC KEY-----";
+// Read-only: counter menu prices at BBL @ Pasta Packs (public menu prices).
+const LOC = "LTRDX64JHBHYM";
+const sq = async (p) => (await fetch("https://connect.squareup.com/v2" + p, { headers: { Authorization: "Bearer " + process.env.SQUARE_ACCESS_TOKEN, "Square-Version": "2024-10-17" } })).json();
+const at = (o) => o.present_at_all_locations === false ? (o.present_at_location_ids || []).includes(LOC) : !(o.absent_at_location_ids || []).includes(LOC);
 (async () => {
-  const [s, r] = await Promise.all([db.collection("boWholesale").doc("settings").get(), db.collection("boRecipes").get()]);
-  const names = Object.fromEntries(r.docs.map((d) => [d.id, (d.data().type || "menu") + ":" + d.data().name + (d.data().active === false ? " (off)" : "")]));
-  const set = s.exists ? s.data() : {};
-  const out = JSON.stringify({ prices: Object.fromEntries(Object.entries(set.prices || {}).map(([k, v]) => [names[k] || k, v])), pack: set.pack || 0 });
-  const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
-  const ct = Buffer.concat([c.update(out), c.final()]);
-  console.log("ENC:" + [crypto.publicEncrypt({ key: PUB, oaepHash: "sha256" }, key), iv, c.getAuthTag(), ct].map((b) => b.toString("base64")).join("."));
+  let objs = [], c; do { const r = await sq("/catalog/list?types=ITEM" + (c ? "&cursor=" + c : "")); objs.push(...(r.objects || [])); c = r.cursor; } while (c);
+  for (const o of objs.filter((o) => at(o) && !o.is_deleted)) for (const v of o.item_data.variations || []) if (at(v)) console.log("item:", o.item_data.name, "|", v.item_variation_data.name, "|", ((v.item_variation_data.price_money || {}).amount || 0) / 100);
 })().catch((e) => { console.error(e.message); process.exit(1); });
