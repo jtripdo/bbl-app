@@ -1,10 +1,10 @@
-// One-time (Joe asked Dec 12): set Square photos for french toast sticks and bbl drizzy.
+// One-time (Joe asked Dec 12): french toast sticks photo on the catering tray too.
 const fs = require("fs");
 const H = { Authorization: "Bearer " + process.env.SQUARE_ACCESS_TOKEN, "Square-Version": "2024-10-17" };
 const sq = async (p) => (await fetch("https://connect.squareup.com/v2" + p, { headers: H })).json();
 (async () => {
   let objs = [], c; do { const r = await sq("/catalog/list?types=ITEM" + (c ? "&cursor=" + c : "")); objs.push(...(r.objects || [])); c = r.cursor; } while (c);
-  for (const [name, file] of [["french toast sticks", "menu-ftsticks.jpg"], ["bbl drizzy", "menu-drizzy.jpg"]]) {
+  for (const [name, file] of [["french toast sticks tray", "menu-ftsticks.jpg"]]) {
     const it = objs.find((o) => !o.is_deleted && o.item_data.name.trim().toLowerCase() === name);
     if (!it) { console.log("not found:", name); continue; }
     const fd = new FormData();
