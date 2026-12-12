@@ -6,7 +6,7 @@ const sq = async (p, body) => { const r = await fetch("https://connect.squareup.
   const items = objs.filter((o) => o.type === "ITEM" && !o.is_deleted);
   const have = (n) => items.some((o) => o.item_data.name.toLowerCase() === n.toLowerCase());
   const cats = objs.filter((o) => o.type === "CATEGORY");
-  const sec = items.find((o) => /^sausage,?\s*egg\s*(&|and)\s*cheese/i.test(o.item_data.name) && !/dozen/i.test(o.item_data.name));
+  const sec = items.find((o) => { const n = o.item_data.name; return /sausage/i.test(n) && /egg/i.test(n) && /cheese/i.test(n) && !/bacon|dozen|cater/i.test(n) && (o.item_data.categories || []).some((x) => !/cater/i.test(((objs.find((y) => y.id === x.id) || {}).category_data || {}).name || "")); });
   if (!sec) throw new Error("SEC not found");
   const catName = (id) => (cats.find((x) => x.id === id) || {}).category_data?.name || "";
   const secCats = (sec.item_data.categories || []).map((x) => x.id).filter((id) => !/cater/i.test(catName(id)));
