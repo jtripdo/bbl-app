@@ -161,6 +161,16 @@ async function popupEvents() {
   return evCache.list.filter((e) => !(closed.includes(e.date) && atCounter(e)));
 }
 
+// A Pasta Packs "pop-up" on a day the counter is normally open is just the counter: people order it
+// under Pasta Packs, so it isn't listed again as a pop-up. Special events there on other days still are.
+const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+async function notCounterDays(list) {
+  const counter = (await onlineLocations().catch(() => [])).find((l) => l.id === COUNTER);
+  const open = new Set(((counter && counter.business_hours && counter.business_hours.periods) || []).map((p) => p.day_of_week));
+  if (!open.size) return list;
+  return list.filter((e) => !(atCounter(e) && e.kds !== "popups" && open.has(WD[new Date(e.date + "T12:00:00Z").getUTCDay()])));
+}
+
 function dayLabel(ts, tz) {
   return new Date(ts).toLocaleDateString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" });
 }
@@ -311,7 +321,7 @@ async function availabilityFor(loc) {
     return { openNow: false, asap: false, canOrder: false, slots: [], popups: [], nextOpen: "", hoursToday: "", hasHours: true, paused: true,
       pauseMessage: sw.message || "Online ordering is paused right now. Come see us in person!" };
   }
-  if (loc.id === POP_UPS) return popupAvailability(loc, await popupEvents().catch(() => []), Date.now(), await fullSlots().catch(() => ({})));
+  if (loc.id === POP_UPS) return popupAvailability(loc, await notCounterDays(await popupEvents().catch(() => [])), Date.now(), await fullSlots().catch(() => ({})));
   return availability(loc, Date.now(), await closedDates().catch(() => []));
 }
 
