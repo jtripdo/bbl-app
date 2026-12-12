@@ -99,16 +99,17 @@ function availability(loc, now = Date.now(), closed = []) {
     }
   }
 
-  // Closed for the rest of today: let people pre-order for the next open day (within a week).
-  let aheadDay = "";
-  if (!slots.length) {
-    for (let i = 1; i < 15 && !slots.length; i++) {
-      for (const w of windowsForDay(periods, tz, now, i)) {
-        let t = Math.ceil(Math.max(w.start, now + PREP_MIN * 60000) / step) * step;
-        for (; t < w.end; t += step) slots.push({ at: t, label: label(t, tz) });
-      }
-      if (slots.length) aheadDay = dayLabel(slots[0].at, tz);
+  // Pre-order ahead: the next few open days (within two weeks), each slot labeled with its day.
+  // Days the owners marked closed are already skipped by windowsForDay.
+  const AHEAD_OPEN_DAYS = 4;
+  let aheadDay = "", openDays = 0;
+  for (let i = 1; i < 15 && openDays < AHEAD_OPEN_DAYS; i++) {
+    const before = slots.length;
+    for (const w of windowsForDay(periods, tz, now, i)) {
+      let t = Math.ceil(Math.max(w.start, now + PREP_MIN * 60000) / step) * step;
+      for (; t < w.end; t += step) if (!slots.some((s) => s.at === t)) slots.push({ at: t, label: label(t, tz), day: dayLabel(t, tz) });
     }
+    if (slots.length > before) { openDays++; if (!aheadDay && !before) aheadDay = dayLabel(slots[before].at, tz); }
   }
 
   let nextOpen = "";
@@ -125,7 +126,7 @@ function availability(loc, now = Date.now(), closed = []) {
     openNow,
     asap,
     canOrder: asap || slots.length > 0,
-    slots: slots.map((s) => ({ at: new Date(s.at).toISOString(), label: s.label, ...(aheadDay ? { day: aheadDay } : {}) })),
+    slots: slots.map((s) => ({ at: new Date(s.at).toISOString(), label: s.label, ...(s.day ? { day: s.day } : {}) })),
     aheadDay,
     nextOpen,
     hoursToday,
