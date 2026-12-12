@@ -1,20 +1,14 @@
-// One-time (Joe OK'd, Dec 11): turn the catering items on at BBL @ Pasta Packs in Square. Adds the location; removes nothing.
-const LOC = "LTRDX64JHBHYM";
-const sq = async (path, body) => { const r = await fetch("https://connect.squareup.com/v2" + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + process.env.SQUARE_ACCESS_TOKEN, "Square-Version": "2024-10-17", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json(); if (j.errors) throw new Error(JSON.stringify(j.errors).slice(0, 400)); return j; };
-const at = (o) => o.present_at_all_locations === false ? (o.present_at_location_ids || []).includes(LOC) : !(o.absent_at_location_ids || []).includes(LOC);
-const turnOn = (o) => { if (at(o)) return false; if (o.present_at_all_locations === false) o.present_at_location_ids = [...(o.present_at_location_ids || []), LOC]; o.absent_at_location_ids = (o.absent_at_location_ids || []).filter((x) => x !== LOC); return true; };
+// Read-only: wholesale prices, encrypted to a one-time key so they never show in the public log.
+const admin = require("firebase-admin"); const crypto = require("crypto");
+admin.initializeApp({ projectId: process.env.PROJECT_ID });
+const db = admin.firestore();
+const PUB = "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlbNAAZ8N2GyMYVmetnnf\nDL5Y5q+ev9Ug9Kr7+It8q/Yqv1P+6kPmT8UG0p1OzDoZQbX/Gtfvrd6HbCkyuVni\n9eQV+wez4DeRtoMY0gj5+nAEF0/r16AnvF2ozYm+3BrxxM+xTWY3PI/2bZBXDncl\nlKglI6A69ILSZP/0U1aCmsE1hfZgfhfR7zqJeJHDqk7roUgtrmN1HMiu+9XkGKMw\n6CoL8y1Clm1EM8hnTjOdedKjAwhRUPpGVqfoe87AGe5Sz/ejwUBI8tlbTZVn0xsD\ndos65/CvF5iwJagY1Njgd0gzHnK58cI8cp29IZgpccuepYIlrNOwhMDnJUxHrj7J\nZwIDAQAB\n-----END PUBLIC KEY-----";
 (async () => {
-  let objs = [], cursor;
-  do { const r = await sq("/catalog/list?types=ITEM,CATEGORY,TAX,MODIFIER_LIST" + (cursor ? "&cursor=" + cursor : "")); objs.push(...(r.objects || [])); cursor = r.cursor; } while (cursor);
-  const byId = Object.fromEntries(objs.map((o) => [o.id, o]));
-  const name = (id) => ((byId[id] || {}).category_data || {}).name || "";
-  const cater = objs.filter((o) => o.type === "ITEM" && [...(o.item_data.categories || []).map((c) => c.id), o.item_data.category_id].some((id) => /cater/i.test(name(id))));
-  const change = [];
-  for (const it of cater) { let c = turnOn(it); for (const v of it.item_data.variations || []) c = turnOn(v) || c; if (c) change.push(it); console.log("item:", it.item_data.name, "| was on at Pasta Packs:", !c); }
-  const extra = new Set(); for (const it of cater) { (it.item_data.tax_ids || []).forEach((t) => extra.add(t)); (it.item_data.modifier_list_info || []).forEach((m) => extra.add(m.modifier_list_id)); }
-  for (const id of extra) { const o = byId[id]; if (o && turnOn(o)) { change.push(o); console.log("also turning on:", o.type); } }
-  if (change.length) await sq("/catalog/batch-upsert", { idempotency_key: "cater-pp-" + Date.now(), batches: [{ objects: change }] });
-  console.log("updated:", change.length);
-  const r2 = []; let c2; do { const r = await sq("/catalog/list?types=ITEM" + (c2 ? "&cursor=" + c2 : "")); r2.push(...(r.objects || [])); c2 = r.cursor; } while (c2);
-  console.log("now on at Pasta Packs:", r2.filter((o) => cater.some((c) => c.id === o.id) && at(o)).length, "of", cater.length);
-})().catch((e) => { console.error("error:", e.message); process.exit(1); });
+  const [s, r] = await Promise.all([db.collection("boWholesale").doc("settings").get(), db.collection("boRecipes").get()]);
+  const names = Object.fromEntries(r.docs.map((d) => [d.id, (d.data().type || "menu") + ":" + d.data().name + (d.data().active === false ? " (off)" : "")]));
+  const set = s.exists ? s.data() : {};
+  const out = JSON.stringify({ prices: Object.fromEntries(Object.entries(set.prices || {}).map(([k, v]) => [names[k] || k, v])), pack: set.pack || 0 });
+  const key = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const ct = Buffer.concat([c.update(out), c.final()]);
+  console.log("ENC:" + [crypto.publicEncrypt({ key: PUB, oaepHash: "sha256" }, key), iv, c.getAuthTag(), ct].map((b) => b.toString("base64")).join("."));
+})().catch((e) => { console.error(e.message); process.exit(1); });
