@@ -30,7 +30,7 @@ function draw(k){
       <img src="logo-dark.png" alt="" style="width:92px">
       <div style="font-family:var(--display,'BBL Lab');font-size:40px;line-height:1;margin-top:10px">${esc(c.name)}</div>
       <div style="color:#D8C9A6;font-size:15px;margin-top:6px">{{brand.name}} · ${esc(c.email)}</div>
-      <div id="mcQr" style="background:#fff;border-radius:18px;padding:14px;width:min(240px,70vw);margin:18px auto 0;box-shadow:6px 6px 0 #F4B931"></div>
+      <div id="mcQr" style="background:#fff;border-radius:18px;padding:14px;width:min(240px,calc(70vw / var(--tz,1)));margin:18px auto 0;box-shadow:6px 6px 0 #F4B931"></div>
       <div style="color:#D8C9A6;font-size:15px;margin-top:14px">Have them point their phone camera here</div>
     </div>
     <button class="btn" id="mcSend" style="width:100%;margin-top:14px;font-size:18px">Send my card</button>

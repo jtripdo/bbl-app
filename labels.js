@@ -30,7 +30,7 @@ const STYLE=`<style>
 .pl-on.today{box-shadow:inset 4px 0 0 var(--acc),var(--shadow)}
 .pl-b{background:var(--card2);color:var(--ink);border:0;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700}
 .pl-sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
-.pl-sheet>div{background:var(--bg);width:min(520px,100vw);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.pl-sheet>div{background:var(--bg);width:min(520px,calc(100vw / var(--tz,1)));border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
 .pl-step{display:flex;align-items:center;gap:14px;justify-content:center;margin:12px 0}
 .pl-step button{width:52px;height:52px;border-radius:50%;border:0;background:var(--card2);color:var(--ink);font-size:26px}
 .pl-step b{font-size:28px;min-width:40px;text-align:center}

@@ -155,7 +155,7 @@ export async function showPostMaker(e){
   const render=async()=>{
     $w('#igStyle').style.display=video||quick?'none':'flex';
     if(video){
-      $w('#igImg').innerHTML=`<video src="${videoUrl}" controls playsinline muted style="width:100%;max-height:70vh;border-radius:12px;display:block;background:#000"></video><p class="mut small" style="margin:6px 0 0">Posts as a Reel. <button class="link" id="igNoVid">Use a photo instead</button></p>`;
+      $w('#igImg').innerHTML=`<video src="${videoUrl}" controls playsinline muted style="width:100%;max-height:calc(70vh / var(--tz,1));border-radius:12px;display:block;background:#000"></video><p class="mut small" style="margin:6px 0 0">Posts as a Reel. <button class="link" id="igNoVid">Use a photo instead</button></p>`;
       $w('#igNoVid').onclick=()=>{video=null;videoId='';render();};
       const a=$w('#igSave');a.href=videoUrl;a.download=video.name||'bbl-popup.mp4';a.textContent='Save video';canvas=null;return;
     }
