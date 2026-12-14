@@ -194,18 +194,37 @@ board.addEventListener("click", (e) => {
 $("recallBtn").addEventListener("click", recall);
 
 // ---------- sound, screen, clock ----------
-let audio = null;
+let audio = null, loud = null;
+// New-ticket alarm: three sharp two-note rings at full volume, pushed through a limiter so it
+// is as loud as the iPad can play without crackling.
 function beep() {
   if (!state.sound || !audio) return;
-  [0, 0.18].forEach((delay, i) => {
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    o.frequency.value = i ? 1320 : 880;
-    g.gain.setValueAtTime(0.25, audio.currentTime + delay);
-    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + delay + 0.16);
-    o.connect(g).connect(audio.destination);
-    o.start(audio.currentTime + delay);
-    o.stop(audio.currentTime + delay + 0.17);
+  try { if (audio.state !== "running") audio.resume(); } catch (e) {}
+  if (!loud) {
+    loud = audio.createDynamicsCompressor();
+    loud.threshold.value = -6; loud.knee.value = 0; loud.ratio.value = 20;
+    loud.attack.value = 0.002; loud.release.value = 0.1;
+    loud.connect(audio.destination);
+  }
+  const t0 = audio.currentTime + 0.02;
+  [0, 0.5, 1].forEach((ring) => {
+    [[0, 1047], [0.2, 1568]].forEach(([d, hz]) => {
+      const at = t0 + ring + d;
+      // a square wave cuts through kitchen noise; a second one an octave up adds bite
+      [[hz, "square", 0.9], [hz * 2, "triangle", 0.5]].forEach(([f, type, vol]) => {
+        const o = audio.createOscillator();
+        const g = audio.createGain();
+        o.type = type;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(vol, at + 0.01);
+        g.gain.setValueAtTime(vol, at + 0.15);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.2);
+        o.connect(g).connect(loud);
+        o.start(at);
+        o.stop(at + 0.21);
+      });
+    });
   });
 }
 $("soundBtn").addEventListener("click", () => {

@@ -40,7 +40,7 @@ input,select,textarea{width:100%;font:inherit;font-size:16px;padding:12px;border
 .oh label{white-space:nowrap}
 .oh input{margin:0;text-align:right}
 .need{margin-top:8px;font-size:16px;color:var(--acc)}
-.msgs{height:55vh;overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}
+.msgs{height:calc(55vh / var(--tz,1));overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}
 .msg{background:#f1ede4;border-radius:12px;padding:8px 12px;margin-bottom:8px;max-width:85%;word-wrap:break-word}
 .msg.me{background:var(--ink);color:#fff;margin-left:auto}
 .mh{font-size:11px;opacity:.7;margin-bottom:2px}

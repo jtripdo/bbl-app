@@ -562,7 +562,7 @@ export function showWsAccounts(){
   load();
 }
 function overlayBox(html){const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center';
-  w.innerHTML=`<div class="card" style="width:min(520px,100%);max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;margin:0">${html}</div>`;
+  w.innerHTML=`<div class="card" style="width:min(520px,100%);max-height:calc(90vh / var(--tz,1));overflow:auto;border-radius:20px 20px 0 0;margin:0">${html}</div>`;
   w.onclick=e=>{if(e.target===w||e.target.closest('[data-close]'))w.remove();};document.body.appendChild(w);return w;}
 
 export function showRecipeForm(id){

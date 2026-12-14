@@ -13,7 +13,7 @@ const STYLE=`<style>
 .e6-b{border:0;border-radius:999px;padding:9px 14px;font-weight:800;font-size:13px}
 .e6-86{background:#ef8a6f;color:#1a1208}.e6-on{background:var(--ok);color:#0d1a12}
 .e6-sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
-.e6-sheet>div{background:var(--bg);width:min(520px,100vw);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.e6-sheet>div{background:var(--bg);width:min(520px,calc(100vw / var(--tz,1)));border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
 </style>`;
 const endOfDay=()=>{const d=new Date();d.setHours(23,59,59,999);return d.getTime();};
 const keyOf=(itemId,loc)=>`${itemId}__${loc}`;

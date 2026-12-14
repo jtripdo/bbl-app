@@ -31,6 +31,7 @@ h2.center{font-size:26px;font-weight:800;letter-spacing:0;margin:10px 0 22px}
 .big{background:var(--card);color:var(--ink);border:0;box-shadow:var(--shadow);border-radius:20px;padding:24px;transition:transform .12s}
 .big:active{transform:scale(.97)}
 .card{background:var(--card);border:0;box-shadow:var(--shadow);border-radius:18px;padding:16px;transition:transform .12s}
+button.card{color:var(--ink)}
 .card[data-go]{cursor:pointer}
 .card[data-go]:active{transform:scale(.985)}
 .card.dim{box-shadow:none;background:transparent;border:1px solid var(--line)}

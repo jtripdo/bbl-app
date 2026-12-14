@@ -66,7 +66,7 @@ function drawQueue(q){
       if(file.size>60*1024*1024){alert('That video is over 60 MB. Trim it or pick a shorter one (Reels work best under 90 seconds).');return;}
       if(vids[id])URL.revokeObjectURL(vids[id].url);
       vids[id]={file,url:URL.createObjectURL(file)};delete photos[id];
-      $(`#mkImg_${id}`).innerHTML=`<video src="${vids[id].url}" controls playsinline muted style="width:100%;max-height:60vh;border-radius:12px;display:block;background:#000"></video><div class="small mut" style="margin-top:4px">Posts as a Reel (also shows in your feed).</div>`;return;}
+      $(`#mkImg_${id}`).innerHTML=`<video src="${vids[id].url}" controls playsinline muted style="width:100%;max-height:calc(60vh / var(--tz,1));border-radius:12px;display:block;background:#000"></video><div class="small mut" style="margin-top:4px">Posts as a Reel (also shows in your feed).</div>`;return;}
     if(vids[id]){URL.revokeObjectURL(vids[id].url);delete vids[id];}
     try{photos[f.dataset.id]=await shrink(f.files[0]);const im=$(`#mkImg_${f.dataset.id}`);im.innerHTML=`<img src="${photos[f.dataset.id]}" alt="" style="width:100%;border-radius:12px;display:block">`;}catch(err){alert(err.message);}};
 }
@@ -74,7 +74,7 @@ const KIND={ig:'📸 Instagram post',special:'📱 App special',gbp:'🗺️ Goo
 const OUT={influencer:'Food creator',press:'Local press',catering:'Catering prospect'};
 const area=(x,f,v,rows,ro)=>`<textarea data-f="${f}" rows="${rows}" ${ro} style="width:100%">${esc(v||'')}</textarea>`;
 const line=(f,v,ro,extra='')=>`<input data-f="${f}" value="${esc(v??'')}" ${ro} ${extra} style="width:100%;margin-top:8px">`;
-const pic=x=>`<div id="mkImg_${x.id}" style="margin:8px 0">${vids[x.id]?`<video src="${vids[x.id].url}" controls playsinline muted style="width:100%;max-height:60vh;border-radius:12px;display:block;background:#000"></video>`:photos[x.id]?`<img src="${photos[x.id]}" alt="" style="width:100%;border-radius:12px;display:block">`:x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" style="width:100%;border-radius:12px;display:block">`:x.kind==='ig'?`<div class="small warn" style="padding:16px;border:1.5px dashed currentColor;border-radius:12px;text-align:center">No menu photo yet. Add one to approve.</div>`:''}</div>`;
+const pic=x=>`<div id="mkImg_${x.id}" style="margin:8px 0">${vids[x.id]?`<video src="${vids[x.id].url}" controls playsinline muted style="width:100%;max-height:calc(60vh / var(--tz,1));border-radius:12px;display:block;background:#000"></video>`:photos[x.id]?`<img src="${photos[x.id]}" alt="" style="width:100%;border-radius:12px;display:block">`:x.imgUrl?`<img src="${esc(x.imgUrl)}" alt="" style="width:100%;border-radius:12px;display:block">`:x.kind==='ig'?`<div class="small warn" style="padding:16px;border:1.5px dashed currentColor;border-radius:12px;text-align:center">No menu photo yet. Add one to approve.</div>`:''}</div>`;
 function card(x){
   const ro=!owner()?'disabled':'';
   let body='',ok='✅ Approve',extra='';
