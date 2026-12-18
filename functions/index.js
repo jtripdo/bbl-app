@@ -643,8 +643,7 @@ exports.growth = onRequest({ cors: true, timeoutSeconds: 300, memory: "512MiB" }
     if (b.action === "appSpecialDelete") return res.json(await appSpecials.remove(b.id));
     if (b.action === "appSpecialEnd") return res.json(await appSpecials.endNow(b.id));
     if (b.action === "igVideoPart") return res.json(await insta.videoPart(b));
-    if (b.action === "popupMenuGet") { const m = await kiosk.getMenu(online.POP_UPS); return res.json({ limited: await online.popupLimited(), items: m.items.map((i) => ({ id: i.id, name: i.name })) }); }
-    if (b.action === "popupMenuSet") return res.json(await online.setPopupLimited(b.limited));
+    if (b.action === "popupMenuGet") { const m = await kiosk.getMenu(online.POP_UPS); return res.json({ limited: await online.popupLimited(), legacyOn: await online.legacySpecials(), items: m.items.map((i) => ({ id: i.id, name: i.name })) }); }
     if (b.action === "igSave") return res.json(await insta.save(b, who));
     if (b.action === "igCancel") return res.json(await insta.cancel(b.id));
     if (b.action === "gbpStatus") return res.json(await gbp.statusFor());

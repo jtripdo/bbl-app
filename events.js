@@ -28,10 +28,11 @@ export function showEvents(){
   <textarea id="ecitems" rows="3" placeholder="Catering items, one per line (e.g. 2 x The BBL Dozen)" maxlength="1500" hidden></textarea>
   <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="epu" style="width:auto"> Show on website pop-up calendar</label>
   <label class="ib" style="gap:8px;margin:6px 0"><input type="checkbox" id="epre" style="width:auto" checked> Customers can pre-order online</label>
+  <div id="espec" hidden></div>
   <div class="two"><span class="mut small" style="align-self:center">Repeat</span><select id="erep" style="margin:0"><option value="">Doesn't repeat</option><option value="w1">Every week</option><option value="w2">Every 2 weeks</option><option value="mw">Every month (same weekday)</option><option value="md">Every month (same date)</option></select></div>
   <div class="two" id="erepEnd" hidden><span class="mut small" style="align-self:center">Repeat until</span><input id="eunt" type="date" aria-label="Repeat until"></div>
   <p class="mut small" id="erepMsg" style="margin:4px 0"></p><p class="small" id="eConf" style="margin:4px 0"></p>
-  <button class="btn" id="ea">Add event</button></div></details>${S.role==='owner'||S.role==='manager'?`<details class="add" id="pmBox"><summary>Pop-up special items</summary><div><p class="mut small">Items you check here only show at pop-ups where you turn them on (on each pop-up below). Everything else is on every pop-up's menu. Items must be available at the Pop Ups location in Square to show up here.</p><div id="pmList"><p class="mut small">Loading the pop-up menu…</p></div><button class="btn" id="pmSave">Save</button><p class="small" id="pmMsg"></p></div></details>`:''}<div id="evConf"></div><div id="evOwnToggle"></div><div id="ev"></div><details class="add" style="margin-top:14px"><summary>Past events (last 60 days)</summary><div id="past"></div></details>`);
+  <button class="btn" id="ea">Add event</button></div></details><div id="evConf"></div><div id="evOwnToggle"></div><div id="ev"></div><details class="add" style="margin-top:14px"><summary>Past events (last 60 days)</summary><div id="past"></div></details>`);
   if($('#slotSave')){
     growthApi('slotsGet').then(r=>{$('#slotN').value=r.perSlot||0;$('#slotMsg').textContent=r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit right now.';}).catch(()=>{});
     $('#slotSave').onclick=async()=>{try{const r=await growthApi('slotsSet',{perSlot:$('#slotN').value});$('#slotMsg').innerHTML=`<span class="good">Saved. ${r.perSlot?`Limit: ${r.perSlot} per pickup time.`:'No limit.'}</span>`;}catch(e){$('#slotMsg').innerHTML=`<span class="bad">${esc(e.message)}</span>`;}};
@@ -43,14 +44,18 @@ export function showEvents(){
   if(own)watchCal(list=>{CAL=list;if(lastSnap)lastSnap();});
   const confOf=e=>own?conflictsFor(e,CAL):[];
   const confText=list=>list.map(c=>'• '+conflictLine(c)).join('\n');
-  // Pop-up special items (managers): which items only show at pop-ups you pick.
-  if($('#pmBox'))growthApi('popupMenuGet').then(r=>{
-    const lim=new Set(r.limited||[]);LIMITED=(r.items||[]).filter(i=>lim.has(i.id));if(lastSnap)lastSnap();
-    $('#pmList').innerHTML=(r.items||[]).length?r.items.map(i=>`<label class="ib" style="gap:8px;margin:6px 0;display:flex"><input type="checkbox" data-pm="${esc(i.id)}" ${lim.has(i.id)?'checked':''} style="width:auto;margin:0"> ${esc(i.name)}</label>`).join(''):'<p class="mut small">No items on the Pop Ups menu in Square yet.</p>';
-    $('#pmSave').onclick=async()=>{const ids=[...document.querySelectorAll('[data-pm]:checked')].map(x=>x.dataset.pm);
-      try{await growthApi('popupMenuSet',{limited:ids});LIMITED=(r.items||[]).filter(i=>ids.includes(i.id));if(lastSnap)lastSnap();$('#pmMsg').innerHTML='<span class="good">Saved. Turn them on for a pop-up with the buttons on that pop-up below.</span>';}
-      catch(x){$('#pmMsg').innerHTML=`<span class="bad">${esc(x.message)}</span>`;}};
-  }).catch(e=>{$('#pmList').innerHTML=`<p class="bad small">${esc(e.message)}</p>`;});
+  // Pop-up specials: the regular menu is on every pop-up. Specials (items sold only at pop-ups,
+  // like the pulled pork biscuit) are tapped on for the pop-ups that have them.
+  let LEGACY=[];
+  const spOn=ev=>{const ok=new Set(LIMITED.map(l=>l.id));return [...new Set([...(ev.extraItems||[]),...(ev.specialsSet?[]:LEGACY)])].filter(id=>ok.has(id));};
+  const spHtml=on=>`<div class="small" style="margin-top:10px"><b>Specials at this pop-up</b><div class="mut" style="margin:2px 0 6px">The regular menu is always on. Tap the specials you're bringing.</div>${LIMITED.map(it=>{const y=on.includes(it.id);return `<button type="button" data-sp="${esc(it.id)}" aria-pressed="${y}" style="border:1.5px solid var(--acc);border-radius:999px;padding:9px 14px;margin:0 6px 6px 0;font:inherit;font-weight:600;cursor:pointer;background:${y?'var(--acc)':'transparent'};color:${y?'#1a1208':'inherit'}">${y?'✓ ':'+ '}${esc(it.name)}</button>`;}).join('')}</div>`;
+  const spWire=root=>root.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{const y=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',y);b.style.background=y?'var(--acc)':'transparent';b.style.color=y?'#1a1208':'inherit';b.textContent=(y?'✓ ':'+ ')+b.textContent.slice(2);});
+  const spPicked=root=>[...root.querySelectorAll('[data-sp][aria-pressed="true"]')].map(b=>b.dataset.sp);
+  const spAdd=()=>{const box=$('#espec');if(!box)return;box.hidden=!(LIMITED.length&&$('#epu').checked);box.innerHTML=LIMITED.length?spHtml(prefillExtras):'';spWire(box);};
+  if(S.role==='owner'||S.role==='manager')growthApi('popupMenuGet').then(r=>{
+    const lim=new Set(r.limited||[]);LIMITED=(r.items||[]).filter(i=>lim.has(i.id));LEGACY=r.legacyOn||[];spAdd();if(lastSnap)lastSnap();
+  }).catch(()=>{});
+  $('#epu').addEventListener('change',spAdd);
   sub(onSnapshot(collection(db,'events'),s=>{lastSnap=()=>draw(s);draw(s);}));
   function draw(s){
     const t=today();
@@ -102,7 +107,7 @@ export function showEvents(){
       <label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="xpu" style="width:auto" ${ev.popup?'checked':''}> Show on website pop-up calendar</label>
       <label class="ib" style="gap:8px;margin:8px 0"><input type="checkbox" id="xpre" style="width:auto" ${ev.preorder!==false?'checked':''}> Customers can pre-order online</label>
       ${mgr?`<label class="small mut">Orders for this pop-up</label><select id="xk"><option value="" ${kdsVal===''?'selected':''}>Automatic (Pasta Packs if it's at Pasta Packs)</option><option value="counter" ${kdsVal==='counter'?'selected':''}>Pasta Packs order (Pasta Packs menu, sales, KDS)</option><option value="popups" ${kdsVal==='popups'?'selected':''}>Regular pop-up</option></select>`:''}
-      ${LIMITED.length?`<div class="small" style="margin-top:8px">Special items here: ${LIMITED.map(it=>`<label class="ib" style="gap:6px;margin:4px 8px 4px 0;display:inline-flex"><input type="checkbox" data-xi="${esc(it.id)}" style="width:auto;margin:0" ${(ev.extraItems||[]).includes(it.id)?'checked':''}> ${esc(it.name)}</label>`).join('')}</div>`:''}
+      ${mgr&&LIMITED.length&&ev.popup?spHtml(spOn(ev)):''}
       ${series.length?`<label class="small mut" style="display:block;margin-top:10px">This repeats. Save changes to:</label><select id="xscope"><option value="one">Just this date</option><option value="later">This date and the ${series.length} later date${series.length>1?'s':''}</option></select>`:''}
       <button class="btn" id="xsave" style="width:100%;margin-top:12px">Save changes</button><p class="small" id="xmsg"></p>
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px"><button class="btn ghost" data-rpt style="width:100%">🔁 Repeat this event…</button>${mgr&&ev.popup&&ev.date>=today()?(ev.soldOut?`<button class="btn ghost" data-soldout="off" style="width:100%">Undo sold out (online ordering back on)</button>`:`<button class="btn" data-soldout="on" style="width:100%;background:#ef8a6f;color:#1F1A14">🚫 We're sold out</button><div class="small mut" style="margin-top:-4px">Turns off online ordering for this pop-up and posts a sold-out flyer to Instagram right away.</div>`):''}
@@ -110,7 +115,7 @@ export function showEvents(){
     </div>`;
     document.body.appendChild(w);overlay(w);
     addressAuto(w.querySelector('#xl'));
-    const $w=q=>w.querySelector(q),close=()=>w.remove();
+    const $w=q=>w.querySelector(q),close=()=>w.remove();spWire(w);
     w.addEventListener('click',x=>{
       if(x.target===w||x.target.closest('[data-x]'))return close();
       if(x.target.closest('[data-go]'))return close(); // the app's router opens the Load Out Sheet
@@ -160,7 +165,7 @@ export function showEvents(){
       const shared={title,time:$w('#xtm').value,endTime:$w('#xte').value,location:$w('#xl').value.trim(),notes:$w('#xn').value.trim(),popup,preorder};
       const cat=$w('#xcat').checked;shared.catering=cat;shared.lineItems=cat?textToItems($w('#xcitems').value):(ev.lineItems||[]);
       if($w('#xk'))shared.kds=$w('#xk').value;
-      if(LIMITED.length){const on=[...w.querySelectorAll('[data-xi]:checked')].map(c=>c.dataset.xi);shared.extraItems=[...new Set([...(ev.extraItems||[]).filter(id=>!LIMITED.some(l=>l.id===id)),...on])];}
+      if(w.querySelector('[data-sp]')){shared.extraItems=spPicked(w);shared.specialsSet=true;}
       const wasOn=!!ev.popup;
       const cNow=confOf({date,time:shared.time,endTime:shared.endTime}),cWas=confOf(ev);
       if(cNow.length&&cNow.some(c=>!cWas.some(w=>w.id===c.id))&&!confirm(`Heads up, this conflicts with:\n${confText(cNow)}\n\nSave anyway?`))return;
@@ -187,7 +192,7 @@ export function showEvents(){
     $('#et').value=ev.title||'';$('#etm').value=ev.time||'';$('#ete').value=ev.endTime||'';$('#el').value=ev.location||'';$('#en').value=ev.notes||'';
     $('#epu').checked=!!ev.popup;$('#epre').checked=ev.preorder!==false;
     const[y,m,d]=ev.date.split('-').map(Number);$('#ed').value=new Date(Date.UTC(y,m-1,d)+7*864e5).toISOString().slice(0,10);
-    prefillExtras=ev.extraItems||[];prefillKds=ev.kds||'';$('#erep').value='w1';$('#eunt').value='';showRep();box.scrollIntoView({behavior:'smooth'});
+    prefillExtras=spOn(ev);prefillKds=ev.kds||'';spAdd();$('#erep').value='w1';$('#eunt').value='';showRep();box.scrollIntoView({behavior:'smooth'});
   };
   $('#ecat').onchange=e=>{$('#ecitems').hidden=!e.target.checked;};
   $('#ea').onclick=()=>{
@@ -200,11 +205,11 @@ export function showEvents(){
       if(hits.length&&!confirm(`Heads up, ${hits.length>1?hits.length+' of these dates conflict':'this conflicts'} with an owner's calendar:\n${hits.slice(0,6).map(x=>dlabel(x.d)+':\n'+confText(x.c)).join('\n')}${hits.length>6?'\n…':''}\n\nAdd anyway?`))return;}
     if(rule&&!confirm(`Add ${dates.length} dates, ${dlabel(dates[0])} through ${dlabel(dates[dates.length-1])}?`))return;
     const seriesId=rule?Date.now().toString(36)+Math.random().toString(36).slice(2,6):null;
-    const base={...(prefillKds?{kds:prefillKds}:{}),extraItems:prefillExtras,title,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,preorder:$('#epre').checked,by:S.me,active:true};
+    const base={...(prefillKds?{kds:prefillKds}:{}),...($('#espec')&&$('#espec').querySelector('[data-sp]')?{extraItems:$('#epu').checked?spPicked($('#espec')):[],specialsSet:true}:{extraItems:prefillExtras}),title,time:$('#etm').value,endTime:$('#ete').value,location:$('#el').value.trim(),notes:$('#en').value.trim(),popup:$('#epu').checked,preorder:$('#epre').checked,by:S.me,active:true};
     if($('#ecat').checked){base.catering=true;base.lineItems=textToItems($('#ecitems').value);if(!base.lineItems.length&&!confirm('No catering items typed, so prep won\'t count anything for it. Add anyway?'))return;}
     // Only the first date of a series sends the "new pop-up" email, so customers don't get one per date.
     dates.forEach((d,i)=>addDoc(collection(db,'events'),{...base,date:d,needsAnnounce:base.popup&&i===0,...(seriesId?{seriesId,repeat:rule}:{}),at:serverTimestamp()}));
-    prefillExtras=[];prefillKds='';['et','ed','etm','ete','el','en','eunt','ecitems'].forEach(i=>$('#'+i).value='');$('#ecat').checked=false;$('#ecitems').hidden=true;$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';$('#eConf').innerHTML='';
+    prefillExtras=[];prefillKds='';['et','ed','etm','ete','el','en','eunt','ecitems'].forEach(i=>$('#'+i).value='');$('#ecat').checked=false;$('#ecitems').hidden=true;$('#epu').checked=false;$('#epre').checked=true;$('#erep').value='';$('#erepEnd').hidden=true;$('#erepMsg').textContent='';$('#eConf').innerHTML='';spAdd();
     $('#et').closest('details').open=false;
   };
 }

@@ -321,7 +321,7 @@ async function availabilityFor(loc) {
     return { openNow: false, asap: false, canOrder: false, slots: [], popups: [], nextOpen: "", hoursToday: "", hasHours: true, paused: true,
       pauseMessage: sw.message || "Online ordering is paused right now. Come see us in person!" };
   }
-  if (loc.id === POP_UPS) return popupAvailability(loc, await notCounterDays(await popupEvents().catch(() => [])), Date.now(), await fullSlots().catch(() => ({})));
+  if (loc.id === POP_UPS) return popupAvailability(loc, await withSpecials(await notCounterDays(await popupEvents().catch(() => []))), Date.now(), await fullSlots().catch(() => ({})));
   return availability(loc, Date.now(), await closedDates().catch(() => []));
 }
 
@@ -355,16 +355,32 @@ async function stores() {
   })));
 }
 
-// ---------- pop-up special items ----------
-// Items on the "only at pop-ups I pick" list show at a pop-up only when that event includes them.
+// ---------- pop-up specials ----------
+// The regular menu is on every pop-up. A special is anything sold only at the Pop Ups location
+// (not on the Pasta Packs menu, like the pulled pork biscuit). Specials show only at the
+// pop-ups they were added to. Nobody keeps a list: add the item in Square and it is a special.
 async function popupLimited() {
+  const [pop, counter] = await Promise.all([kiosk.getMenu(POP_UPS), kiosk.getMenu(COUNTER).catch(() => null)]);
+  if (!counter || !(counter.items || []).length) return []; // can't tell: hide nothing
+  const regular = new Set(counter.items.map((i) => i.id));
+  return pop.items.filter((i) => !regular.has(i.id)).map((i) => i.id);
+}
+// The old hand-kept list (settings/popupMenu.limited). Only used for pop-ups saved before specials
+// became automatic, so nothing that was showing on them disappears: see withSpecials.
+async function oldLimited() {
   const s = await db().collection("settings").doc("popupMenu").get().catch(() => null);
   return s && s.exists && Array.isArray(s.data().limited) ? s.data().limited.map(String) : [];
 }
-async function setPopupLimited(ids) {
-  const limited = [...new Set((Array.isArray(ids) ? ids : []).map((x) => String(x).slice(0, 40)))].slice(0, 100);
-  await db().collection("settings").doc("popupMenu").set({ limited, at: Date.now() });
-  return { limited };
+// Specials that were showing on every pop-up before the change (they weren't on the old list).
+async function legacySpecials() {
+  const old = new Set(await oldLimited());
+  return (await popupLimited()).filter((id) => !old.has(id));
+}
+// Pop-ups not yet saved the new way keep the specials they were already showing.
+async function withSpecials(events) {
+  if (!events.some((e) => !e.specialsSet)) return events;
+  const keep = await legacySpecials().catch(() => []);
+  return events.map((e) => (e.specialsSet ? e : { ...e, extraItems: [...new Set([...(Array.isArray(e.extraItems) ? e.extraItems : []), ...keep])] }));
 }
 async function checkPopupItems(menu, cart, pop) {
   const limited = new Set(await popupLimited());
@@ -532,4 +548,4 @@ async function status(orderId, key) {
   };
 }
 
-module.exports = { kitchenNow, remember, popupLimited, setPopupLimited, myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
+module.exports = { kitchenNow, remember, popupLimited, legacySpecials, myOrders, reorderCart, getOrdering, setOrdering, stores, checkout, status, availability, popupAvailability, ONLINE_LOCATIONS, zoned, label, dayLabel, countSlot, slotLimit, onlineLocations, availabilityFor, POP_UPS, PREP_MIN };
