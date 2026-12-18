@@ -3,6 +3,7 @@
 import {db,S,$,esc,sub,fmt,dd,setView,topbar,collection,doc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,where,serverTimestamp,growthApi} from './core.js';
 
 export const TEMPLATE='load_popup_template';
+const label=i=>(i.amt?i.amt+' · ':'')+i.text;
 
 export function showPopLoad(eventId,title){
   const own='load_'+eventId;               // extras just for this pop-up (and older lists)
@@ -28,7 +29,7 @@ export function showPopLoad(eventId,title){
     const c=checks[i.id],skip=isTemplate&&skips[i.id];
     return `<div class="row${c?' done':''}" data-t="${i.id}" style="${skip?'opacity:.4':''}">
       <div class="chk">${c?'✓':''}</div>
-      <div class="txt">${skip?`<s>${esc(i.text)}</s> <span class="small mut">not needed</span>`:esc(i.text)}${c?`<div class="who">${esc(c.by)} · ${fmt(c.at)}</div>`:''}</div>
+      <div class="txt">${skip?`<s>${esc(label(i))}</s> <span class="small mut">not needed</span>`:(i.amt?`<b>${esc(i.amt)}</b> · `:'')+esc(i.text)}${c?`<div class="who">${esc(c.by)} · ${fmt(c.at)}</div>`:''}</div>
       ${isTemplate?`<button class="link" data-skip="${i.id}" style="white-space:nowrap">${skip?'Need it':'Not needed'}</button>`:`<button class="x" data-rm="${i.id}" aria-label="Remove">✕</button>`}</div>`;
   };
   const draw=()=>{
@@ -75,5 +76,42 @@ export function showPopLoad(eventId,title){
     addDoc(collection(db,'listItems'),{scope:own,text:t,by:S.me,at:serverTimestamp(),active:true});};
   $('#ab').onclick=add;
   $('#nt').onkeydown=e=>{if(e.key==='Enter')add();};
+}
+// Template editor: change any item's name or amount right in place. Saves as you go.
+export function showPopTemplate(){
+  setView(topbar('Pop-up Load Out Template','events')+`<p class="mut small">Every pop-up gets these items. Tap an amount or a name to change it. It saves by itself.</p>
+    <div id="ptItems"><p class="mut small">Loading…</p></div>
+    <div class="sec">Add an item</div>
+    <div class="addrow"><input id="pa" placeholder="Amount" maxlength="30" style="flex:0 0 92px;min-width:0"><input id="pn" placeholder="Item (e.g. to-go boxes)" maxlength="200"><button class="btn" id="pb">Add</button></div>
+    <p class="mut small">Amount can be anything: 2, 1 case, 3 sleeves. Leave it blank if it doesn't need one. To skip an item for one pop-up, mark it "Not needed" on that pop-up instead of removing it here.</p>`);
+  let items=[];
+  const inp='background:transparent;border:0;border-bottom:1px dashed var(--line);border-radius:0;color:inherit;font:inherit;margin:0;padding:6px 2px;min-width:0';
+  const draw=()=>{
+    const a=document.activeElement;
+    if(a&&a.closest&&a.closest('#ptItems'))return; // don't redraw under the keyboard
+    $('#ptItems').innerHTML=items.length?items.map(i=>`<div class="row" data-id="${i.id}" style="gap:8px">
+      <input data-f="amt" value="${esc(i.amt||'')}" placeholder="Amt" maxlength="30" aria-label="Amount" style="${inp};flex:0 0 84px;font-weight:800">
+      <input data-f="text" value="${esc(i.text||'')}" maxlength="200" aria-label="Item" style="${inp};flex:1">
+      <button class="x" data-rm="${i.id}" aria-label="Remove">✕</button></div>`).join(''):'<p class="mut small">Nothing here yet. Add the first item below.</p>';
+  };
+  sub(onSnapshot(query(collection(db,'listItems'),where('scope','==',TEMPLATE)),s=>{items=s.docs.map(dd).filter(i=>i.active!==false).sort((a,b)=>(a.at?.seconds||0)-(b.at?.seconds||0));draw();}));
+  const save=el=>{
+    const row=el.closest('[data-id]');if(!row)return;
+    const it=items.find(x=>x.id===row.dataset.id);if(!it)return;
+    const f=el.dataset.f,v=el.value.trim();
+    if(f==='text'&&!v){el.value=it.text||'';return;} // a name can't be blank
+    if(v===(it[f]||''))return;
+    it[f]=v;updateDoc(doc(db,'listItems',it.id),{[f]:v}).catch(e=>alert('Could not save: '+e.message));
+  };
+  $('#ptItems').addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.f){save(e.target);setTimeout(draw,0);}});
+  $('#ptItems').onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.f)e.target.blur();};
+  $('#ptItems').onclick=e=>{const rm=e.target.closest('[data-rm]');if(!rm)return;
+    const it=items.find(x=>x.id===rm.dataset.rm);
+    if(confirm(`Remove "${it?it.text:'this item'}" from every pop-up's load out?`))updateDoc(doc(db,'listItems',rm.dataset.rm),{active:false});};
+  const add=()=>{const t=$('#pn').value.trim(),a=$('#pa').value.trim();if(!t){$('#pn').focus();return;}
+    $('#pn').value='';$('#pa').value='';
+    addDoc(collection(db,'listItems'),{scope:TEMPLATE,text:t,...(a?{amt:a}:{}),by:S.me,at:serverTimestamp(),active:true});$('#pa').focus();};
+  $('#pb').onclick=add;
+  $('#pn').onkeydown=e=>{if(e.key==='Enter')add();};
 }
 // END

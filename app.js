@@ -4,14 +4,14 @@ import {showLogin,showRedeem,signOut,inviteCode} from './auth.js';
 import {showList} from './list.js';
 import {showParHist} from './par.js?v=20261210a';
 import {showChat,showNeeds} from './team.js';
-import {showEvents} from './events.js?v=20261202e';
+import {showEvents} from './events.js?v=20261218a';
 import {showToday} from './today.js?v=20261125m';
 import {showPeople} from './people.js';
 import {showMealPrep,showMenu,ic} from './mealprep.js';
 import {showRecipes} from './recipes.js';
 import {showMpPar,showMpParHist} from './mppar.js';
 import {showMode} from './mode.js';
-import {showPopLoad,TEMPLATE} from './popload.js?v=20261125m';
+import {showPopLoad,showPopTemplate} from './popload.js?v=20261218a';
 import {showLabels,showPrepItems,showForecast} from './labels.js';
 import {showLoyalty} from './loyalty.js';
 import {showEightySix} from './eightysix.js';
@@ -124,7 +124,7 @@ function go(v,arg,title){
     backoffice:showBO,bo:showBO,boinv:showInvoices,boinvnew:()=>showInvoiceForm(arg),boprod:showProducts,borec:showRecipeCosts,bowhole:showWholesale,bowsacct:showWsAccounts,bopay:showPayroll,bobills:showBills,bosales:showOtherSales,bostmt:showStatement,bodefs:showNumbersHelp,borecedit:()=>showRecipeForm(arg),bocount:()=>showPrepCount(seePage,'ingredients'),bopl:showPL,boorder:showOrderGuide,bocater:showCateringCustomers,boquote:showQuotes,bopop:showPopupProfit,bofb:showFeedback,boforecast:showForecast,labels:showLabels,prepitems:showPrepItems,loyalty:showLoyalty,eightysix:showEightySix,temps:showTemps,handoff:showHandoff,website:showWebsite,boardset:showBoardSettings,gifts:showGifts,training:showTraining,alerts:showPhoneAlerts,
     load:()=>showList('load_'+arg,'Load Out: '+(title||'Event'),{key:'event',back:'events',ph:'Add something to load (e.g. 2 hotel pans)'}),
     popload:()=>showPopLoad(arg,title),
-    poptemplate:()=>showList(TEMPLATE,'Pop-up Load Out Template',{key:'template',back:'events',ph:'Add an item every pop-up needs',note:'Every pop-up gets these items on its Load Out Sheet. Mark items "Not needed" on a single pop-up instead of removing them here.'})
+    poptemplate:showPopTemplate
   ,inbox:showInbox,aiteam:showAiTeam,ownercal:()=>showOwnerCal(arg),mycard:showMyCard,franchise:showFranchise,frroad:showRoadmap,frstores:showStores,frstore:()=>showStore(arg),frroy:showRoyalties,frstd:showStandards,frvisit:()=>showVisit(arg),fropen:showOpening,frleads:showLeads,frlead:()=>showLead(arg),frman:showManual,frcal:showCompliance,appspecials:showAppSpecials,marketing:showMarketing,clock:showTimeClock,station:showStation};
   (views[v]||showDash)();
 }
