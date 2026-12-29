@@ -324,6 +324,7 @@ function menuUse(recs, prods, r, n, mods, use) {
 }
 async function fromOrder(order) {
   if (!order || !order.id || order.state !== "COMPLETED") return { skipped: "not completed" };
+  if (order.metadata && order.metadata.shipping) return { skipped: "shipping" }; // comes out of the shipping freezer stock
   const sw = await switches(); if (!sw.sales) return { skipped: "off" };
   const done = db().collection("stockOrders").doc(order.id);
   if ((await done.get()).exists) return { skipped: "done" };

@@ -1,0 +1,54 @@
+/* Shipping shop (ship.html) and packing screen (team app → Back Office → Shipping) */
+.sh-hero{position:relative;background:#E3B04F;overflow:hidden}
+.sh-hero img{display:block;width:100%;height:clamp(230px,40vw,440px);object-fit:cover;object-position:center 100%}
+.sh-hero .wrap{padding-top:26px;padding-bottom:4px}
+.sh-hero h1{font-size:clamp(50px,10vw,108px);line-height:.92;margin:0 0 10px;text-transform:lowercase;font-weight:400}
+.sh-hero p{font-size:clamp(18px,2.4vw,22px);line-height:1.35;margin:0 0 6px;max-width:34ch}
+.sh{padding-top:28px;padding-bottom:150px}
+.sh h2{font-size:38px;line-height:1;margin:34px 0 12px;font-weight:400;text-transform:lowercase}
+.sh h2:first-child{margin-top:0}
+.sh p,.sh label,.sh li{font-size:17px;line-height:1.4}
+.sh-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px 0;border-top:1px solid var(--line)}
+.sh-item b{display:block;font-size:25px;font-weight:400;line-height:1.1}
+.sh-item span{display:block;font-size:17px;line-height:1.35;color:var(--muted);margin-top:4px}
+.sh-item .pr{color:var(--ink);font-size:20px}
+.sh-item.lead{background:var(--butter);border:0;border-radius:24px;padding:22px}
+.sh-item.lead b{font-size:34px}.sh-item.lead span{color:var(--ink)}
+.sh-item.off{opacity:.62}
+.sh-step{display:flex;align-items:center;background:var(--ink);color:#fff;border-radius:999px}
+.sh-step button{width:46px;height:46px;border:0;background:none;color:inherit;font-size:26px;line-height:1}
+.sh-step i{font-style:normal;min-width:20px;text-align:center;font-size:20px}
+.sh-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.sh-grid label{grid-column:span 6;display:block}.sh-grid .h{grid-column:span 3}.sh-grid .t{grid-column:span 2}
+.sh-grid input,.sh textarea{display:block;width:100%;font-size:18px;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);margin-top:4px}
+.sh-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sh-days button{min-height:64px;border:1px solid var(--line);background:#fff;border-radius:16px;font-size:20px;padding:8px}
+.sh-days button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sh-days small{display:block;font-size:15px}
+.sh-sum{background:#fff;border-radius:20px;padding:18px 20px;margin-top:26px}
+.sh-sum div{display:flex;justify-content:space-between;gap:12px;font-size:19px;padding:5px 0}
+.sh-sum .tot{font-size:28px;border-top:1px solid var(--line);margin-top:6px;padding-top:12px}
+.sh-err{color:#9b1c14;font-size:18px;min-height:1.4em;margin:12px 0 0}
+.sh-pay{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--ink);color:#fff;padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;gap:16px;align-items:center;justify-content:center;font-size:20px}
+.sh-pay button{min-height:50px;padding:0 26px;border:0;border-radius:999px;background:var(--butter);color:var(--ink);font-size:20px}
+.sh-pay button:disabled{opacity:.45}
+.sh details{border-top:1px solid var(--line);padding:14px 0}.sh summary{font-size:21px;cursor:pointer}.sh details p{margin:8px 0 0;color:var(--muted)}
+
+/* Packing screen: readable on the dark team app and on its own */
+.dk{color:#1F1A14;background:#EDE3CC;border-radius:18px;padding:16px;font-size:17px;line-height:1.4}
+.dk h3{font-size:28px;line-height:1.05;margin:22px 0 10px;font-weight:400}.dk h3:first-child{margin-top:0}
+.dk .need{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#1F1A14;color:#fff;border-radius:16px;padding:14px;text-align:center}
+.dk .need b{display:block;font-size:38px;line-height:1;color:#F4B931;font-weight:400}
+.dk .o{background:#fff;border-radius:16px;padding:16px;margin:0 0 12px}
+.dk .o>b{font-size:23px;font-weight:400;display:block}
+.dk .ad{white-space:pre-line;margin:6px 0 10px}
+.dk .gift{background:#FFF1C9;border-radius:10px;padding:8px 12px;margin:0 0 10px}
+.dk .ck{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #E9DFC8;min-height:44px}
+.dk .ck input{width:24px;height:24px;flex:none;margin:0;accent-color:#1F1A14}
+.dk .b{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.dk button{min-height:46px;padding:0 18px;border-radius:999px;border:1px solid #1F1A14;background:#fff;color:#1F1A14;font-size:17px}
+.dk button.go{background:#F4B931;border-color:#F4B931}.dk button:disabled{opacity:.4}
+.dk input[type=text],.dk input[type=number]{width:100%;font-size:17px;padding:11px 12px;border:1px solid #CDBD96;border-radius:12px;background:#fff;color:#1F1A14;margin:4px 0 0}
+.dk .row{display:grid;grid-template-columns:minmax(0,1fr) 100px 70px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #D8C9A6}
+.dk .row input[type=checkbox]{width:26px;height:26px;justify-self:center;accent-color:#1F1A14}
+.dk .m{color:#5A5045}.dk .bad{color:#9b1c14;min-height:1.3em;margin:8px 0 0}
