@@ -3,7 +3,7 @@
 const { getFirestore } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 const { square, getLocations } = require("./square");
-const { startOfDay, dayOf, orderParts } = require("./backoffice");
+const { startOfDay, dayOf, orderParts, paidOpenOrders } = require("./backoffice");
 
 const TZ = "{{brand.timezone}}";
 const COUNTER = "{{brand.square.counterLocation}}";
@@ -42,18 +42,21 @@ async function squareStats(days) {
   const names = Object.fromEntries(locs.map((l) => [l.id, l.name]));
   const cur = { sales: 0, orders: 0, items: {}, dow: DAYS.map((d) => ({ day: d, sales: 0, orders: 0 })), hours: Array.from({ length: 24 }, () => 0), channels: {}, locations: {}, perDay: {} };
   const prev = { sales: 0, orders: 0, channels: {} };
+  const locIds = locs.slice(0, 10).map((l) => l.id);
+  // Paid website, app, kiosk and catering orders that Square still lists as open (see backoffice.js).
+  const openPaid = (await paidOpenOrders(locIds, new Date(prevStart), new Date(now))).map((f) => ({ ...f.order, saleAt: f.at, keep: f.keep }));
   let cursor, pages = 0;
   do {
     const data = await square("POST", "/orders/search", {
-      location_ids: locs.slice(0, 10).map((l) => l.id), limit: 500, cursor,
+      location_ids: locIds, limit: 500, cursor,
       query: { filter: { state_filter: { states: ["COMPLETED"] }, date_time_filter: { closed_at: { start_at: new Date(prevStart).toISOString(), end_at: new Date(now).toISOString() } } }, sort: { sort_field: "CLOSED_AT", sort_order: "ASC" } },
     });
-    for (const o of data.orders || []) {
-      const t = Date.parse(o.closed_at || o.created_at);
+    for (const o of [...(pages ? [] : openPaid), ...(data.orders || [])]) {
+      const t = o.saleAt || Date.parse(o.closed_at || o.created_at);
       // Same sale definition as Back Office: gift cards out, catering kept but labeled.
       const x = orderParts(o);
       if (!x.food) continue;
-      const net = x.net;
+      const net = Math.round(x.net * (o.keep == null ? 1 : o.keep));
       const ch = x.catering ? "catering" : CHANNEL[(o.source && o.source.name) || ""] || "register";
       const b = t >= curStart ? cur : prev;
       b.sales += net; b.orders += 1; b.channels[ch] = (b.channels[ch] || 0) + 1;
