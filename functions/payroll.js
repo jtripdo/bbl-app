@@ -63,7 +63,7 @@ async function report(from, to) {
   }
   // Card tips left in Square during the period, split by hours among tip-eligible staff.
   let tips = 0;
-  try { const s = await require("./backoffice").sales(from, to); tips = s.days.reduce((a, d) => a + (d.tips || 0), 0) / 100; } catch (e) { tips = null; }
+  try { const s = await require("./backoffice").sales(from, to, null, { registerOnly: true }); tips = s.days.reduce((a, d) => a + (d.tips || 0), 0) / 100; } catch (e) { tips = null; }
   const staff = Object.values(people).filter((p) => p.role !== "owner");
   const owners = Object.values(people).filter((p) => p.role === "owner");
   const tipHours = staff.filter((p) => p.tipsOk).reduce((a, p) => a + p.regHours + p.otHours, 0);

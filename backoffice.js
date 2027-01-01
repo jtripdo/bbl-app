@@ -462,7 +462,7 @@ export function showNumbersHelp(){
     ['Tips','Tips customers left in Square. They belong to staff, so they\'re shown for reference but are never counted as sales or as a cost.'],
     ['Prime cost','Food cost + all labor (hourly wages, overtime, owner salaries, payroll taxes), ÷ net food sales (hourly staff only is shown too). Food cost is the actual one when you have counts, otherwise the ideal one, otherwise purchases. Aim for under 60%.'],
     ['Price changes','Every change from the last invoice for that product, up or down, in its own unit. A switch to a different brand counts as a price change.'],
-    ['Pop-up profit','Square sales at the Pop Ups location that day − recipe food cost − labor − fees you enter. Items without a recipe use the same food cost % as the costed ones.'],
+    ['Pop-up profit','Square sales for that pop-up (pre-orders, online and app, walk-up) − recipe food cost − labor − fees you enter. Items without a recipe use the same food cost % as the costed ones.'],
     ['Marketing numbers','Same sales rules as above, for the last 4 weeks compared with the 4 weeks before. "Online orders that day" next to a post counts all website, app and kiosk orders that day: a hint, not proof the post caused them.'],
   ];
   setView(STYLE+topbar('How numbers work','bo')+`<p class="mut small">Every screen uses these same rules, so the numbers always match.</p>`+D.map(([t,d])=>`<div class="card" style="margin-bottom:8px"><b>${esc(t)}</b><div class="small" style="margin-top:4px">${esc(d)}</div></div>`).join(''));
@@ -1001,7 +1001,7 @@ export function showPL(){
 // Sales and labor at the Pop Ups location that day (Square), food cost from Recipe Costing,
 // plus any fee you enter (booth fee, gas, ice…). Ranked so you know which pop-ups to repeat.
 export function showPopupProfit(){
-  setView(STYLE+topbar('Pop-up Profit','bo')+`<p class="mut small">Last 90 days. Sales and labor come from Square (Pop Ups location). Food cost uses Recipe Costing for items you've costed. Tap <b>Fees</b> to add a booth fee or other costs.</p><div id="pp"><p class="mut">Loading pop-ups…</p></div>`);
+  setView(STYLE+topbar('Pop-up Profit','bo')+`<p class="mut small">Last 90 days. Sales are before tax and tips. Pre-orders were placed before the day; walk-up includes the kiosk. Food cost uses Recipe Costing for items you've costed. Tap <b>Fees</b> to add a booth fee or other costs.</p><div id="pp"><p class="mut">Loading pop-ups…</p></div>`);
   let prods=[],recs=[],events=[],stats={},started=false;
   const recBy=()=>{const m={};recs.filter(r=>!isBatch(r)).forEach(r=>{if(r.squareName)m[r.squareName.toLowerCase()]=r;m[r.name.toLowerCase()]=m[r.name.toLowerCase()]||r;});return m;};
   const calc=(e,st)=>{
@@ -1023,7 +1023,7 @@ export function showPopupProfit(){
       +(pending?`<p class="mut small">Loading ${pending} more from Square…</p>`:'')
       +ranked.map((r,i)=>{const c=r.c;return `<div class="card"><div class="ih"><b>${i===0&&rows.length>1?'🏆 ':''}${esc(r.e.title||'Pop-up')}</b><b class="${c.profit>=0?'good':'bad'}">${money0(c.profit)}</b></div>
         <div class="mut small">${esc(dlabel(r.e.date))}${r.e.location?' · '+esc(r.e.location):''} · ${r.st.orders} orders</div>
-        <table class="bo-t" style="margin-top:6px"><tr><td>Sales</td><td class="r">${money0(c.sales)}</td></tr><tr><td>Food cost${c.costedShare<=0?' <span class="warn small">(not costed yet: add items in Recipe Costing)</span>':c.costedShare<0.999?` <span class="mut small">(est., ${Math.round(c.costedShare*100)}% costed)</span>`:''}</td><td class="r">${c.costedShare<=0?'—':'−'+money0(c.food)}</td></tr>
+        <table class="bo-t" style="margin-top:6px">${r.st.how?[['pre','Pre-orders'],['online','Online & app that day'],['walkup','Walk-up']].map(([k,l])=>`<tr><td>${l} <span class="mut small">${r.st.how[k].orders} order${r.st.how[k].orders===1?'':'s'}</span></td><td class="r">${money0(r.st.how[k].sales/100)}</td></tr>`).join(''):''}<tr><td><b>Total sales</b></td><td class="r"><b>${money0(c.sales)}</b></td></tr><tr><td>Food cost${c.costedShare<=0?' <span class="warn small">(not costed yet: add items in Recipe Costing)</span>':c.costedShare<0.999?` <span class="mut small">(est., ${Math.round(c.costedShare*100)}% costed)</span>`:''}</td><td class="r">${c.costedShare<=0?'—':'−'+money0(c.food)}</td></tr>
         <tr><td>Labor${r.st.labor?` <span class="mut small">${r.st.labor.hours} hrs${r.st.labor.missingRates?' · some pay rates missing':''}</span>`:' <span class="mut small">(not available)</span>'}</td><td class="r">−${money0(c.labor)}</td></tr>
         <tr><td>Fees & other <button class="link" data-fee="${r.e.id}">Fees</button></td><td class="r">−${money0(c.fees)}</td></tr>
         <tr><td><b>Profit${c.costedShare<=0?' before food':''}</b> <span class="mut small">${Math.round(c.margin*100)}% margin</span></td><td class="r"><b>${money0(c.profit)}</b></td></tr></table>

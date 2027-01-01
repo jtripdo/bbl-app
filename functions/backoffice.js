@@ -49,8 +49,57 @@ function orderParts(o) {
   return { net: Math.max(0, net), gift, tips, catering, lines, food: net > 0 || lines.length > 0 };
 }
 
-// Completed sales between two dates (inclusive), by day and by menu item.
-async function sales(from, to, onlyLocs) {
+// Website, app, kiosk and catering orders stay OPEN in Square even after they're paid and picked up,
+// so searching for COMPLETED orders alone misses them. This finds the paid ones between two times.
+// A scheduled order counts on its pickup day (a pre-order belongs to the pop-up it's for, not the day
+// it was placed). Refunded orders are left out; part refunds are taken off.
+const AHEAD_DAYS = 120; // how far ahead someone may have ordered
+async function paidOpenOrders(locIds, start, end) {
+  const since = new Date(start.getTime() - AHEAD_DAYS * 86400000).toISOString();
+  const found = [];
+  let cursor, pages = 0;
+  do {
+    const data = await square("POST", "/orders/search", {
+      location_ids: locIds, limit: 500, cursor,
+      query: {
+        filter: { state_filter: { states: ["OPEN"] }, date_time_filter: { created_at: { start_at: since, end_at: end.toISOString() } } },
+        sort: { sort_field: "CREATED_AT", sort_order: "ASC" },
+      },
+    });
+    for (const o of data.orders || []) {
+      if (!(o.tenders || []).length || cents(o.net_amount_due_money) > 0) continue; // not paid (or not fully)
+      if (o.tenders.some((t) => t.card_details && t.card_details.status && t.card_details.status !== "CAPTURED")) continue;
+      const pd = ((o.fulfillments || [])[0] || {}).pickup_details || {};
+      const at = Date.parse((pd.schedule_type === "SCHEDULED" && pd.pickup_at) || o.created_at);
+      if (at >= start.getTime() && at < end.getTime()) found.push({ order: o, at });
+    }
+    cursor = data.cursor; pages += 1;
+  } while (cursor && pages < 20);
+  if (!found.length) return found;
+  const refunded = {};
+  cursor = ""; pages = 0;
+  do {
+    const data = await square("GET", `/refunds?begin_time=${encodeURIComponent(since)}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    for (const x of data.refunds || []) if (x.status !== "FAILED" && x.status !== "REJECTED") refunded[x.payment_id] = (refunded[x.payment_id] || 0) + cents(x.amount_money);
+    cursor = data.cursor; pages += 1;
+  } while (cursor && pages < 20);
+  return found.map((f) => {
+    const back = f.order.tenders.reduce((a, t) => a + (refunded[t.payment_id || t.id] || 0), 0);
+    const total = cents(f.order.total_money);
+    return { ...f, keep: back && total ? Math.max(0, 1 - back / total) : 1 };
+  }).filter((f) => f.keep > 0);
+}
+
+// How an order reached us: "pre" = placed before the day it's for, "online" = website or app that same day,
+// "walkup" = register, kiosk or cashier.
+function howOrdered(o, day) {
+  if (dayOf(o.created_at) < day && ((o.fulfillments || [])[0] || {}).pickup_details) return "pre";
+  return /^BBL (Online|App)$/.test((o.source && o.source.name) || "") ? "online" : "walkup";
+}
+
+// Paid sales between two dates (inclusive), by day and by menu item.
+// opts.registerOnly: leave out paid orders Square still lists as open (payroll's tip split uses this).
+async function sales(from, to, onlyLocs, opts = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw new BOError("Pick a valid date range.");
   const start = startOfDay(from);
   const end = new Date(startOfDay(to).getTime() + 86400000);
@@ -58,11 +107,36 @@ async function sales(from, to, onlyLocs) {
   const locs = await getLocations();
   const days = {};
   const items = {};
+  const locIds = onlyLocs && onlyLocs.length ? onlyLocs.slice(0, 10) : locs.slice(0, 10).map((l) => l.id);
+  const add = (o, k, keep = 1) => {
+    const x = orderParts(o);
+    const part = (n) => Math.round(n * keep);
+    const d = (days[k] = days[k] || { date: k, sales: 0, orders: 0, catering: 0, cateringOrders: 0, giftCards: 0, tips: 0 });
+    d.giftCards += part(x.gift);
+    d.tips += part(x.tips);
+    if (!x.food) return;
+    d.sales += part(x.net);
+    d.orders += 1;
+    if (x.catering) { d.catering += part(x.net); d.cateringOrders += 1; }
+    const how = howOrdered(o, k);
+    const h = ((d.how = d.how || {})[how] = d.how[how] || { sales: 0, orders: 0 });
+    h.sales += part(x.net); h.orders += 1;
+    for (const li of x.lines) {
+      const name = (li.name || "Custom amount").trim();
+      const size = li.variation_name && !/^regular$/i.test(li.variation_name) ? li.variation_name.trim() : "";
+      const key = (name + (size ? " · " + size : "")).toLowerCase();
+      const it = (items[key] = items[key] || { name, size, qty: 0, sales: 0 });
+      it.qty += Number(li.quantity) || 0;
+      it.sales += part(cents(li.total_money) - cents(li.total_tax_money));
+    }
+  };
+  const openPaid = opts.registerOnly ? Promise.resolve([]) : paidOpenOrders(locIds, start, end);
+  openPaid.catch(() => {}); // a failure is reported where it's awaited below
   let cursor;
   let pages = 0;
   do {
     const data = await square("POST", "/orders/search", {
-      location_ids: onlyLocs && onlyLocs.length ? onlyLocs.slice(0, 10) : locs.slice(0, 10).map((l) => l.id),
+      location_ids: locIds,
       limit: 500,
       cursor,
       query: {
@@ -73,28 +147,11 @@ async function sales(from, to, onlyLocs) {
         sort: { sort_field: "CLOSED_AT", sort_order: "ASC" },
       },
     });
-    for (const o of data.orders || []) {
-      const x = orderParts(o);
-      const k = dayOf(o.closed_at || o.created_at);
-      const d = (days[k] = days[k] || { date: k, sales: 0, orders: 0, catering: 0, cateringOrders: 0, giftCards: 0, tips: 0 });
-      d.giftCards += x.gift;
-      d.tips += x.tips;
-      if (!x.food) continue;
-      d.sales += x.net;
-      d.orders += 1;
-      if (x.catering) { d.catering += x.net; d.cateringOrders += 1; }
-      for (const li of x.lines) {
-        const name = (li.name || "Custom amount").trim();
-        const size = li.variation_name && !/^regular$/i.test(li.variation_name) ? li.variation_name.trim() : "";
-        const key = (name + (size ? " · " + size : "")).toLowerCase();
-        const it = (items[key] = items[key] || { name, size, qty: 0, sales: 0 });
-        it.qty += Number(li.quantity) || 0;
-        it.sales += cents(li.total_money) - cents(li.total_tax_money);
-      }
-    }
+    for (const o of data.orders || []) add(o, dayOf(o.closed_at || o.created_at));
     cursor = data.cursor;
     pages += 1;
   } while (cursor && pages < 40);
+  for (const f of await openPaid) add(f.order, dayOf(new Date(f.at).toISOString()), f.keep);
   // Sales outside Square (catering paid by check, cash, Zelle…), entered in Back Office → Other sales.
   let other = 0;
   if (!(onlyLocs && onlyLocs.length)) try {
@@ -342,7 +399,9 @@ const POP_UPS = "{{brand.square.popupsLocation}}";
 async function popupStats(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BOError("Pick a date.");
   const [s, lab] = await Promise.all([sales(date, date, [POP_UPS]), require("./labor").labor(date, date, { location: POP_UPS }).catch(() => null)]);
-  return { date, sales: s.days.reduce((a, d) => a + d.sales, 0), orders: s.days.reduce((a, d) => a + d.orders, 0), tips: s.days.reduce((a, d) => a + (d.tips || 0), 0), items: s.items, labor: lab ? { hours: Math.round(lab.hours * 10) / 10, cents: lab.cents, overtime: lab.overtime, taxes: lab.taxes, missingRates: lab.missingRates } : null };
+  const how = {};
+  for (const k of ["pre", "online", "walkup"]) how[k] = s.days.reduce((a, d) => { const h = (d.how || {})[k]; return h ? { sales: a.sales + h.sales, orders: a.orders + h.orders } : a; }, { sales: 0, orders: 0 });
+  return { date, how, sales: s.days.reduce((a, d) => a + d.sales, 0), orders: s.days.reduce((a, d) => a + d.orders, 0), tips: s.days.reduce((a, d) => a + (d.tips || 0), 0), items: s.items, labor: lab ? { hours: Math.round(lab.hours * 10) / 10, cents: lab.cents, overtime: lab.overtime, taxes: lab.taxes, missingRates: lab.missingRates } : null };
 }
 
-module.exports = { BILL_CATS, orderParts, handle, BOError, sales, startOfDay, dayOf, popupStats, POP_UPS };
+module.exports = { BILL_CATS, orderParts, paidOpenOrders, handle, BOError, sales, startOfDay, dayOf, popupStats, POP_UPS };
