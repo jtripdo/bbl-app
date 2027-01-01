@@ -13,6 +13,7 @@ const RULES = {
   // online ordering
   "online.checkout": [[15, 10 * MIN], [60, DAY]],
   "ws.order": [[10, 10 * MIN], [30, DAY]],
+  "growth.shipView": [[60, 10 * MIN]], "growth.shipQuote": [[80, 10 * MIN]], "growth.shipOrder": [[10, 10 * MIN], [30, DAY]],
   // cashier mode
   "register.login": [[12, 10 * MIN], [80, DAY]],
   "register.comp": [[10, 10 * MIN], [40, DAY]],

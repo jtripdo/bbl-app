@@ -142,7 +142,7 @@ export function showBO(){
   <div class="sec">Sales &amp; Money</div><p class="mut small" style="margin:-4px 0 8px">What came in, what went out.</p>
   <div class="grid"><button class="tile" data-go="bostmt">P&amp;L statement</button><button class="tile" data-go="bobills">Bills &amp; expenses</button><button class="tile" data-go="bosales">Other sales</button><button class="tile" data-go="bopay">Payroll</button></div>
   <div class="sec">Customers</div><p class="mut small" style="margin:-4px 0 8px">Who buys from us and how it went.</p>
-  <div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button><button class="tile" data-go="bopop">Pop-up Profit</button><button class="tile" data-go="bowhole">Wholesale Prices</button><button class="tile" data-go="bowsacct">Wholesale Accounts</button><button class="tile" data-go="bofb">Customer Feedback</button></div>
+  <div class="grid"><button class="tile" data-go="bocater">Catering Customers</button><button class="tile" data-go="boquote">Catering Quotes</button><button class="tile" data-go="bopop">Pop-up Profit</button><button class="tile" data-go="bowhole">Wholesale Prices</button><button class="tile" data-go="bowsacct">Wholesale Accounts</button><button class="tile" data-go="boship">Shipping</button><button class="tile" data-go="bofb">Customer Feedback</button></div>
   <div class="sec">Reports &amp; Settings</div>
   <div class="grid"><button class="tile" data-go="bodefs">How numbers work</button></div>
   ${S.role==='owner'?`<details class="add" id="rep"><summary>✉️ Owner emails (nightly + Monday)</summary><div>

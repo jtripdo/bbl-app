@@ -23,6 +23,7 @@ const isCateringOrder = (order) => !!order && ((order.source && order.source.nam
 
 function shouldShow(order) {
   if (!order || !(order.line_items || []).length) return false;
+  if (order.metadata && order.metadata.shipping) return false; // mailed orders are packed from Back Office → Shipping, not cooked on the line
   if (order.metadata && order.metadata.giftcard) return false; // gift card purchases aren't food
   if (order.state === "CANCELED" || order.state === "DRAFT") return false;
   if (isCateringOrder(order)) {
